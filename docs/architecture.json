@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    "Operator touch",
+    "Server or node data"
+  ],
+  "repository": "NEXUSWAVE-HMI-LOCAL",
+  "modules": [
+    "Screen model",
+    "Operator actions"
+  ],
+  "outputs": [
+    "Local screen"
+  ]
+}
