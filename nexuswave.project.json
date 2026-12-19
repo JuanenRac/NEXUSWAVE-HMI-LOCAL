@@ -12,6 +12,8 @@
   ],
   "deployment_target": "Candidate display module (not verified)",
   "maturity": "scaffolding",
+  "evidence": "none",
+  "hardware_bound": true,
   "family": "Clients",
   "parent": null,
   "native_version": "0.0.1",
