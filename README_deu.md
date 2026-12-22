@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-Ein kleiner Touchscreen am Gerät zum Ablesen und Bedienen. Er ist kein sicherheitskritischer Regler. Das Displaymodul ist ein noch ungeprüfter Kandidat. Heute gibt es, nur mit Tests am PC erprobt: die Bestätigung einer Bedienaktion durch zweimaliges Berühren, ein Modell des Bildschirms für den Kettenzustand, das nichts zeichnet und nichts sendet, und ein statisches Grundgerüst eines Panels. Auf einem Display wird nichts dargestellt.
+Ein kleiner Touchscreen am Gerät zum Ablesen und Bedienen. Er ist kein sicherheitskritischer Regler. Er entsteht für eine 7-Zoll-Platine mit ESP32-P4 und lief noch nicht darauf. Heute gibt es eine erste Firmware für eine 7-Zoll-Platine mit ESP32-P4: eine Zustandsanzeige der Audiokette, die den Server nur liest, Einstellungen (acht Sprachen, Farbschemata, WLAN und Kabel, Server) und signierte Updates von GitHub oder aus einem an den Bildschirm gesendeten Paket, beide ab Werk aus. Erprobt mit Tests am PC, einem Bildschirmsimulator und dem Kompilieren; auf der Platine lief sie nicht.
 
 ## Bildschirmfotos
 
