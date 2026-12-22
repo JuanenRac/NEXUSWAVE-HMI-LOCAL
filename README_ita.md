@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**A che punto è:** la versione 0.0.1 è uno scheletro. Esiste una struttura minima con i suoi test; le funzioni descritte sotto sono previste. Nulla è stato provato su hardware reale.
+**A che punto è:** versione 0.0.1. Oltre allo scheletro ci sono i primi pezzi funzionanti, provati solo con test automatici su PC; le altre funzioni descritte sotto sono previste. Nulla è stato provato su hardware reale.
 
 ## Panoramica
 
 NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per generare, elaborare, distribuire, sorvegliare e controllare la radiodiffusione FM analogica. Lavora con MPX in banda base; non genera né amplifica RF.
 
-Un piccolo schermo tattile accanto all'apparato per vederne lo stato e usarlo. Non è un controllore critico. Il modulo display è un candidato non verificato.
+Un piccolo schermo tattile accanto all'apparato per vederne lo stato e usarlo. Non è un controllore critico. Il modulo display è un candidato non verificato. Oggi ci sono, provati solo con test su PC: la conferma in due tocchi di un'azione dell'operatore, un modello della schermata di stato della catena che non disegna né invia nulla e uno scheletro statico di pannello. Nulla viene disegnato su un display.
 
 ## Stato del progetto
 
@@ -45,8 +45,8 @@ Un piccolo schermo tattile accanto all'apparato per vederne lo stato e usarlo. N
 
 | Area | Stato | Cosa significa |
 |---|---|---|
-| Software | 🟠 | Scheletro minimo; le funzioni previste non sono scritte. |
-| Test | 🟠 | I test coprono solo lo scheletro. |
+| Software | 🟠 | Scritto in parte: esistono i primi pezzi; le altre funzioni previste non sono scritte. |
+| Test | 🟠 | Test automatici su PC con dati inventati; nessun apparecchio reale. |
 | Hardware | 🔴 | Nulla è stato eseguito su hardware reale. |
 | Documentazione | 🟠 | Otto README e prime note; crescerà con il codice. |
 
