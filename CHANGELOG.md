@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The copy of the firmware base is updated: a topic is now refused (empty) when the node identifier or the channel holds `+`, `#` or a control character; the test of the topic limits follows the new behaviour and covers those cases.
 - The project manifest states its level of evidence (`evidence`: `none`, nothing has been shown to work on a bench or in use) and whether the repository depends on hardware (`hardware_bound`: `true`).
 
 - Host tests of the limits and failures of the two-touch confirmation (end of the window, zero and maximum windows, a clock that goes backwards, 64-bit times).

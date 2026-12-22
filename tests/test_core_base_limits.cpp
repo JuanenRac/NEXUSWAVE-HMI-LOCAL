@@ -108,7 +108,13 @@ int main() {
     CHECK(nexuswave::topic("node", ".x") == "nexuswave/node//x");
     CHECK(nexuswave::topic("node", "x.") == "nexuswave/node/x/");
     CHECK(nexuswave::topic("node", "a..b") == "nexuswave/node/a//b");
-    CHECK(nexuswave::topic("node", "a\n") == "nexuswave/node/a\n");
+    // A wildcard or a control character in the node identifier or the channel gives no topic.
+    CHECK(nexuswave::topic("node", "a\n").empty());
+    CHECK(nexuswave::topic("node", "a+b").empty());
+    CHECK(nexuswave::topic("node", "a.#").empty());
+    CHECK(nexuswave::topic("node", std::string("a\0b", 3)).empty());
+    CHECK(nexuswave::topic("no\tde", "status").empty());
+    CHECK(nexuswave::topic("node\x7f", "status").empty());
     // Health: names, the worst-of rule and an unknown value.
     CHECK(std::string(nexuswave::health_name(Health::kOk)) == "ok");
     CHECK(std::string(nexuswave::health_name(Health::kDegraded)) == "degraded");
