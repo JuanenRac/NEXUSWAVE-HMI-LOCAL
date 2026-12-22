@@ -39,6 +39,14 @@ NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per gene
 
 Un piccolo schermo tattile accanto all'apparato per vederne lo stato e usarlo. Non è un controllore critico. Il modulo display è un candidato non verificato. Oggi ci sono, provati solo con test su PC: la conferma in due tocchi di un'azione dell'operatore, un modello della schermata di stato della catena che non disegna né invia nulla e uno scheletro statico di pannello. Nulla viene disegnato su un display.
 
+## Schermate
+
+<p align="center">
+  <img src="docs/screenshots/hmi-panel.png" alt="La pagina statica del pannello aperta in un browser. È uno scheletro: non riceve dati e il firmware non la serve ancora." width="50%">
+</p>
+
+<p align="center"><em>La pagina statica del pannello aperta in un browser. È uno scheletro: non riceve dati e il firmware non la serve ancora.</em></p>
+
 ## Stato del progetto
 
 🟢 Fatto e verificato · 🟡 Funziona con limiti noti · 🟠 Parziale o non verificato · 🔴 Non fatto

@@ -39,6 +39,14 @@ NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils 
 
 Un petit écran tactile près de l'équipement pour voir son état et l'exploiter. Ce n'est pas un contrôleur critique. Le module d'affichage est un candidat non vérifié. Aujourd'hui il y a, essayé uniquement avec des tests sur PC : la confirmation en deux touches d'une action de l'opérateur, un modèle de l'écran d'état de la chaîne qui ne dessine et n'envoie rien, et une ébauche statique de panneau. Rien n'est affiché sur un écran.
 
+## Captures d'écran
+
+<p align="center">
+  <img src="docs/screenshots/hmi-panel.png" alt="La page statique du panneau ouverte dans un navigateur. C'est une ébauche : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore." width="50%">
+</p>
+
+<p align="center"><em>La page statique du panneau ouverte dans un navigateur. C'est une ébauche : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore.</em></p>
+
 ## État du projet
 
 🟢 Fait et vérifié · 🟡 Fonctionne avec des limites connues · 🟠 Partiel ou non vérifié · 🔴 Pas fait
