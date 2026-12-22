@@ -39,6 +39,14 @@ NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para ge
 
 Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No es un controlador crítico. El módulo de pantalla es un candidato sin verificar. Hoy tiene, probado solo con pruebas en el PC: la confirmación en dos toques de una acción del operador, un modelo de la pantalla de estado de la cadena que no dibuja ni envía nada y un esqueleto estático de panel. No se dibuja nada en ninguna pantalla.
 
+## Capturas de pantalla
+
+<p align="center">
+  <img src="docs/screenshots/hmi-panel.png" alt="La página estática del panel abierta en un navegador. Es un esqueleto: no le llegan datos y el firmware todavía no la sirve." width="50%">
+</p>
+
+<p align="center"><em>La página estática del panel abierta en un navegador. Es un esqueleto: no le llegan datos y el firmware todavía no la sirve.</em></p>
+
 ## Estado del proyecto
 
 🟢 Hecho y verificado · 🟡 Funciona, con límites conocidos · 🟠 Hecho en parte o sin verificar · 🔴 Sin hacer

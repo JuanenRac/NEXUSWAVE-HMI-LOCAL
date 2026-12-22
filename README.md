@@ -39,6 +39,14 @@ NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, proc
 
 A small touch screen next to the equipment to see the state and operate it. It is not a critical controller. The display module is a candidate that has not been verified. Today it has, tried only with host tests: the two-touch confirmation of an operator action, a model of the chain status screen that draws and sends nothing, and a static skeleton of a panel. No screen is drawn on a display.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/hmi-panel.png" alt="The static panel page opened in a browser. It is a skeleton: no data reaches it and the firmware does not serve it yet." width="50%">
+</p>
+
+<p align="center"><em>The static panel page opened in a browser. It is a skeleton: no data reaches it and the firmware does not serve it yet.</em></p>
+
 ## Project status
 
 🟢 Done and verified · 🟡 Works, with known limits · 🟠 Partly done or not verified yet · 🔴 Not done

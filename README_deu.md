@@ -39,6 +39,14 @@ NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, u
 
 Ein kleiner Touchscreen am Gerät zum Ablesen und Bedienen. Er ist kein sicherheitskritischer Regler. Das Displaymodul ist ein noch ungeprüfter Kandidat. Heute gibt es, nur mit Tests am PC erprobt: die Bestätigung einer Bedienaktion durch zweimaliges Berühren, ein Modell des Bildschirms für den Kettenzustand, das nichts zeichnet und nichts sendet, und ein statisches Grundgerüst eines Panels. Auf einem Display wird nichts dargestellt.
 
+## Bildschirmfotos
+
+<p align="center">
+  <img src="docs/screenshots/hmi-panel.png" alt="Die statische Panel-Seite in einem Browser. Sie ist ein Grundgerüst: Sie erhält keine Daten und die Firmware liefert sie noch nicht aus." width="50%">
+</p>
+
+<p align="center"><em>Die statische Panel-Seite in einem Browser. Sie ist ein Grundgerüst: Sie erhält keine Daten und die Firmware liefert sie noch nicht aus.</em></p>
+
 ## Projektstatus
 
 🟢 Fertig und geprüft · 🟡 Funktioniert mit bekannten Grenzen · 🟠 Teilweise oder ungeprüft · 🔴 Nicht vorhanden

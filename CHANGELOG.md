@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Screenshots in the eight READMEs, taken from the running software (`docs/screenshots/`); the captions say where the data comes from. The `Screenshots` workflow of NEXUSWAVE-DOCS takes them again.
+
 ## [0.0.2] - First release
 
 - The firmware did not build: `sdkconfig.defaults` now declares 8 MB of flash, the smallest size that holds the partition table (the board is not chosen yet).

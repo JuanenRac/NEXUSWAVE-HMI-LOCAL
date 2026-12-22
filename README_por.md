@@ -39,6 +39,14 @@ O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para ge
 
 Um pequeno ecrã tátil junto ao equipamento para ver o estado e operá-lo. Não é um controlador crítico. O módulo de ecrã é um candidato por verificar. Hoje tem, experimentado apenas com testes no PC: a confirmação em dois toques de uma ação do operador, um modelo do ecrã de estado da cadeia que não desenha nem envia nada e um esqueleto estático de painel. Nada é desenhado num ecrã físico.
 
+## Capturas de ecrã
+
+<p align="center">
+  <img src="docs/screenshots/hmi-panel.png" alt="A página estática do painel aberta num navegador. É um esqueleto: não recebe dados e o firmware ainda não a serve." width="50%">
+</p>
+
+<p align="center"><em>A página estática do painel aberta num navegador. É um esqueleto: não recebe dados e o firmware ainda não a serve.</em></p>
+
 ## Estado do projeto
 
 🟢 Feito e verificado · 🟡 Funciona, com limites conhecidos · 🟠 Feito em parte ou por verificar · 🔴 Por fazer
