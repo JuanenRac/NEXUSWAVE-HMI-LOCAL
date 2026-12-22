@@ -6,6 +6,10 @@
 
 - Host tests of the limits and failures of the two-touch confirmation (end of the window, zero and maximum windows, a clock that goes backwards, 64-bit times).
 
+- Host tests of the limits and failures of the command guard (the exact expiry instant, the 32-entry memory of identifiers, identifiers that differ by a trailing newline), the topic names (wildcards and slashes in the node identifier, dots in the channel) and the health state (unknown values, the worst-of rule).
+
+- Tests of the panel: every key of the page exists in the eight languages and none is left unused, the texts are clean one-line strings, the files end with one newline, and the panel script run against a fake page (selector, language change, unknown language).
+
 ### Changed
 
 - The banner has the same composition as in the sister ecosystem: the emblem on the left, the name, the group and the technologies.
