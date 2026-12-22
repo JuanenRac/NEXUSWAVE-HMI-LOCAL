@@ -1,9 +1,412 @@
-// NEXUSWAVE-HMI-LOCAL - firmware entry point (skeleton: it only reports that it started).
+// NEXUSWAVE-HMI-LOCAL - the start of the firmware and the glue between the screen, the network, the server and the updates. NOT RUN ON A BOARD.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+//
+// The screen only reads the server: it sends no message and no command, so it cannot start an emission. Both ways of updating start off.
+#include <algorithm>
+#include <functional>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "board.h"
+#include "chain_status.hpp"
 #include "contract_version.hpp"
+#include "esp_app_desc.h"
+#include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_lvgl_port.h"
+#include "esp_random.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "nexus_wifi.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+#include "ota.hpp"
+#include "server_api.hpp"
+#include "ui.hpp"
+#include "upload_server.hpp"
+#include "upload_window.hpp"
+
+namespace {
+
+using namespace nexuswave;
+
+constexpr const char* TAG = "nexuswave";
+constexpr const char* kNamespace = "nexuswave";
+constexpr const char* kKey = "settings";
+constexpr std::uint64_t kConfirmImageAfterMs = 60000;
+
+std::mutex g_lock;        // over g_state, g_window and g_release
+ui::State g_state;
+UploadWindow g_window;
+std::string g_release;    // the tag of the newer release that was found
+QueueHandle_t g_work = nullptr;
+
+std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000u; }
+
+// Slow work (network, flash) runs in one task of its own, never in the drawing task.
+void post(std::function<void()> job) {
+    auto* boxed = new std::function<void()>(std::move(job));
+    if (xQueueSend(g_work, &boxed, 0) != pdTRUE) delete boxed;
+}
+
+void worker(void*) {
+    for (;;) {
+        std::function<void()>* job = nullptr;
+        if (xQueueReceive(g_work, &job, portMAX_DELAY) != pdTRUE) continue;
+        (*job)();
+        delete job;
+    }
+}
+
+template <typename Change>
+void change(Change apply) {
+    const std::lock_guard<std::mutex> hold(g_lock);
+    apply(g_state);
+}
+
+// ---- settings ----
+bool start_storage() {
+    esp_err_t error = nvs_flash_init();
+    if (error == ESP_ERR_NVS_NO_FREE_PAGES || error == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        // the partition holds the settings of another firmware in a shape this one cannot use
+        if (nvs_flash_erase() == ESP_OK) error = nvs_flash_init();
+    }
+    return error == ESP_OK;
+}
+
+Settings load_settings() {
+    nvs_handle_t handle;
+    if (nvs_open(kNamespace, NVS_READONLY, &handle) != ESP_OK) return Settings{};
+    std::size_t size = 0;
+    std::string text;
+    if (nvs_get_str(handle, kKey, nullptr, &size) == ESP_OK && size > 0 && size <= 2048) {
+        text.resize(size);
+        if (nvs_get_str(handle, kKey, &text[0], &size) != ESP_OK) text.clear();
+    }
+    nvs_close(handle);
+    return settings_from_json(text.c_str());
+}
+
+void store_settings(const Settings& settings) {
+    nvs_handle_t handle;
+    if (nvs_open(kNamespace, NVS_READWRITE, &handle) != ESP_OK) return;
+    if (nvs_set_str(handle, kKey, settings_to_json(settings).c_str()) != ESP_OK || nvs_commit(handle) != ESP_OK) ESP_LOGE(TAG, "the settings could not be saved");
+    nvs_close(handle);
+}
+
+bool same_address(const Address& a, const Address& b) {
+    return a.fixed == b.fixed && a.ip == b.ip && a.mask == b.mask && a.gateway == b.gateway && a.dns == b.dns;
+}
+
+void close_window() {
+    upload::stop();
+    const std::lock_guard<std::mutex> hold(g_lock);
+    g_window.close();
+    g_state.window_open = false;
+}
+
+// What a form sent goes through the same limits as what is read from the flash. A change of the network is applied by restarting.
+void save(const Settings& wanted) {
+    const Settings next = settings_from_json(settings_to_json(wanted));
+    bool restart = false, close = false;
+    change([&](ui::State& s) {
+        const Settings& old = s.settings;
+        restart = old.wifi_ssid != next.wifi_ssid || old.wifi_password != next.wifi_password || !same_address(old.wifi_address, next.wifi_address) ||
+                  !same_address(old.cable_address, next.cable_address);
+        close = s.window_open && !next.update_package;
+        if (!next.update_github && s.update == ui::Update::kAvailable) s.update = ui::Update::kIdle;
+        if (!next.update_package && s.update == ui::Update::kReceived) s.update = ui::Update::kIdle;
+        s.settings = next;
+    });
+    board_backlight(next.brightness);
+    post([next, restart, close] {
+        if (close) close_window();
+        store_settings(next);
+        bool installing = false;
+        change([&](ui::State& s) { installing = s.update == ui::Update::kInstalling; });
+        if (restart && !installing) {
+            vTaskDelay(pdMS_TO_TICKS(500));
+            esp_restart();
+        }
+    });
+}
+
+// ---- network ----
+void start_network(const Settings& settings) {
+    const Address& cable = settings.cable_address;
+    const board_static_ip_t cable_fixed = {cable.ip.c_str(), cable.mask.c_str(), cable.gateway.c_str(), cable.dns.c_str()};
+    const esp_err_t wired = board_ethernet_start(cable.fixed ? &cable_fixed : nullptr);
+    if (wired != ESP_OK) ESP_LOGW(TAG, "cable network not started (%s)", esp_err_to_name(wired));
+    if (settings.wifi_ssid.empty()) return;
+    const Address& radio = settings.wifi_address;
+    const nexus_wifi_fixed_t radio_fixed = {radio.ip.c_str(), radio.mask.c_str(), radio.gateway.c_str(), radio.dns.c_str()};
+    const esp_err_t joined = nexus_wifi_start(settings.wifi_ssid.c_str(), settings.wifi_password.c_str(), radio.fixed ? &radio_fixed : nullptr);
+    if (joined != ESP_OK) ESP_LOGW(TAG, "Wi-Fi not started (%s)", esp_err_to_name(joined));
+}
+
+void scan() {
+    change([](ui::State& s) { s.scanning = true; });
+    post([] {
+        std::vector<nexus_wifi_network_t> found(12);
+        const int count = nexus_wifi_scan(found.data(), static_cast<int>(found.size()));
+        change([&](ui::State& s) {
+            s.networks.clear();
+            for (int i = 0; i < count; ++i) s.networks.push_back({found[static_cast<std::size_t>(i)].ssid, found[static_cast<std::size_t>(i)].rssi});
+            s.scanning = false;
+            s.scanned = true;
+        });
+    });
+}
+
+// ---- server: reading only ----
+struct Answer {
+    int status = 0;   // 0: no answer
+    std::string body;
+};
+
+Answer get(const std::string& url, const std::string& authorization) {
+    Answer answer;
+    esp_http_client_config_t config{};
+    config.url = url.c_str();
+    config.timeout_ms = 4000;
+    config.disable_auto_redirect = true;   // the token is never carried to another address
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == nullptr) return answer;
+    if (!authorization.empty()) esp_http_client_set_header(client, "Authorization", authorization.c_str());
+    if (esp_http_client_open(client, 0) == ESP_OK && esp_http_client_fetch_headers(client) >= 0) {
+        answer.status = esp_http_client_get_status_code(client);
+        char buffer[512];
+        while (answer.body.size() < json::kMaxText) {
+            const int got = esp_http_client_read(client, buffer, sizeof buffer);
+            if (got <= 0) break;
+            answer.body.append(buffer, static_cast<std::size_t>(got));
+        }
+    }
+    esp_http_client_cleanup(client);
+    return answer;
+}
+
+void server_task(void*) {
+    ChainStatus status(0, {});
+    Chain last;
+    std::string asked;   // the server the readings above belong to
+    std::string server_version;
+    for (;;) {
+        Settings settings;
+        change([&](ui::State& s) { settings = s.settings; });
+        const std::string url = server_url(settings, "/api/v1/chain");
+        if (url != asked) {
+            asked = url;
+            last = Chain{};
+            status = ChainStatus(0, {});
+            server_version.clear();
+        }
+        ui::Link link = ui::Link::kNotSet;
+        if (!url.empty()) {
+            const Answer chain_answer = get(url, authorization(settings));
+            link = chain_answer.status == 0 ? ui::Link::kNoAnswer
+                   : chain_answer.status == 401 || chain_answer.status == 429 ? ui::Link::kRefused
+                                                                              : ui::Link::kBad;
+            if (chain_answer.status == 200) {
+                const Chain chain = parse_chain(chain_answer.body);
+                if (chain.ok) {
+                    link = ui::Link::kOk;
+                    // a report stays current for at least two readings and a bit
+                    const std::uint32_t stale = std::max<std::uint32_t>(static_cast<std::uint32_t>(settings.stale_after_ms),
+                                                                        static_cast<std::uint32_t>(settings.poll_seconds) * 2000u + 1000u);
+                    status = ChainStatus(chain.nodes.size(), ChainViewConfig{stale});
+                    for (std::size_t i = 0; i < chain.nodes.size(); ++i) status.report(i, node_health(chain.nodes[i], last), now_ms());
+                    last = chain;
+                    if (server_version.empty()) {
+                        const Answer info = get(server_url(settings, "/api/v1/info"), authorization(settings));
+                        if (info.status == 200) server_version = parse_server_version(info.body);
+                    }
+                }
+            }
+        }
+        const std::uint64_t now = now_ms();
+        change([&](ui::State& s) {
+            s.link = link;
+            s.server_version = server_version;
+            s.chain = last;
+            s.overall = status.overall(now);
+            for (std::size_t i = 0; i < kMaxShownNodes; ++i) s.node_views[i] = status.stage(i, now);
+        });
+        vTaskDelay(pdMS_TO_TICKS(static_cast<std::uint32_t>(settings.poll_seconds) * 1000u));
+    }
+}
+
+// ---- updates ----
+void restart_soon() {
+    change([](ui::State& s) { s.update = ui::Update::kRestarting; });
+    vTaskDelay(pdMS_TO_TICKS(1500));
+    esp_restart();
+}
+
+void failed(const std::string& reason) {
+    change([&](ui::State& s) {
+        s.update = ui::Update::kFailed;
+        s.update_reason = reason;
+    });
+}
+
+void check_update() {
+    bool allowed = false;
+    change([&](ui::State& s) {
+        allowed = s.settings.update_github && s.update != ui::Update::kChecking && s.update != ui::Update::kInstalling;
+        if (allowed) s.update = ui::Update::kChecking;
+    });
+    if (!allowed) return;
+    post([] {
+        std::string tag;
+        const std::string error = ota::check(tag);
+        if (!error.empty()) return failed(error);
+        change([&](ui::State& s) {
+            g_release = tag;
+            s.update = tag.empty() ? ui::Update::kUpToDate : ui::Update::kAvailable;
+            s.update_version = tag;
+        });
+    });
+}
+
+// Called only after the two touches of the screen.
+void install() {
+    ui::Update kind = ui::Update::kIdle;
+    std::string tag;
+    change([&](ui::State& s) {
+        kind = s.update;
+        tag = g_release;
+        const bool allowed = (kind == ui::Update::kAvailable && s.settings.update_github) || (kind == ui::Update::kReceived && s.settings.update_package);
+        if (!allowed) kind = ui::Update::kIdle;
+        else s.update = ui::Update::kInstalling;
+    });
+    if (kind == ui::Update::kAvailable) {
+        post([tag] {
+            const std::string error = ota::install_release(tag, [](int percent) { change([percent](ui::State& s) { s.update_percent = percent; }); });
+            if (!error.empty()) return failed(error);
+            restart_soon();
+        });
+    } else if (kind == ui::Update::kReceived) {
+        post([] {
+            const std::string error = ota::activate();
+            if (!error.empty()) return failed(error);
+            restart_soon();
+        });
+    }
+}
+
+void open_window(bool open) {
+    post([open] {
+        if (!open) return close_window();
+        bool allowed = false;
+        change([&](ui::State& s) {
+            allowed = s.settings.update_package && s.update != ui::Update::kInstalling;
+            if (allowed) {
+                g_window.open(esp_random(), now_ms());
+                s.window_open = true;
+                s.window_code = g_window.code();
+            }
+        });
+        if (!allowed) return;
+        upload::Hooks hooks;
+        hooks.accept = [](const std::string& code) {
+            const std::lock_guard<std::mutex> hold(g_lock);
+            return g_state.settings.update_package && g_window.accept(code, now_ms());
+        };
+        hooks.language = [] {
+            const std::lock_guard<std::mutex> hold(g_lock);
+            return g_state.settings.language;
+        };
+        hooks.progress = [](int percent) {
+            change([percent](ui::State& s) {
+                s.update = ui::Update::kInstalling;
+                s.update_percent = percent;
+            });
+        };
+        hooks.done = [](const std::string& reason, const std::string& version) {
+            if (!reason.empty()) return failed(reason);
+            change([&](ui::State& s) {
+                s.update = ui::Update::kReceived;
+                s.update_version = version;
+            });
+        };
+        if (!upload::start(std::move(hooks))) {
+            close_window();
+            failed("no_web_server");
+        }
+    });
+}
+
+// ---- the drawing task: a fresh copy of the state five times a second ----
+void refresh(lv_timer_t*) {
+    char cable[20], radio[20];
+    board_ethernet_address(cable, sizeof cable);
+    nexus_wifi_address(radio, sizeof radio);
+    static bool confirmed = false;
+    if (!confirmed && now_ms() > kConfirmImageAfterMs) {
+        confirmed = true;
+        post([] { ota::confirm_running_image(); });
+    }
+    ui::State copy;
+    bool expired = false;
+    {
+        const std::lock_guard<std::mutex> hold(g_lock);
+        g_state.cable_address = cable;
+        g_state.wifi_address = radio;
+        g_state.window_seconds = g_window.seconds_left(now_ms());
+        if (g_state.window_open && !g_window.is_open(now_ms())) {
+            g_state.window_open = false;
+            expired = true;
+        }
+        copy = g_state;
+    }
+    if (expired) post(close_window);
+    ui::update(copy);
+}
+
+}  // namespace
 
 extern "C" void app_main(void) {
-    ESP_LOGI("nexuswave", "NEXUSWAVE-HMI-LOCAL skeleton, contract %s", nexuswave::kContractVersion);
+    const esp_app_desc_t* app = esp_app_get_description();
+    ESP_LOGI(TAG, "NEXUSWAVE-HMI-LOCAL %s, contract %s", app->version, nexuswave::kContractVersion);
+    const bool stored = start_storage();
+    g_state.settings = stored ? load_settings() : Settings{};
+    g_state.version = app->version;
+    g_state.board = ota::board();
+
+    g_work = xQueueCreate(8, sizeof(std::function<void()>*));
+    // the task writes the flash: its stack stays in the internal memory
+    xTaskCreate(worker, "work", 8192, nullptr, 4, nullptr);
+
+    lv_display_t* display = nullptr;
+    char devices[128];
+    int touch = 0;
+    ESP_ERROR_CHECK(board_display_start());
+    ESP_ERROR_CHECK(board_lvgl_start(&display));
+    if (board_i2c_start(devices, sizeof devices) != ESP_OK || board_touch_start(display, &touch) != ESP_OK) ESP_LOGE(TAG, "the touch did not start");
+
+    if (lvgl_port_lock(0)) {
+        ui::Actions actions;
+        actions.save = save;
+        actions.scan = scan;
+        actions.check_update = check_update;
+        actions.install = install;
+        actions.window = open_window;
+        actions.restart = [] { post([] { esp_restart(); }); };
+        ui::create(g_state, std::move(actions));
+        lvgl_port_unlock();
+    }
+    board_backlight(g_state.settings.brightness);
+    start_network(g_state.settings);
+    // the timer starts after the network layer: it asks for the addresses
+    if (lvgl_port_lock(0)) {
+        lv_timer_create(refresh, 200, nullptr);
+        lvgl_port_unlock();
+    }
+    xTaskCreate(server_task, "server", 8192, nullptr, 3, nullptr);
 }
