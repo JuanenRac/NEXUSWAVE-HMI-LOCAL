@@ -4,6 +4,8 @@
 
 - The project manifest states its level of evidence (`evidence`: `none`, nothing has been shown to work on a bench or in use) and whether the repository depends on hardware (`hardware_bound`: `true`).
 
+- Host tests of the limits and failures of the two-touch confirmation (end of the window, zero and maximum windows, a clock that goes backwards, 64-bit times).
+
 ### Changed
 
 - The banner has the same composition as in the sister ecosystem: the emblem on the left, the name, the group and the technologies.
