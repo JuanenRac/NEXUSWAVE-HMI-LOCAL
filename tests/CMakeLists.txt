@@ -10,7 +10,10 @@ add_executable(test_core test_core.cpp)
 add_executable(test_confirm_limits test_confirm_limits.cpp)
 add_executable(test_core_base_limits test_core_base_limits.cpp)
 
+add_executable(test_chain_status test_chain_status.cpp)
+
 enable_testing()
 add_test(NAME core COMMAND test_core)
 add_test(NAME confirm_limits COMMAND test_confirm_limits)
 add_test(NAME core_base_limits COMMAND test_core_base_limits)
+add_test(NAME chain_status COMMAND test_chain_status)
