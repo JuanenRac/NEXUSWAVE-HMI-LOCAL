@@ -1,0 +1,153 @@
+// NEXUSWAVE-HMI-LOCAL - what the screen keeps: its values, their limits and how they are stored. Pure: tested on a computer.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+#include "json.hpp"
+
+namespace nexuswave {
+
+constexpr int kLanguageCount = 8;
+constexpr int kThemeCount = 5;
+constexpr int kDefaultServerPort = 18090;   // NEXUSWAVE_PORT of the server
+constexpr std::size_t kMinReadToken = 24;   // the server refuses a shorter one
+
+// A fixed address. All empty (or `fixed` false): the address comes from DHCP.
+struct Address {
+    bool fixed = false;
+    std::string ip, mask, gateway, dns;
+};
+
+// Everything that leaves the screen or changes its program starts off.
+struct Settings {
+    int language = 0;
+    int theme = 0;
+    int brightness = 80;
+    std::string wifi_ssid, wifi_password;
+    Address wifi_address, cable_address;
+    std::string server_host;
+    int server_port = kDefaultServerPort;
+    std::string read_token;
+    int poll_seconds = 2;
+    int stale_after_ms = 5000;
+    bool update_github = false;
+    bool update_package = false;
+};
+
+// Four numbers 0..255 separated by dots, without signs or spaces.
+inline bool valid_ipv4(std::string_view text) {
+    int parts = 0, digits = 0, value = 0;
+    for (const char c : text) {
+        if (c >= '0' && c <= '9') {
+            value = value * 10 + (c - '0');
+            if (++digits > 3 || value > 255) return false;
+        } else if (c == '.') {
+            if (digits == 0 || ++parts > 3) return false;
+            digits = 0;
+            value = 0;
+        } else {
+            return false;
+        }
+    }
+    return parts == 3 && digits > 0;
+}
+
+// A host name or an IPv4 address: nothing that could add a path, a port, a user or a line to the address built with it.
+inline bool valid_host(std::string_view text) {
+    if (text.empty() || text.size() > 63 || text.front() == '-' || text.front() == '.') return false;
+    for (const char c : text) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+// Empty (no token) or what the server accepts: 24 or more printable ASCII characters without blanks.
+inline bool valid_token(std::string_view text) {
+    if (text.empty()) return true;
+    if (text.size() < kMinReadToken || text.size() > 128) return false;
+    for (const char c : text) {
+        if (c < '!' || c > '~') return false;
+    }
+    return true;
+}
+
+inline bool valid_ssid(std::string_view text) { return text.size() <= 32; }
+inline bool valid_wifi_password(std::string_view text) { return text.empty() || (text.size() >= 8 && text.size() <= 63); }
+
+// A fixed address needs a valid address and mask; gateway and DNS may be empty.
+inline bool valid_address(const Address& a) {
+    if (!a.fixed) return true;
+    return valid_ipv4(a.ip) && valid_ipv4(a.mask) && (a.gateway.empty() || valid_ipv4(a.gateway)) && (a.dns.empty() || valid_ipv4(a.dns));
+}
+
+inline int clamped(long long value, int lowest, int highest) {
+    return value < lowest ? lowest : value > highest ? highest : static_cast<int>(value);
+}
+
+inline std::string settings_to_json(const Settings& s) {
+    json::Writer w;
+    const auto address = [&w](const char* name, const Address& a) {
+        w.key(name).begin_object();
+        w.field("fixed", a.fixed).field("ip", a.ip).field("mask", a.mask).field("gateway", a.gateway).field("dns", a.dns);
+        w.end_object();
+    };
+    w.begin_object();
+    w.field("language", s.language).field("theme", s.theme).field("brightness", s.brightness);
+    w.field("wifi_ssid", s.wifi_ssid).field("wifi_password", s.wifi_password);
+    address("wifi_address", s.wifi_address);
+    address("cable_address", s.cable_address);
+    w.field("server_host", s.server_host).field("server_port", s.server_port).field("read_token", s.read_token);
+    w.field("poll_seconds", s.poll_seconds).field("stale_after_ms", s.stale_after_ms);
+    w.field("update_github", s.update_github).field("update_package", s.update_package);
+    w.end_object();
+    return w.str();
+}
+
+// A stored text that is not a document gives the defaults; a value that is missing or out of its limits gives its own default.
+inline Settings settings_from_json(std::string_view text) {
+    Settings s;
+    json::Value root;
+    if (!json::parse(text, root) || !root.is_object()) return s;
+    const auto whole = [&root](const char* name, int fallback, int lowest, int highest) {
+        return static_cast<int>(root.integer_or(name, fallback, lowest, highest));
+    };
+    s.language = whole("language", s.language, 0, kLanguageCount - 1);
+    s.theme = whole("theme", s.theme, 0, kThemeCount - 1);
+    s.brightness = whole("brightness", s.brightness, 10, 100);
+    const std::string ssid = root.string_or("wifi_ssid", "");
+    const std::string password = root.string_or("wifi_password", "");
+    if (valid_ssid(ssid) && valid_wifi_password(password)) {
+        s.wifi_ssid = ssid;
+        s.wifi_password = password;
+    }
+    const auto address = [&root](const char* name) {
+        Address a;
+        const json::Value* v = root.get(name);
+        if (v == nullptr || !v->is_object()) return a;
+        a.fixed = v->bool_or("fixed", false);
+        a.ip = v->string_or("ip", "");
+        a.mask = v->string_or("mask", "");
+        a.gateway = v->string_or("gateway", "");
+        a.dns = v->string_or("dns", "");
+        return valid_address(a) ? a : Address{};
+    };
+    s.wifi_address = address("wifi_address");
+    s.cable_address = address("cable_address");
+    const std::string host = root.string_or("server_host", "");
+    if (valid_host(host)) s.server_host = host;
+    s.server_port = whole("server_port", s.server_port, 1, 65535);
+    const std::string token = root.string_or("read_token", "");
+    if (valid_token(token)) s.read_token = token;
+    s.poll_seconds = whole("poll_seconds", s.poll_seconds, 1, 60);
+    s.stale_after_ms = whole("stale_after_ms", s.stale_after_ms, 1000, 60000);
+    // Only a real `true` switches an update way on: a damaged record leaves both off.
+    s.update_github = root.bool_or("update_github", false);
+    s.update_package = root.bool_or("update_package", false);
+    return s;
+}
+
+}  // namespace nexuswave

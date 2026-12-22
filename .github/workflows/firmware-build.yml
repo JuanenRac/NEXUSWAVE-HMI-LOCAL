@@ -1,5 +1,5 @@
 # NEXUSWAVE-HMI-LOCAL - Firmware build. Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
-# Started by hand only (workflow_dispatch), by the owner, on a commit of main. It builds the ESP32-P4 image in the official ESP-IDF container, without any file of secrets/. ESP32-P4 is a candidate board and the image has never run on one.
+# Started by hand only (workflow_dispatch), by the owner, on a commit of main. It builds the ESP32-P4 images of the Guition JC1060P470C (chip revisions 1.x and 3.x) in the official ESP-IDF container, without any file of secrets/. They have never run on a board.
 # It holds no key, signs nothing and publishes no release: the files, SHA256SUMS and build-manifest.json are one artifact with a build-provenance attestation.
 name: Firmware build (manual)
 
@@ -65,18 +65,12 @@ jobs:
           extra="$(find secrets -type f ! -name README.md 2>/dev/null)"
           [ -z "$extra" ] || { echo "::error::secrets/ has files: a public image must not be built with them"; exit 1; }
 
-      - name: Build the image in the ESP-IDF container
-        run: |
-          docker run --rm -v "$PWD":/project -w /project espressif/idf:v5.5.5 \
-            bash -c "idf.py build && idf.py merge-bin -o nexuswave_hmi-complete.bin"
-
-      - name: Check the version in the image and name the files
+      - name: Build the images in the ESP-IDF container, one for each chip revision
         run: |
           set -euo pipefail
-          grep -aqF "$VERSION" "build/nexuswave_hmi.bin" || { echo "::error::the image does not carry the version $VERSION"; exit 1; }
-          mkdir -p out
-          cp "build/nexuswave_hmi.bin" "out/nexuswave-hmi-local-$VERSION-esp32p4-app.bin"
-          cp "build/nexuswave_hmi-complete.bin" "out/nexuswave-hmi-local-$VERSION-esp32p4-complete.bin"
+          docker run --rm -v "$PWD":/project -w /project espressif/idf:v5.5.5 bash tools/build_firmware.sh jc1060-rev3-newpanel variants/rev3
+          docker run --rm -v "$PWD":/project -w /project espressif/idf:v5.5.5 bash tools/build_firmware.sh jc1060-rev1-newpanel
+          sudo rm -f out/SHA256SUMS
           ls -l out
 
       - name: Upload the image

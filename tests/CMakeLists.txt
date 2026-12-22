@@ -12,8 +12,15 @@ add_executable(test_core_base_limits test_core_base_limits.cpp)
 
 add_executable(test_chain_status test_chain_status.cpp)
 
+add_executable(test_settings test_settings.cpp)
+add_executable(test_server_api test_server_api.cpp)
+add_executable(test_update test_update.cpp)
+
 enable_testing()
 add_test(NAME core COMMAND test_core)
 add_test(NAME confirm_limits COMMAND test_confirm_limits)
 add_test(NAME core_base_limits COMMAND test_core_base_limits)
 add_test(NAME chain_status COMMAND test_chain_status)
+add_test(NAME settings COMMAND test_settings)
+add_test(NAME server_api COMMAND test_server_api)
+add_test(NAME update COMMAND test_update)
