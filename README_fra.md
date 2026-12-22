@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Un petit écran tactile près de l'équipement pour voir son état et l'exploiter. Ce n'est pas un contrôleur critique. Le module d'affichage est un candidat non vérifié. Aujourd'hui il y a, essayé uniquement avec des tests sur PC : la confirmation en deux touches d'une action de l'opérateur, un modèle de l'écran d'état de la chaîne qui ne dessine et n'envoie rien, et une ébauche statique de panneau. Rien n'est affiché sur un écran.
+Un petit écran tactile près de l'équipement pour voir son état et l'exploiter. Ce n'est pas un contrôleur critique. Il est écrit pour une carte ESP32-P4 de 7 pouces et n'y a pas encore tourné. Aujourd'hui il y a un premier micrologiciel pour une carte ESP32-P4 de 7 pouces : un écran d'état de la chaîne audio qui ne fait que lire le serveur, des réglages (huit langues, thèmes, Wi-Fi et câble, serveur) et des mises à jour signées depuis GitHub ou depuis un paquet envoyé à l'écran, toutes deux désactivées par défaut. Essayé avec des tests sur PC, un simulateur d'écran et la compilation ; il n'a pas tourné sur la carte.
 
 ## Captures d'écran
 

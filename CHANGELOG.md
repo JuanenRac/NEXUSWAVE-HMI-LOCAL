@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- README (eight languages): describe the first screen firmware, not run on the board.
+
 ### Added
 
 - A first screen for the 7-inch board Guition JC1060P470C (ESP32-P4 with ESP32-C6): display and touch, a status page of the audio chain read from NEXUSWAVE-SERVER, and settings for language (eight), five themes (the main one white, silver and blue), brightness, Wi-Fi, fixed addresses and the server. It only reads the server and sends no order. Not run on a board; see `docs/SCREEN.md`.
