@@ -42,6 +42,48 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 ## 界面截图
 
 <p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="音频链状态。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>音频链状态。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-theme.png" alt="主题和亮度。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>主题和亮度。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="有线与 Wi-Fi 网络。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>有线与 Wi-Fi 网络。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="服务器设置。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>服务器设置。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-updates-open.png" alt="更新页面，已接收的软件包等待安装。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>更新页面，已接收的软件包等待安装。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="关于。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>关于。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Deep blue 主题下的状态页面。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>Deep blue 主题下的状态页面。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="在浏览器中打开的静态面板页面。它只是骨架：没有数据进入，固件也尚未提供该页面。" width="50%">
 </p>
 

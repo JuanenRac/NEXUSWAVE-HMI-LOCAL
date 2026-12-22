@@ -42,6 +42,48 @@ Ein kleiner Touchscreen am Gerät zum Ablesen und Bedienen. Er ist kein sicherhe
 ## Bildschirmfotos
 
 <p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="Status der Audiokette. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+</p>
+
+<p align="center"><em>Status der Audiokette. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-theme.png" alt="Design und Helligkeit. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+</p>
+
+<p align="center"><em>Design und Helligkeit. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Kabel- und WLAN-Netzwerk. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+</p>
+
+<p align="center"><em>Kabel- und WLAN-Netzwerk. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Servereinstellungen. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+</p>
+
+<p align="center"><em>Servereinstellungen. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-updates-open.png" alt="Aktualisierungen mit einem empfangenen Paket vor der Installation. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+</p>
+
+<p align="center"><em>Aktualisierungen mit einem empfangenen Paket vor der Installation. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="Info. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+</p>
+
+<p align="center"><em>Info. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Status im Design Deep blue. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+</p>
+
+<p align="center"><em>Status im Design Deep blue. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="Die statische Panel-Seite in einem Browser. Sie ist ein Grundgerüst: Sie erhält keine Daten und die Firmware liefert sie noch nicht aus." width="50%">
 </p>
 

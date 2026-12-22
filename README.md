@@ -42,6 +42,48 @@ A small touch screen next to the equipment to see the state and operate it. It i
 ## Screenshots
 
 <p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="Status of the audio chain. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Status of the audio chain. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-theme.png" alt="Theme and brightness. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Theme and brightness. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Cable and Wi-Fi network. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Cable and Wi-Fi network. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Server settings. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Server settings. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-updates-open.png" alt="Updates, waiting to install a received package. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Updates, waiting to install a received package. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="About. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>About. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Status in the Deep blue theme. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Status in the Deep blue theme. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="The static panel page opened in a browser. It is a skeleton: no data reaches it and the firmware does not serve it yet." width="50%">
 </p>
 
