@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Manual build workflow (`.github/workflows/firmware-build.yml`): the ESP32-P4 application and complete images, with `SHA256SUMS`, a build manifest and a build-provenance attestation. It signs and publishes nothing; the images have not run on a board.
+
 - README (eight languages): states the two-touch confirmation, the chain status screen model and the static panel, and that nothing is drawn on a display.
 - The copy of the firmware base is updated: a topic is now refused (empty) when the node identifier or the channel holds `+`, `#` or a control character; the test of the topic limits follows the new behaviour and covers those cases.
 - Model of the chain status screen (`core/chain_status.hpp`): per-stage health reports are combined into one view where the worst stage wins, a report older than a limit counts as no data, and a missing stage stops the chain from showing ok without ever hiding a fault. It draws and sends nothing. The limit is read from `docs/chain_view.config.json`, with host tests and a check that the file matches the default of the model.
