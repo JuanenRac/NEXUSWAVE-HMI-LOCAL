@@ -19,7 +19,7 @@ int main() {
     Settings s;
     CHECK(server_url(s, "/api/v1/chain").empty() && authorization(s).empty());
     s.server_host = "192.0.2.10";
-    CHECK(server_url(s, "/api/v1/chain") == "http://192.0.2.10:18090/api/v1/chain");
+    CHECK(server_url(s, "/api/v1/chain") == "http://192.0.2.10:18190/api/v1/chain");
     s.server_host = "evil.example/path";
     CHECK(server_url(s, "/x").empty());
     s.read_token = "abcdefghijklmnopqrstuvwxyz";
