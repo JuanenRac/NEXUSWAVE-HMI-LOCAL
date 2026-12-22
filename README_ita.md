@@ -42,6 +42,48 @@ Un piccolo schermo tattile accanto all'apparato per vederne lo stato e usarlo. N
 ## Schermate
 
 <p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="Stato della catena audio. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Stato della catena audio. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-theme.png" alt="Tema e luminosità. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Tema e luminosità. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Rete via cavo e Wi-Fi. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Rete via cavo e Wi-Fi. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Impostazioni del server. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Impostazioni del server. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-updates-open.png" alt="Aggiornamenti, con un pacchetto ricevuto in attesa di installazione. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Aggiornamenti, con un pacchetto ricevuto in attesa di installazione. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="Informazioni. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Informazioni. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Stato nel tema Deep blue. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Stato nel tema Deep blue. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La pagina statica del pannello aperta in un browser. È uno scheletro: non riceve dati e il firmware non la serve ancora." width="50%">
 </p>
 

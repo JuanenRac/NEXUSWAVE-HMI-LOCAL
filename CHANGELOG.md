@@ -6,6 +6,7 @@
 
 ### Added
 
+- Pictures of the screens in the README files (`docs/screenshots`), drawn by the screen simulator with made-up data; they are not photographs of the board.
 - A first screen for the 7-inch board Guition JC1060P470C (ESP32-P4 with ESP32-C6): display and touch, a status page of the audio chain read from NEXUSWAVE-SERVER, and settings for language (eight), five themes (the main one white, silver and blue), brightness, Wi-Fi, fixed addresses and the server. It only reads the server and sends no order. Not run on a board; see `docs/SCREEN.md`.
 - Updates from a GitHub release or from a package sent to the screen, both off until switched on, installing only images with a valid Ed25519 signature for this board and a newer version, after two touches. `tools/sign_firmware.mjs` writes the signature file.
 - Screen simulator that draws every page in the eight languages, and workflows that draw the pictures and compile the firmware for both chip revisions.

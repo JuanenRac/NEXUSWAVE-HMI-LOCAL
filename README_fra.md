@@ -42,6 +42,48 @@ Un petit écran tactile près de l'équipement pour voir son état et l'exploite
 ## Captures d'écran
 
 <p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="État de la chaîne audio. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>État de la chaîne audio. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-theme.png" alt="Thème et luminosité. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Thème et luminosité. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Réseau filaire et Wi-Fi. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Réseau filaire et Wi-Fi. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Réglages du serveur. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Réglages du serveur. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-updates-open.png" alt="Mises à jour, avec un paquet reçu en attente d'installation. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Mises à jour, avec un paquet reçu en attente d'installation. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="À propos. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>À propos. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-deep-blue.png" alt="État dans le thème Deep blue. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>État dans le thème Deep blue. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La page statique du panneau ouverte dans un navigateur. C'est une ébauche : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore." width="50%">
 </p>
 

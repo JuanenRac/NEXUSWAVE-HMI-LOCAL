@@ -42,6 +42,48 @@ Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No 
 ## Capturas de pantalla
 
 <p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="Estado de la cadena de audio. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+</p>
+
+<p align="center"><em>Estado de la cadena de audio. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-theme.png" alt="Tema y brillo. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+</p>
+
+<p align="center"><em>Tema y brillo. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Red por cable y Wi-Fi. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+</p>
+
+<p align="center"><em>Red por cable y Wi-Fi. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Ajustes del servidor. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+</p>
+
+<p align="center"><em>Ajustes del servidor. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-updates-open.png" alt="Actualizaciones, con un paquete recibido a la espera de instalarse. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+</p>
+
+<p align="center"><em>Actualizaciones, con un paquete recibido a la espera de instalarse. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="Acerca de. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+</p>
+
+<p align="center"><em>Acerca de. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Estado con el tema Deep blue. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+</p>
+
+<p align="center"><em>Estado con el tema Deep blue. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La página estática del panel abierta en un navegador. Es un esqueleto: no le llegan datos y el firmware todavía no la sirve." width="50%">
 </p>
 

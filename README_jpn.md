@@ -42,6 +42,48 @@ NEXUSWAVEは、アナログFM放送を生成、処理、配信、監視、制御
 ## スクリーンショット
 
 <p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="オーディオチェーンの状態。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>オーディオチェーンの状態。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-theme.png" alt="テーマと明るさ。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>テーマと明るさ。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="有線と Wi-Fi のネットワーク。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>有線と Wi-Fi のネットワーク。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="サーバー設定。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>サーバー設定。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-updates-open.png" alt="受信したパッケージのインストールを待つ更新画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>受信したパッケージのインストールを待つ更新画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="このアプリについて。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>このアプリについて。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Deep blue テーマの状態画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>Deep blue テーマの状態画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="ブラウザーで開いた静的なパネルページ。骨組みだけで、データは届かず、ファームウェアもまだ配信しません。" width="50%">
 </p>
 
