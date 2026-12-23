@@ -116,6 +116,12 @@ void close_window() {
     g_state.window_open = false;
 }
 
+struct Answer {
+    int status = 0;   // 0: no answer
+    std::string body;
+};
+Answer post_json(const std::string& url, const std::string& authorization, const std::string& body);
+
 // Called with g_lock held.
 void forget_session(ui::State& s) {
     g_token.clear();
@@ -133,9 +139,14 @@ void forget_session(ui::State& s) {
 void save(const Settings& wanted) {
     const Settings next = settings_from_json(settings_to_json(wanted));
     bool restart = false, close = false;
+    std::string ended_token, ended_server;   // a session that these settings end, to sign it out where it was given
     change([&](ui::State& s) {
         const Settings& old = s.settings;
-        if (!next.operator_actions || server_url(old, "") != server_url(next, "")) forget_session(s);
+        if (!next.operator_actions || server_url(old, "") != server_url(next, "")) {
+            ended_token = g_token;
+            ended_server = g_token_server;
+            forget_session(s);
+        }
         restart = old.wifi_ssid != next.wifi_ssid || old.wifi_password != next.wifi_password || !same_address(old.wifi_address, next.wifi_address) ||
                   !same_address(old.cable_address, next.cable_address);
         close = s.window_open && !next.update_package;
@@ -144,6 +155,7 @@ void save(const Settings& wanted) {
         s.settings = next;
     });
     board_backlight(next.brightness);
+    if (!ended_token.empty()) post([ended_token, ended_server] { post_json(ended_server + "/api/v1/logout", "Bearer " + ended_token, "{}"); });
     post([next, restart, close] {
         if (close) close_window();
         store_settings(next);
@@ -184,11 +196,6 @@ void scan() {
 }
 
 // ---- server ----
-struct Answer {
-    int status = 0;   // 0: no answer
-    std::string body;
-};
-
 // One request. No redirect is followed, so a token is never carried to another address, and at most `limit` bytes of the answer are kept.
 Answer request(const std::string& url, const std::string& authorization, const std::string* body, std::size_t limit) {
     Answer answer;
