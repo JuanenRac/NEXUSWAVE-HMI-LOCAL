@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-A small touch screen next to the equipment to see the state and operate it. It is not a critical controller. It is being written for a 7-inch ESP32-P4 board and has not run on it. Today it has a first firmware for a 7-inch ESP32-P4 board: a status screen of the audio chain that only reads the server, settings (eight languages, themes, Wi-Fi and cable, server) and signed updates from GitHub or from a package sent to the screen, both off by default. It is tried with host tests, a screen simulator and compilation; it has not run on the board.
+A small touch screen next to the equipment to see the state and operate it. It is not a critical controller. It has a first firmware for a 7-inch ESP32-P4 board: pages for the audio chain status, audio, MPX, RDS, transmitter, alarms and history, and system; settings (eight languages, themes, Wi-Fi and cable, server); and signed updates from GitHub or from a package sent to the screen, both off by default. Operator actions (sign in, acknowledge an alarm, identify or restart a node, start or stop a transmission, each with two touches) are off until switched on; without them the screen only reads. It is tried with host tests, a screen simulator and compilation; it has not run on the board nor against a real transmitter.
 
 ## Screenshots
 
@@ -46,6 +46,54 @@ A small touch screen next to the equipment to see the state and operate it. It i
 </p>
 
 <p align="center"><em>Status of the audio chain. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Audio of each node. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Audio of each node. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mpx.png" alt="MPX page. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>MPX page. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS of each node. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>RDS of each node. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Transmitter orders, with operator actions switched on. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Transmitter orders, with operator actions switched on. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter-confirm.png" alt="The second touch that asks for RF on. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>The second touch that asks for RF on. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarms and history. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Alarms and history. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-operator.png" alt="Operator sign-in. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Operator sign-in. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Screen and server figures. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+</p>
+
+<p align="center"><em>Screen and server figures. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-theme.png" alt="Theme and brightness. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">

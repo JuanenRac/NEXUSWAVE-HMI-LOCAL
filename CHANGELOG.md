@@ -4,6 +4,8 @@
 
 ## [0.0.3] - Screen firmware, pages, operator actions and updates
 
+- README in eight languages brought up to date with what is on `main`, generated from NEXUSWAVE-DOCS.
+
 ### Added
 
 - Pages for audio, MPX, RDS, transmitter, alarms and history, and system, in a menu on the left, in the eight languages. The screen now also reads the nodes, alarms, orders and system figures of the server.

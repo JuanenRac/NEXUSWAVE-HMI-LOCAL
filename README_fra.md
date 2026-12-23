@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Un petit écran tactile près de l'équipement pour voir son état et l'exploiter. Ce n'est pas un contrôleur critique. Il est écrit pour une carte ESP32-P4 de 7 pouces et n'y a pas encore tourné. Aujourd'hui il y a un premier micrologiciel pour une carte ESP32-P4 de 7 pouces : un écran d'état de la chaîne audio qui ne fait que lire le serveur, des réglages (huit langues, thèmes, Wi-Fi et câble, serveur) et des mises à jour signées depuis GitHub ou depuis un paquet envoyé à l'écran, toutes deux désactivées par défaut. Essayé avec des tests sur PC, un simulateur d'écran et la compilation ; il n'a pas tourné sur la carte.
+Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter. Ce n'est pas un contrôleur critique. Il a un premier micrologiciel pour une carte ESP32-P4 de 7 pouces : pages d'état de la chaîne audio, audio, MPX, RDS, émetteur, alarmes et historique, et système ; réglages (huit langues, thèmes, Wi-Fi et câble, serveur) ; et mises à jour signées depuis GitHub ou depuis un paquet envoyé à l'écran, les deux désactivées par défaut. Les actions de l'opérateur (se connecter, acquitter une alarme, identifier ou redémarrer un nœud, démarrer ou arrêter une émission, chacune en deux touchers) sont désactivées tant qu'on ne les active pas ; sans elles, l'écran ne fait que lire. Il est essayé avec des tests sur PC, un simulateur d'écran et la compilation ; il n'a tourné ni sur la carte ni contre un émetteur réel.
 
 ## Captures d'écran
 
@@ -46,6 +46,54 @@ Un petit écran tactile près de l'équipement pour voir son état et l'exploite
 </p>
 
 <p align="center"><em>État de la chaîne audio. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Audio de chaque nœud. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Audio de chaque nœud. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mpx.png" alt="Page MPX. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Page MPX. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS de chaque nœud. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>RDS de chaque nœud. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Ordres à l'émetteur, actions de l'opérateur activées. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Ordres à l'émetteur, actions de l'opérateur activées. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter-confirm.png" alt="Le second toucher qui demande la mise en marche de la RF. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Le second toucher qui demande la mise en marche de la RF. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarmes et historique. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Alarmes et historique. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-operator.png" alt="Connexion de l'opérateur. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Connexion de l'opérateur. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Données de l'écran et du serveur. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Données de l'écran et du serveur. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-theme.png" alt="Thème et luminosité. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">

@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per generare, elaborare, distribuire, sorvegliare e controllare la radiodiffusione FM analogica. Lavora con MPX in banda base; non genera né amplifica RF.
 
-Un piccolo schermo tattile accanto all'apparato per vederne lo stato e usarlo. Non è un controllore critico. È scritto per una scheda ESP32-P4 da 7 pollici e non vi è ancora stato eseguito. Oggi c'è un primo firmware per una scheda ESP32-P4 da 7 pollici: una schermata di stato della catena audio che legge soltanto il server, impostazioni (otto lingue, temi, Wi-Fi e cavo, server) e aggiornamenti firmati da GitHub o da un pacchetto inviato allo schermo, entrambi spenti in origine. Provato con test su PC, un simulatore di schermo e la compilazione; non è stato eseguito sulla scheda.
+Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. Non è un controllore critico. Ha un primo firmware per una scheda ESP32-P4 da 7 pollici: pagine dello stato della catena audio, audio, MPX, RDS, trasmettitore, allarmi e cronologia, e sistema; impostazioni (otto lingue, temi, Wi-Fi e cavo, server); e aggiornamenti firmati da GitHub o da un pacchetto inviato allo schermo, entrambi disattivati per impostazione predefinita. Le azioni dell'operatore (accedere, riconoscere un allarme, identificare o riavviare un nodo, avviare o fermare una trasmissione, ciascuna con due tocchi) restano disattivate finché non si attivano; senza di esse lo schermo legge soltanto. È provato con test su PC, un simulatore di schermo e la compilazione; non è stato eseguito sulla scheda né contro un trasmettitore reale.
 
 ## Schermate
 
@@ -46,6 +46,54 @@ Un piccolo schermo tattile accanto all'apparato per vederne lo stato e usarlo. N
 </p>
 
 <p align="center"><em>Stato della catena audio. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Audio di ogni nodo. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Audio di ogni nodo. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mpx.png" alt="Pagina MPX. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Pagina MPX. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS di ogni nodo. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>RDS di ogni nodo. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Comandi al trasmettitore, con le azioni dell'operatore attivate. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Comandi al trasmettitore, con le azioni dell'operatore attivate. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter-confirm.png" alt="Il secondo tocco che chiede di accendere la RF. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Il secondo tocco che chiede di accendere la RF. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Allarmi e cronologia. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Allarmi e cronologia. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-operator.png" alt="Accesso dell'operatore. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Accesso dell'operatore. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Dati dello schermo e del server. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Dati dello schermo e del server. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-theme.png" alt="Tema e luminosità. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
