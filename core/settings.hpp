@@ -36,6 +36,7 @@ struct Settings {
     bool update_github = false;
     bool update_package = false;
     bool operator_actions = false;   // orders to the equipment: off until switched on, and they still need a signed in account and two touches
+    int operator_idle_minutes = 15;  // the operator is signed out after this long without a touch; 0: never
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -105,6 +106,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("poll_seconds", s.poll_seconds).field("stale_after_ms", s.stale_after_ms);
     w.field("update_github", s.update_github).field("update_package", s.update_package);
     w.field("operator_actions", s.operator_actions);
+    w.field("operator_idle_minutes", s.operator_idle_minutes);
     w.end_object();
     return w.str();
 }
@@ -150,6 +152,7 @@ inline Settings settings_from_json(std::string_view text) {
     s.update_github = root.bool_or("update_github", false);
     s.update_package = root.bool_or("update_package", false);
     s.operator_actions = root.bool_or("operator_actions", false);
+    s.operator_idle_minutes = whole("operator_idle_minutes", s.operator_idle_minutes, 0, 240);
     return s;
 }
 

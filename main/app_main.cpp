@@ -368,7 +368,7 @@ void notice(ui::Notice what, const std::string& reason) {
 void give_order(const Order& order) {
     bool allowed = false;
     change([&](ui::State& s) {
-        allowed = ui::can_order(s) && valid_order(order) && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
+        allowed = ui::can_order(s) && valid_order(order) && role_may_send(s.operator_role, order.kind) && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
         s.notice = ui::Notice::kNone;
     });
     if (!allowed) return;

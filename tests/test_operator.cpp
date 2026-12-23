@@ -35,6 +35,26 @@ int main() {
     pending.clear();
     CHECK(!pending.touch("c", 9500));
 
+    // fifteen minutes without a touch end the session, unless the time is set to 0
+    CHECK(Settings{}.operator_idle_minutes == 15);
+    CHECK(!operator_idle_expired(15 * 60000 - 1, 15) && operator_idle_expired(15 * 60000, 15));
+    CHECK(!operator_idle_expired(4000000000u, 0));
+    CHECK(settings_from_json("{\"operator_idle_minutes\":0}").operator_idle_minutes == 0);
+    CHECK(settings_from_json("{\"operator_idle_minutes\":30}").operator_idle_minutes == 30);
+    CHECK(settings_from_json("{\"operator_idle_minutes\":241}").operator_idle_minutes == 15);
+    CHECK(settings_from_json("{\"operator_idle_minutes\":-1}").operator_idle_minutes == 15);
+    Settings idle;
+    idle.operator_idle_minutes = 45;
+    CHECK(settings_from_json(settings_to_json(idle)).operator_idle_minutes == 45);
+
+    // an operator does everything but restart a node
+    for (const OrderKind kind : {OrderKind::kAcknowledge, OrderKind::kIdentify, OrderKind::kStartRf, OrderKind::kStopRf}) {
+        CHECK(role_may_send("operator", kind));
+    }
+    CHECK(!role_may_send("operator", OrderKind::kRestartNode));
+    CHECK(role_may_send("admin", OrderKind::kRestartNode) && role_may_send("technician", OrderKind::kRestartNode));
+    CHECK(!role_may_send("observer", OrderKind::kIdentify));
+
     // only the order that starts RF says `confirm`
     const Order start{OrderKind::kStartRf, "tx-1", ""};
     CHECK(order_path(start) == "/api/v1/nodes/tx-1/commands");

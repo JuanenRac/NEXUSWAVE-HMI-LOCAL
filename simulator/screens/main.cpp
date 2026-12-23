@@ -155,6 +155,35 @@ void check_orders() {
     wait_ms(600);
     ui::touch_order(stop);
     expect(given == 1 && last == OrderKind::kStopRf, "two touches did not send the order");
+    ui::State limited = signed_in(made_up());
+    limited.operator_role = "operator";
+    ui::update(limited);
+    const Order restart{OrderKind::kRestartNode, "tx-control-sim", ""};
+    ui::touch_order(restart);
+    wait_ms(600);
+    ui::touch_order(restart);
+    expect(given == 1, "an operator restarted a node");
+    run();
+}
+
+// A signed in operator who does not touch the screen is signed out after the time of the settings.
+void check_idle() {
+    static int signed_out = 0;
+    ui::Actions actions;
+    actions.sign_out = [] { ++signed_out; };
+    ui::create(made_up(), actions);
+    lv_display_trigger_activity(nullptr);
+    wait_ms(14 * 60000);
+    ui::update(signed_in(made_up()));
+    expect(signed_out == 0, "signed out before the time was up");
+    wait_ms(60000);
+    ui::State never = signed_in(made_up());
+    never.settings.operator_idle_minutes = 0;
+    ui::update(never);
+    expect(signed_out == 0, "signed out although the time is switched off");
+    ui::update(signed_in(made_up()));
+    expect(signed_out == 1, "an idle operator stayed signed in");
+    lv_display_trigger_activity(nullptr);
     run();
 }
 
@@ -171,6 +200,8 @@ int main(int argc, char** argv) {
     lv_display_set_flush_cb(display, flush_cb);
 
     check_orders();
+    lv_obj_clean(lv_screen_active());
+    check_idle();
     lv_obj_clean(lv_screen_active());
     ui::State state = made_up();
     ui::create(state, {});

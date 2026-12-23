@@ -288,6 +288,10 @@ struct Login {
 };
 
 inline bool role_may_order(std::string_view role) { return role == "admin" || role == "technician" || role == "operator"; }
+// Restarting a node is left to administrators and technicians; the server refuses it to an operator.
+inline bool role_may_send(std::string_view role, OrderKind kind) {
+    return role_may_order(role) && (kind != OrderKind::kRestartNode || role != "operator");
+}
 inline bool role_may_see_system(std::string_view role) { return role == "admin" || role == "technician"; }
 
 inline Login parse_login(std::string_view text) {

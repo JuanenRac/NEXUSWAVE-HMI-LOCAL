@@ -480,7 +480,7 @@ void transmitter_page(lv_obj_t* panel) {
             if (open) {
                 lv_obj_t* first = row(o, 12);
                 order_button(first, T::kIdentify, {OrderKind::kIdentify, chosen->id, ""});
-                order_button(first, T::kRestartNode, {OrderKind::kRestartNode, chosen->id, ""});
+                if (role_may_send(g_state.operator_role, OrderKind::kRestartNode)) order_button(first, T::kRestartNode, {OrderKind::kRestartNode, chosen->id, ""});
                 lv_obj_t* second = row(o, 12);
                 order_button(second, T::kStopRf, {OrderKind::kStopRf, chosen->id, ""});
                 order_button(second, T::kStartRf, {OrderKind::kStartRf, chosen->id, ""});
@@ -799,6 +799,8 @@ void operator_page(lv_obj_t* panel) {
         return;
     }
     wrapped(panel, text(T::kActionsNote), kSmall, theme().muted, 720);
+    field(panel, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
+    button(panel, text(T::kSave), false, save_draft, kSmall);
     if (g_state.session == Session::kSignedIn) {
         wrapped(panel, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
         if (!role_may_order(g_state.operator_role)) wrapped(panel, text(T::kRoleCannot), kSmall, theme().warning, 720);
@@ -1017,7 +1019,7 @@ void choose_node(const std::string& id) {
 }
 
 void touch_order(const Order& order) {
-    if (!can_order(g_state) || !valid_order(order)) return;
+    if (!can_order(g_state) || !valid_order(order) || !role_may_send(g_state.operator_role, order.kind)) return;
     if (g_pending.touch(order_key(order), lv_tick_get())) {
         if (g_actions.order) g_actions.order(order);
     }
@@ -1055,6 +1057,11 @@ void update(const State& state) {
     const bool saved_changed = settings_to_json(state.settings) != settings_to_json(g_state.settings);
     if (state.session == Session::kSignedIn && g_state.session != Session::kSignedIn) forget_typing();
     g_state = state;
+    // An operator who walked away is signed out; reading stays open and an order needs a new sign in.
+    if (state.session == Session::kSignedIn && operator_idle_expired(lv_display_get_inactive_time(nullptr), state.settings.operator_idle_minutes) && g_actions.sign_out) {
+        g_pending.clear();
+        g_actions.sign_out();
+    }
     if (saved_changed) g_draft = state.settings;
     if (!can_order(g_state)) g_pending.clear();
     // while somebody types, the page stays as it is
