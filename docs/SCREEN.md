@@ -23,7 +23,9 @@ Figures come from `GET /api/v1/chain`, `info`, `nodes`, `alarms`, and with a sig
 
 ## Orders
 
-Orders are **off** until "Operator actions" is switched on under Settings, Operator. Then an account of the server with the role administrator, technician or operator signs in there (with its second factor code when it has one). The session stays in memory only: it is never stored, and it ends on sign out, on restart, when the server settings change or when the actions are switched off.
+Orders are **off** until "Operator actions" is switched on under Settings, Operator. Then an account of the server with the role administrator, technician or operator signs in there (with its second factor code when it has one). The session stays in memory only: it is never stored, and it ends on sign out, on restart, when the server settings change, when the actions are switched off or after 15 minutes without a touch. The time is set on the same page (0 to 240 minutes; 0: never). Reading stays open; an order needs a new sign in.
+
+An operator account may do everything on these pages but restart a node, which is offered to administrators and technicians only.
 
 * Every order needs two touches on the same button, at least 0.4 s and at most 5 s apart. Leaving the page forgets the first touch.
 * Nothing switches RF on by itself. Only the second touch of "Start transmission (RF)" sends `transmitter.start` with `confirm`.
@@ -58,7 +60,7 @@ Writing the copy back at address 0 returns the board to what it was.
 ## Not there yet
 
 * Nothing has been tried on the board: screen, touch, cable, Wi-Fi, the server link and both ways of updating.
-* The settings, with the Wi-Fi password and the read token, are kept unencrypted in the flash, and there is no PIN: whoever touches the screen can change them. An update still needs a valid signature, and an order a signed in account. A signed in session does not expire on the screen by itself: sign out when you leave it.
+* The settings, with the Wi-Fi password and the read token, are kept unencrypted in the flash, and there is no PIN: whoever touches the screen can change them. An update still needs a valid signature, and an order a signed in account.
 * The server is read over plain HTTP.
 * The firmware of the ESP32-C6 is not updated by this program; it uses the one already on the board.
 * No image is published in a release yet.

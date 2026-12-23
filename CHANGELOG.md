@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The signed in operator is signed out after 15 minutes without a touch. The time is set on the operator page (0 to 240 minutes; 0: never). Reading stays open; an order needs a new sign in.
+- An operator account is no longer offered to restart a node; administrators and technicians are, as the server now requires. Checked by host tests and the screen simulator, not on a board.
+
 ## [0.0.3] - Screen firmware, pages, operator actions and updates
 
 - README in eight languages brought up to date with what is on `main`, generated from NEXUSWAVE-DOCS.

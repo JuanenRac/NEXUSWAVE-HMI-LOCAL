@@ -30,6 +30,7 @@ enum class T : std::size_t {
     kInfo, kRaised, kCleared, kMoreEntries, kUptime, kFreeMemory, kLoad, kMemory, kDisk, kTemperature,
     kStorage, kBroker, kSystemNote, kOperatorActions, kUserName, kSecondFactor, kSignIn, kSignOut, kSigningIn, kSignedInAs,
     kWrongLogin, kNeedCode, kRoleCannot, kPlainHttp, kActionsNote,
+    kIdleMinutes,
     kCount
 };
 
@@ -177,6 +178,7 @@ inline constexpr Row kTexts[] = {
     {"This account may not give orders.", "Esta cuenta no puede dar órdenes.", "Dieses Konto darf keine Befehle geben.", "Ce compte ne peut pas donner d'ordres.", "Questo account non può dare comandi.", "このアカウントは命令できません。", "此账户无权发送指令。", "Esta conta não pode dar ordens."},
     {"The password travels over plain HTTP: use a trusted network.", "La contraseña viaja por HTTP sin cifrar: use una red de confianza.", "Das Passwort geht unverschlüsselt über HTTP: nur im vertrauenswürdigen Netz.", "Le mot de passe circule en HTTP non chiffré : utilisez un réseau sûr.", "La password viaggia in HTTP non cifrato: usa una rete fidata.", "パスワードは暗号化なしのHTTPで送られます。信頼できるネットワークで使ってください。", "密码经未加密的 HTTP 传输：请使用可信网络。", "A palavra-passe segue por HTTP sem cifra: use uma rede de confiança."},
     {"Every order needs two touches.", "Toda orden pide dos toques.", "Jeder Befehl braucht zwei Berührungen.", "Chaque ordre demande deux pressions.", "Ogni comando richiede due tocchi.", "すべての命令は2回のタッチが必要です。", "每条指令都需要触摸两次。", "Cada ordem pede dois toques."},
+    {"Sign out after minutes idle (0: never)", "Cerrar sesión tras minutos sin uso (0: nunca)", "Abmelden nach Minuten ohne Eingabe (0: nie)", "Déconnexion après minutes d'inactivité (0 : jamais)", "Esci dopo minuti di inattività (0: mai)", "無操作でサインアウトするまでの分数（0：なし）", "无操作自动退出的分钟数（0：从不）", "Terminar sessão após minutos sem uso (0: nunca)"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 
