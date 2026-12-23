@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.3] - Screen firmware, pages, operator actions and updates
+
 - README in eight languages brought up to date with what is on `main`, generated from NEXUSWAVE-DOCS.
 
 ### Added
