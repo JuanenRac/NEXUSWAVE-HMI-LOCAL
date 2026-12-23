@@ -1,7 +1,8 @@
 // NEXUSWAVE-HMI-LOCAL - the start of the firmware and the glue between the screen, the network, the server and the updates. NOT RUN ON A BOARD.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
-// The screen only reads the server: it sends no message and no command, so it cannot start an emission. Both ways of updating start off.
+// The screen reads the server. It gives an order only when the operator actions are switched on, an account that may give orders has signed in and the order was
+// touched twice; nothing here switches RF on by itself. Operator actions and both ways of updating start off.
 #include <algorithm>
 #include <functional>
 #include <mutex>
@@ -45,13 +46,18 @@ ui::State g_state;
 UploadWindow g_window;
 std::string g_release;    // the tag of the newer release that was found
 QueueHandle_t g_work = nullptr;
+std::string g_token;          // the session of the operator: only in memory, never stored, never drawn
+std::string g_token_server;   // the server that gave it: it is sent nowhere else
+constexpr std::uint64_t kOrderTooOldMs = 3000;   // an order that could not leave soon after its second touch is dropped, never sent later
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000u; }
 
 // Slow work (network, flash) runs in one task of its own, never in the drawing task.
-void post(std::function<void()> job) {
+bool post(std::function<void()> job) {
     auto* boxed = new std::function<void()>(std::move(job));
-    if (xQueueSend(g_work, &boxed, 0) != pdTRUE) delete boxed;
+    if (xQueueSend(g_work, &boxed, 0) == pdTRUE) return true;
+    delete boxed;
+    return false;
 }
 
 void worker(void*) {
@@ -110,12 +116,26 @@ void close_window() {
     g_state.window_open = false;
 }
 
+// Called with g_lock held.
+void forget_session(ui::State& s) {
+    g_token.clear();
+    g_token_server.clear();
+    s.session = ui::Session::kSignedOut;
+    s.operator_name.clear();
+    s.operator_role.clear();
+    s.system = SystemFigures{};
+    s.orders = Orders{};
+    s.notice = ui::Notice::kNone;
+    s.notice_reason.clear();
+}
+
 // What a form sent goes through the same limits as what is read from the flash. A change of the network is applied by restarting.
 void save(const Settings& wanted) {
     const Settings next = settings_from_json(settings_to_json(wanted));
     bool restart = false, close = false;
     change([&](ui::State& s) {
         const Settings& old = s.settings;
+        if (!next.operator_actions || server_url(old, "") != server_url(next, "")) forget_session(s);
         restart = old.wifi_ssid != next.wifi_ssid || old.wifi_password != next.wifi_password || !same_address(old.wifi_address, next.wifi_address) ||
                   !same_address(old.cable_address, next.cable_address);
         close = s.window_open && !next.update_package;
@@ -163,25 +183,33 @@ void scan() {
     });
 }
 
-// ---- server: reading only ----
+// ---- server ----
 struct Answer {
     int status = 0;   // 0: no answer
     std::string body;
 };
 
-Answer get(const std::string& url, const std::string& authorization) {
+// One request. No redirect is followed, so a token is never carried to another address, and at most `limit` bytes of the answer are kept.
+Answer request(const std::string& url, const std::string& authorization, const std::string* body, std::size_t limit) {
     Answer answer;
     esp_http_client_config_t config{};
     config.url = url.c_str();
     config.timeout_ms = 4000;
-    config.disable_auto_redirect = true;   // the token is never carried to another address
+    config.disable_auto_redirect = true;
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == nullptr) return answer;
     if (!authorization.empty()) esp_http_client_set_header(client, "Authorization", authorization.c_str());
-    if (esp_http_client_open(client, 0) == ESP_OK && esp_http_client_fetch_headers(client) >= 0) {
+    if (body != nullptr) {
+        esp_http_client_set_method(client, HTTP_METHOD_POST);
+        esp_http_client_set_header(client, "Content-Type", "application/json");
+    }
+    const int length = body == nullptr ? 0 : static_cast<int>(body->size());
+    bool sent = esp_http_client_open(client, length) == ESP_OK;
+    if (sent && body != nullptr) sent = esp_http_client_write(client, body->data(), length) == length;
+    if (sent && esp_http_client_fetch_headers(client) >= 0) {
         answer.status = esp_http_client_get_status_code(client);
         char buffer[512];
-        while (answer.body.size() < json::kMaxText) {
+        while (answer.body.size() < limit) {
             const int got = esp_http_client_read(client, buffer, sizeof buffer);
             if (got <= 0) break;
             answer.body.append(buffer, static_cast<std::size_t>(got));
@@ -190,6 +218,10 @@ Answer get(const std::string& url, const std::string& authorization) {
     esp_http_client_cleanup(client);
     return answer;
 }
+
+Answer get(const std::string& url, const std::string& authorization, std::size_t limit = json::kMaxText) { return request(url, authorization, nullptr, limit); }
+
+Answer post_json(const std::string& url, const std::string& authorization, const std::string& body) { return request(url, authorization, &body, json::kMaxText); }
 
 void server_task(void*) {
     ChainStatus status(0, {});
@@ -229,9 +261,45 @@ void server_task(void*) {
                 }
             }
         }
+        // the rest of what the pages show; an answer that fails or is not understood shows as no data
+        NodeList nodes;
+        Alarms alarms;
+        Orders orders;
+        SystemFigures figures;
+        std::string token, role;
+        change([&](ui::State& s) {
+            if (g_token_server == server_url(settings, "")) token = g_token;
+            role = s.operator_role;
+        });
+        if (link == ui::Link::kOk) {
+            const std::string reader = authorization(settings);
+            const Answer node_answer = get(server_url(settings, "/api/v1/nodes"), reader, kMaxListBytes);
+            if (node_answer.status == 200) nodes = parse_nodes(node_answer.body);
+            const Answer alarm_answer = get(server_url(settings, "/api/v1/alarms"), reader, kMaxListBytes);
+            if (alarm_answer.status == 200) alarms = parse_alarms(alarm_answer.body);
+            if (!token.empty() && role_may_order(role)) {
+                const Answer order_answer = get(server_url(settings, "/api/v1/commands"), "Bearer " + token, kMaxListBytes);
+                if (order_answer.status == 200) orders = parse_orders(order_answer.body);
+                if (order_answer.status == 401) {
+                    change([&](ui::State& s) {
+                        if (g_token == token) forget_session(s);
+                    });
+                }
+            }
+            if (!token.empty() && role_may_see_system(role)) {
+                const Answer system_answer = get(server_url(settings, "/api/v1/system"), "Bearer " + token, json::kMaxText);
+                if (system_answer.status == 200) figures = parse_system(system_answer.body);
+            }
+        }
         const std::uint64_t now = now_ms();
         change([&](ui::State& s) {
             s.link = link;
+            s.nodes = nodes;
+            s.alarms = alarms;
+            // a session that ended while these were being read gets none of them back
+            const bool same = !token.empty() && g_token == token;
+            s.orders = same ? orders : Orders{};
+            s.system = same ? figures : SystemFigures{};
             s.server_version = server_version;
             s.chain = last;
             s.overall = status.overall(now);
@@ -239,6 +307,86 @@ void server_task(void*) {
         });
         vTaskDelay(pdMS_TO_TICKS(static_cast<std::uint32_t>(settings.poll_seconds) * 1000u));
     }
+}
+
+// ---- the operator ----
+void sign_in(const std::string& name, const std::string& password, const std::string& code) {
+    Settings settings;
+    bool allowed = false;
+    change([&](ui::State& s) {
+        settings = s.settings;
+        allowed = s.settings.operator_actions && s.session != ui::Session::kSigningIn && !server_url(s.settings, "").empty();
+        if (allowed) s.session = ui::Session::kSigningIn;
+    });
+    if (!allowed) return;
+    const bool queued = post([settings, name, password, code] {
+        const std::string server = server_url(settings, "");
+        const Answer answer = post_json(server + "/api/v1/login", "", login_body(name, password, code));
+        const Login login = answer.status == 200 ? parse_login(answer.body) : Login{};
+        change([&](ui::State& s) {
+            // the settings may have changed while the server answered
+            if (!s.settings.operator_actions || server_url(s.settings, "") != server) return forget_session(s);
+            if (login.ok) {
+                g_token = login.token;
+                g_token_server = server;
+                s.session = ui::Session::kSignedIn;
+                s.operator_name = login.name;
+                s.operator_role = login.role;
+            } else {
+                s.session = parse_error(answer.body) == "code_required" ? ui::Session::kCodeRequired : ui::Session::kRefused;
+            }
+        });
+    });
+    if (!queued) change([](ui::State& s) { s.session = ui::Session::kSignedOut; });
+}
+
+void sign_out() {
+    std::string token, server;
+    change([&](ui::State& s) {
+        token = g_token;
+        server = g_token_server;
+        forget_session(s);
+    });
+    if (!token.empty()) post([token, server] { post_json(server + "/api/v1/logout", "Bearer " + token, "{}"); });
+}
+
+void notice(ui::Notice what, const std::string& reason) {
+    change([&](ui::State& s) {
+        s.notice = what;
+        s.notice_reason = reason;
+    });
+}
+
+// Called only after the two touches of the screen.
+void give_order(const Order& order) {
+    bool allowed = false;
+    change([&](ui::State& s) {
+        allowed = ui::can_order(s) && valid_order(order) && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
+        s.notice = ui::Notice::kNone;
+    });
+    if (!allowed) return;
+    const std::uint64_t touched = now_ms();
+    const bool queued = post([order, touched] {
+        std::string token, server;
+        bool still = false;
+        change([&](ui::State& s) {
+            still = ui::can_order(s) && g_token_server == server_url(s.settings, "");
+            token = g_token;
+            server = g_token_server;
+        });
+        if (!still || now_ms() - touched > kOrderTooOldMs) return notice(ui::Notice::kRefused, "not_sent");
+        const Answer answer = post_json(server + order_path(order), "Bearer " + token, order_body(order));
+        if (answer.status == 200 || answer.status == 202) return notice(ui::Notice::kSent, "");
+        if (answer.status == 401) {
+            change([&](ui::State& s) {
+                if (g_token == token) forget_session(s);
+            });
+        }
+        const std::string word = parse_error(answer.body);
+        // no answer does not say that nothing happened
+        notice(ui::Notice::kRefused, answer.status == 0 ? "no_answer" : word.empty() ? std::to_string(answer.status) : word);
+    });
+    if (!queued) notice(ui::Notice::kRefused, "not_sent");
 }
 
 // ---- updates ----
@@ -359,6 +507,8 @@ void refresh(lv_timer_t*) {
         g_state.cable_address = cable;
         g_state.wifi_address = radio;
         g_state.window_seconds = g_window.seconds_left(now_ms());
+        g_state.uptime_seconds = static_cast<std::uint32_t>(now_ms() / 1000u);
+        g_state.free_memory_kb = static_cast<std::uint32_t>(esp_get_free_heap_size() / 1024u);
         if (g_state.window_open && !g_window.is_open(now_ms())) {
             g_state.window_open = false;
             expired = true;
@@ -398,6 +548,9 @@ extern "C" void app_main(void) {
         actions.install = install;
         actions.window = open_window;
         actions.restart = [] { post([] { esp_restart(); }); };
+        actions.sign_in = sign_in;
+        actions.sign_out = sign_out;
+        actions.order = give_order;
         ui::create(g_state, std::move(actions));
         lvgl_port_unlock();
     }

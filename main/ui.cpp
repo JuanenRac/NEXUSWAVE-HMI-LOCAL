@@ -2,11 +2,15 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #include "ui.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <utility>
 
 #include "confirm_action.hpp"
+#include "operator_action.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
 #include "fonts/fonts.h"
@@ -17,7 +21,9 @@ namespace {
 constexpr int kWidth = 1024;
 constexpr int kHeight = 600;
 constexpr int kHeaderHeight = 72;
-constexpr int kMenuWidth = 230;
+constexpr int kMenuWidth = 200;
+constexpr int kPageWidth = kWidth - kMenuWidth;
+constexpr int kContentWidth = kPageWidth - 32;
 constexpr std::uint32_t kConfirmWindowMs = 5000;
 
 State g_state;
@@ -29,6 +35,11 @@ lv_obj_t* g_area = nullptr;   // the page under the header
 std::string g_drawn;          // what the drawn page was made from
 int g_address_of = 1;         // which fixed address the network page edits: 0 cable, 1 Wi-Fi
 ConfirmAction g_confirm(kConfirmWindowMs);
+PendingOrder g_pending;
+std::string g_node;                      // the node the transmitter page acts on
+std::string g_login_name, g_login_password, g_login_code;   // what is being typed; cleared on leaving the page
+lv_obj_t* g_panel = nullptr;             // the scrolling part of the page
+Page g_panel_page = Page::kStatus;
 
 void draw();
 
@@ -179,7 +190,7 @@ void save_draft() {
     if (g_actions.save) g_actions.save(g_draft);
 }
 
-// ---- header ----
+// ---- shared pieces ----
 std::uint32_t view_color(StageView view) {
     switch (view) {
         case StageView::kOk: return theme().good;
@@ -211,6 +222,367 @@ T link_text(Link link) {
     return T::kBadAnswer;
 }
 
+std::uint32_t severity_color(Severity severity) {
+    return severity == Severity::kCritical ? theme().bad : severity == Severity::kWarning ? theme().warning : theme().muted;
+}
+
+T severity_text(Severity severity) { return severity == Severity::kCritical ? T::kCritical : severity == Severity::kWarning ? T::kWarning : T::kInfo; }
+
+// "21-09 14:03:22 UTC" from the milliseconds of the server; the screen has no clock of its own.
+std::string utc(double epoch_ms) {
+    if (!(epoch_ms > 0) || epoch_ms > 4e12) return "-";
+    const std::time_t seconds = static_cast<std::time_t>(epoch_ms / 1000.0);
+    std::tm parts{};
+    gmtime_r(&seconds, &parts);
+    char line[32];
+    if (std::strftime(line, sizeof line, "%d-%m %H:%M:%S UTC", &parts) == 0) return "-";
+    return line;
+}
+
+std::string duration(double seconds) {
+    const long long s = seconds > 0 ? static_cast<long long>(seconds) : 0;
+    char line[64];
+    std::snprintf(line, sizeof line, "%lld d %02lld:%02lld", s / 86400, (s / 3600) % 24, (s / 60) % 60);
+    return line;
+}
+
+std::string gigabytes(double bytes) {
+    char line[32];
+    std::snprintf(line, sizeof line, "%.1f GB", bytes / 1073741824.0);
+    return line;
+}
+
+void title(lv_obj_t* panel, T name) {
+    lv_obj_t* head = row(panel, 24);
+    label(head, text(name), kLarge, theme().text);
+    if (g_state.chain.ok && g_state.link == Link::kOk && g_state.chain.simulated) label(head, text(T::kSimulated), kMedium, theme().warning);
+}
+
+lv_obj_t* note(lv_obj_t* panel, T words) { return wrapped(panel, text(words), kSmall, theme().muted, kContentWidth); }
+
+// A card of the full width of the page, its lines one under the other.
+lv_obj_t* card(lv_obj_t* panel, std::uint32_t edge) {
+    lv_obj_t* o = box(panel, theme().card, true);
+    lv_obj_set_size(o, kContentWidth, LV_SIZE_CONTENT);
+    lv_obj_set_style_border_color(o, color(edge), 0);
+    lv_obj_set_style_border_width(o, 2, 0);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    column(o, 12, 6);
+    return o;
+}
+
+lv_obj_t* card_line(lv_obj_t* parent, const std::string& words, std::uint32_t ink, Size size = kSmall) {
+    return wrapped(parent, words, size, ink, kContentWidth - 30);
+}
+
+// Whether there is a server to show; when there is not, says why.
+bool connected(lv_obj_t* panel) {
+    if (g_state.link == Link::kOk) return true;
+    wrapped(panel, text(link_text(g_state.link)), kMedium, theme().text, kContentWidth);
+    return false;
+}
+
+// The head of the card of a node of the chain: its name and how it is.
+lv_obj_t* node_card(lv_obj_t* panel, std::size_t index) {
+    const StageView view = g_state.node_views[index];
+    lv_obj_t* o = card(panel, view_color(view));
+    lv_obj_t* head = row(o, 24);
+    label(head, g_state.chain.nodes[index].id, kMedium, theme().text);
+    label(head, text(view_text(view)), kSmall, view_color(view));
+    return o;
+}
+
+bool chain_list(lv_obj_t* panel) {
+    if (!connected(panel)) return false;
+    if (g_state.chain.nodes.empty()) {
+        note(panel, T::kNoNodes);
+        return false;
+    }
+    return true;
+}
+
+void more_nodes(lv_obj_t* panel) {
+    if (g_state.chain.total > g_state.chain.nodes.size()) {
+        label(panel, std::to_string(g_state.chain.total - g_state.chain.nodes.size()) + " " + text(T::kMoreNodes), kSmall, theme().muted);
+    }
+}
+
+std::string level_line(const Node& node) {
+    char line[160];
+    std::snprintf(line, sizeof line, "%s  %.1f dBFS      %s  %+.1f ppm", text(T::kLevel), node.level_dbfs, text(T::kDrift), node.clock_drift_ppm);
+    return line;
+}
+
+std::string packet_line(const Node& node) {
+    char line[200];
+    std::snprintf(line, sizeof line, "%s  %.0f      %s  %.0f      %s  %.0f", text(T::kReceived), node.received, text(T::kLost), node.lost, text(T::kReordered), node.reordered);
+    return line;
+}
+
+void limiter_line(lv_obj_t* parent, const Node& node) {
+    const T limiter = node.limiter_active ? T::kLimiterActing : node.limiter_enabled ? T::kLimiterOn : T::kLimiterOff;
+    card_line(parent, text(limiter), node.limiter_active ? theme().warning : theme().muted);
+}
+
+// -60..0 dBFS
+void level_bar(lv_obj_t* parent, double dbfs) {
+    lv_obj_t* bar = lv_bar_create(parent);
+    lv_obj_set_size(bar, kContentWidth - 30, 18);
+    lv_bar_set_range(bar, -600, 0);
+    lv_bar_set_value(bar, static_cast<int>(std::max(-60.0, std::min(0.0, dbfs)) * 10.0), LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(bar, color(theme().border), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(bar, color(dbfs > -3.0 ? theme().warning : theme().accent), LV_PART_INDICATOR);
+}
+
+// ---- orders ----
+// The button of an order: its second touch says what it is going to do.
+void order_button(lv_obj_t* parent, T name, const Order& order) {
+    const bool armed = g_pending.armed(order_key(order), lv_tick_get());
+    const T words = !armed ? name : order.kind == OrderKind::kStartRf ? T::kConfirmRf : T::kTouchAgain;
+    lv_obj_t* b = button(parent, text(words), armed, [order] { touch_order(order); }, kSmall);
+    if (order.kind == OrderKind::kStartRf) {
+        lv_obj_set_style_border_color(b, color(theme().bad), 0);
+        if (armed) lv_obj_set_style_bg_color(b, color(theme().bad), 0);
+    }
+}
+
+// Why there are no buttons, when there are none.
+bool orders_open(lv_obj_t* panel) {
+    if (!g_state.settings.operator_actions) {
+        note(panel, T::kActionsOff);
+        return false;
+    }
+    if (g_state.session != Session::kSignedIn) {
+        note(panel, T::kSignInFirst);
+        return false;
+    }
+    if (!role_may_order(g_state.operator_role)) {
+        note(panel, T::kRoleCannot);
+        return false;
+    }
+    note(panel, T::kActionsNote);
+    return true;
+}
+
+void notice_line(lv_obj_t* panel) {
+    if (g_state.notice == Notice::kSent) wrapped(panel, text(T::kOrderSent), kMedium, theme().good, kContentWidth);
+    if (g_state.notice == Notice::kRefused) wrapped(panel, std::string(text(T::kOrderRefused)) + ": " + g_state.notice_reason, kMedium, theme().bad, kContentWidth);
+}
+
+// ---- status ----
+void status_page(lv_obj_t* panel) {
+    lv_obj_t* head = row(panel, 24);
+    label(head, text(view_text(g_state.overall)), kLarge, view_color(g_state.overall));
+    if (g_state.chain.ok && g_state.link == Link::kOk && g_state.chain.simulated) label(head, text(T::kSimulated), kMedium, theme().warning);
+    if (!connected(panel)) return;
+    lv_obj_t* summary = row(panel, 32);
+    if (g_state.alarms.ok) {
+        const bool none = g_state.alarms.active_total == 0;
+        const std::uint32_t ink = none ? theme().good : severity_color(g_state.alarms.active.empty() ? Severity::kInfo : g_state.alarms.active.front().severity);
+        label(summary, none ? std::string(text(T::kNoAlarms)) : std::string(text(T::kAlarms)) + ": " + std::to_string(g_state.alarms.active_total), kMedium, ink);
+    }
+    if (g_state.nodes.ok) {
+        const std::size_t online = static_cast<std::size_t>(std::count_if(g_state.nodes.nodes.begin(), g_state.nodes.nodes.end(), [](const ListedNode& n) { return n.online; }));
+        label(summary, std::string(text(T::kNodes)) + ": " + std::to_string(online) + " / " + std::to_string(g_state.nodes.total) + "  " + text(T::kOnline), kMedium, theme().text);
+    }
+    if (g_state.chain.nodes.empty()) {
+        note(panel, T::kNoNodes);
+        return;
+    }
+    for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
+        const Node& node = g_state.chain.nodes[i];
+        lv_obj_t* o = node_card(panel, i);
+        card_line(o, level_line(node), theme().text);
+        card_line(o, "RDS  " + node.rds_pi + "  " + node.rds_ps, theme().text);
+    }
+    more_nodes(panel);
+}
+
+// ---- audio, MPX, RDS ----
+void audio_page(lv_obj_t* panel) {
+    title(panel, T::kAudio);
+    if (!chain_list(panel)) return;
+    for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
+        const Node& node = g_state.chain.nodes[i];
+        lv_obj_t* o = node_card(panel, i);
+        level_bar(o, node.level_dbfs);
+        card_line(o, level_line(node), theme().text);
+        card_line(o, packet_line(node), theme().text);
+    }
+    more_nodes(panel);
+}
+
+void mpx_page(lv_obj_t* panel) {
+    title(panel, T::kMpx);
+    note(panel, T::kMpxNote);
+    if (!chain_list(panel)) return;
+    for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
+        const Node& node = g_state.chain.nodes[i];
+        lv_obj_t* o = node_card(panel, i);
+        level_bar(o, node.level_dbfs);
+        char line[80];
+        std::snprintf(line, sizeof line, "%s  %.1f dBFS", text(T::kLevel), node.level_dbfs);
+        card_line(o, line, theme().text);
+        limiter_line(o, node);
+    }
+    more_nodes(panel);
+}
+
+void rds_page(lv_obj_t* panel) {
+    title(panel, T::kRds);
+    note(panel, T::kRdsNote);
+    if (!chain_list(panel)) return;
+    for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
+        const Node& node = g_state.chain.nodes[i];
+        lv_obj_t* o = node_card(panel, i);
+        card_line(o, "PI   " + node.rds_pi, theme().text, kLarge);
+        card_line(o, "PS   " + (node.rds_ps.empty() ? std::string("-") : node.rds_ps), theme().text, kLarge);
+    }
+    more_nodes(panel);
+}
+
+// ---- transmitter ----
+T order_status_text(const std::string& status) {
+    if (status == "acknowledged") return T::kOrderAccepted;
+    if (status == "done") return T::kOrderDone;
+    if (status == "rejected") return T::kOrderRejected;
+    if (status == "failed") return T::kOrderFailed;
+    if (status == "timed_out") return T::kOrderTimedOut;
+    return T::kOrderWaiting;
+}
+
+void transmitter_page(lv_obj_t* panel) {
+    title(panel, T::kTransmitter);
+    note(panel, T::kRfUnknown);
+    if (!connected(panel)) return;
+    const bool open = orders_open(panel);
+    notice_line(panel);
+    if (!g_state.nodes.ok || g_state.nodes.nodes.empty()) {
+        note(panel, T::kNoNodes);
+    } else {
+        label(panel, text(T::kChooseNode), kSmall, theme().muted);
+        lv_obj_t* list = row(panel, 8);
+        const ListedNode* chosen = nullptr;
+        for (const ListedNode& node : g_state.nodes.nodes) {
+            const bool mine = node.id == g_node;
+            if (mine) chosen = &node;
+            const std::string id = node.id;
+            lv_obj_t* b = button(list, id, mine, [id] { choose_node(id); }, kSmall);
+            if (!node.online) lv_obj_set_style_border_color(b, color(theme().border), 0);
+        }
+        if (chosen != nullptr) {
+            lv_obj_t* o = card(panel, chosen->online ? theme().good : theme().muted);
+            lv_obj_t* head = row(o, 24);
+            label(head, chosen->id, kMedium, theme().text);
+            label(head, text(chosen->online ? T::kOnline : T::kOffline), kSmall, chosen->online ? theme().good : theme().muted);
+            card_line(o, std::string(text(T::kLastMessage)) + "  " + utc(chosen->last_seen_ms), theme().muted);
+            if (open) {
+                lv_obj_t* first = row(o, 12);
+                order_button(first, T::kIdentify, {OrderKind::kIdentify, chosen->id, ""});
+                order_button(first, T::kRestartNode, {OrderKind::kRestartNode, chosen->id, ""});
+                lv_obj_t* second = row(o, 12);
+                order_button(second, T::kStopRf, {OrderKind::kStopRf, chosen->id, ""});
+                order_button(second, T::kStartRf, {OrderKind::kStartRf, chosen->id, ""});
+            }
+        }
+    }
+    if (g_state.orders.ok && !g_state.orders.list.empty()) {
+        label(panel, text(T::kOrders), kMedium, theme().text);
+        for (const SentOrder& o : g_state.orders.list) wrapped(panel, o.node_id + "   " + o.name + "   " + text(order_status_text(o.status)), kSmall, theme().text, kContentWidth);
+    }
+}
+
+// ---- alarms and history ----
+void alarms_page(lv_obj_t* panel) {
+    title(panel, T::kAlarms);
+    if (!connected(panel)) return;
+    if (!g_state.alarms.ok) {
+        note(panel, T::kBadAnswer);
+        return;
+    }
+    const bool open = orders_open(panel);
+    notice_line(panel);
+    label(panel, std::string(text(T::kActiveAlarms)) + "  (" + std::to_string(g_state.alarms.active_total) + ")", kMedium, theme().text);
+    if (g_state.alarms.active.empty()) wrapped(panel, text(T::kNoAlarms), kSmall, theme().good, kContentWidth);
+    for (const Alarm& alarm : g_state.alarms.active) {
+        lv_obj_t* o = card(panel, severity_color(alarm.severity));
+        lv_obj_t* head = row(o, 20);
+        label(head, text(severity_text(alarm.severity)), kSmall, severity_color(alarm.severity));
+        label(head, alarm.node_id, kSmall, theme().text);
+        label(head, alarm.code, kSmall, theme().text);
+        if (!alarm.message.empty()) card_line(o, alarm.message, theme().muted);
+        if (alarm.acknowledged) {
+            card_line(o, text(T::kAcknowledged), theme().muted);
+        } else if (open) {
+            order_button(o, T::kAcknowledge, {OrderKind::kAcknowledge, alarm.node_id, alarm.code});
+        }
+    }
+    if (g_state.alarms.active_total > g_state.alarms.active.size()) {
+        label(panel, std::to_string(g_state.alarms.active_total - g_state.alarms.active.size()) + " " + text(T::kMoreEntries), kSmall, theme().muted);
+    }
+    label(panel, text(T::kHistory), kMedium, theme().text);
+    if (g_state.alarms.history.empty()) note(panel, T::kNoHistory);
+    for (const PastAlarm& past : g_state.alarms.history) {
+        const T change = past.change == Change::kRaised ? T::kRaised : past.change == Change::kCleared ? T::kCleared : T::kAcknowledged;
+        wrapped(panel, utc(past.at_ms) + "   " + past.node_id + "   " + past.code + "   " + text(change), kSmall,
+                past.change == Change::kRaised ? severity_color(past.severity) : theme().muted, kContentWidth);
+    }
+    if (g_state.alarms.history_total > g_state.alarms.history.size()) {
+        label(panel, std::to_string(g_state.alarms.history_total - g_state.alarms.history.size()) + " " + text(T::kMoreEntries), kSmall, theme().muted);
+    }
+}
+
+// ---- system ----
+void restart_button(lv_obj_t* panel) {
+    button(panel, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
+        if (g_confirm.touch(lv_tick_get())) {
+            if (g_actions.restart) g_actions.restart();
+        }
+        redraw_later();
+    }, kSmall);
+}
+
+void system_page(lv_obj_t* panel) {
+    title(panel, T::kSystem);
+    const std::string none = text(T::kNotConnected);
+    lv_obj_t* own = card(panel, theme().border);
+    card_line(own, text(T::kDevice), theme().text, kMedium);
+    card_line(own, std::string(text(T::kVersion)) + "  " + g_state.version + "      " + text(T::kBoard) + "  " + g_state.board, theme().text);
+    card_line(own, std::string(text(T::kUptime)) + "  " + duration(g_state.uptime_seconds) + "      " + text(T::kFreeMemory) + "  " + std::to_string(g_state.free_memory_kb) + " KB",
+              theme().text);
+    card_line(own, std::string(text(T::kCable)) + "  " + (g_state.cable_address.empty() ? none : g_state.cable_address) + "      " + text(T::kWifi) + "  " +
+                       (g_state.wifi_address.empty() ? none : g_state.wifi_address), theme().text);
+
+    lv_obj_t* server = card(panel, theme().border);
+    card_line(server, text(T::kServer), theme().text, kMedium);
+    card_line(server, std::string(text(link_text(g_state.link))) + (g_state.link == Link::kOk && !g_state.server_version.empty() ? "  (NEXUSWAVE-SERVER " + g_state.server_version + ")" : ""),
+              g_state.link == Link::kOk ? theme().good : theme().muted);
+    const SystemFigures& f = g_state.system;
+    if (g_state.link == Link::kOk && g_state.session == Session::kSignedIn && role_may_see_system(g_state.operator_role) && f.ok) {
+        std::string line = std::string(text(T::kUptime)) + "  " + duration(f.uptime_s);
+        char number[64];
+        if (f.load >= 0) {
+            std::snprintf(number, sizeof number, "%.2f", f.load);
+            line += std::string("      ") + text(T::kLoad) + "  " + number;
+        }
+        if (!std::isnan(f.temperature_c)) {
+            std::snprintf(number, sizeof number, "%.1f C", f.temperature_c);
+            line += std::string("      ") + text(T::kTemperature) + "  " + number;
+        }
+        card_line(server, line, theme().text);
+        line = std::string(text(T::kMemory)) + "  " + gigabytes(f.memory_free) + " / " + gigabytes(f.memory_total);
+        if (f.disk_total > 0) line += std::string("      ") + text(T::kDisk) + "  " + gigabytes(f.disk_free) + " / " + gigabytes(f.disk_total);
+        card_line(server, line, theme().text);
+        card_line(server, std::string(text(T::kStorage)) + "  " + f.storage + "      " + text(T::kBroker) + "  " + f.broker + "      " + text(T::kUpdates) + "  " + f.updates,
+                  theme().text);
+    } else {
+        card_line(server, text(T::kSystemNote), theme().muted);
+    }
+    restart_button(panel);
+}
+
+// ---- header ----
 void header(lv_obj_t* screen) {
     lv_obj_t* bar = box(screen, theme().header, false);
     lv_obj_set_size(bar, kWidth, kHeaderHeight);
@@ -218,54 +590,10 @@ void header(lv_obj_t* screen) {
     lv_obj_align(name, LV_ALIGN_LEFT_MID, 20, 0);
     lv_obj_t* state = label(bar, text(link_text(g_state.link)), kSmall, theme().header_text);
     lv_obj_align(state, LV_ALIGN_LEFT_MID, 300, 0);
-    lv_obj_t* settings = button(bar, text(T::kSettings), g_page != Page::kStatus, [] { show(Page::kLanguage); }, kSmall);
-    lv_obj_align(settings, LV_ALIGN_RIGHT_MID, -16, 0);
-    lv_obj_update_layout(settings);
-    lv_obj_t* status = button(bar, text(T::kStatus), g_page == Page::kStatus, [] { show(Page::kStatus); }, kSmall);
-    lv_obj_align_to(status, settings, LV_ALIGN_OUT_LEFT_MID, -12, 0);
-}
-
-// ---- status of the chain ----
-void node_card(lv_obj_t* parent, const Node& node, StageView view) {
-    lv_obj_t* card = box(parent, theme().card, true);
-    lv_obj_set_size(card, 486, 188);
-    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_border_color(card, color(view_color(view)), 0);
-    lv_obj_set_style_border_width(card, 3, 0);
-    lv_obj_t* name = label(card, node.id, kMedium, theme().text);
-    lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(name, 280);
-    lv_obj_align(name, LV_ALIGN_TOP_LEFT, 14, 10);
-    lv_obj_t* state = label(card, text(view_text(view)), kSmall, view_color(view));
-    lv_obj_align(state, LV_ALIGN_TOP_RIGHT, -14, 14);
-    char line[160];
-    std::snprintf(line, sizeof line, "%s  %.1f dBFS      %s  %+.1f ppm", text(T::kLevel), node.level_dbfs, text(T::kDrift), node.clock_drift_ppm);
-    lv_obj_align(label(card, line, kSmall, theme().text), LV_ALIGN_TOP_LEFT, 14, 52);
-    std::snprintf(line, sizeof line, "%s  %.0f      %s  %.0f", text(T::kReceived), node.received, text(T::kLost), node.lost);
-    lv_obj_align(label(card, line, kSmall, theme().text), LV_ALIGN_TOP_LEFT, 14, 84);
-    std::snprintf(line, sizeof line, "RDS  %s  %s", node.rds_pi.c_str(), node.rds_ps.c_str());
-    lv_obj_align(label(card, line, kSmall, theme().text), LV_ALIGN_TOP_LEFT, 14, 116);
-    const T limiter = node.limiter_active ? T::kLimiterActing : node.limiter_enabled ? T::kLimiterOn : T::kLimiterOff;
-    lv_obj_align(label(card, text(limiter), kSmall, node.limiter_active ? theme().warning : theme().muted), LV_ALIGN_TOP_LEFT, 14, 148);
-}
-
-void status_page(lv_obj_t* area) {
-    column(area, 16, 10);
-    lv_obj_t* top = row(area, 24);
-    label(top, text(view_text(g_state.overall)), kLarge, view_color(g_state.overall));
-    if (g_state.chain.ok && g_state.chain.simulated) label(top, text(T::kSimulated), kMedium, theme().warning);
-    if (g_state.link != Link::kOk) {
-        wrapped(area, text(link_text(g_state.link)), kMedium, theme().text, 960);
-    } else if (g_state.chain.nodes.empty()) {
-        wrapped(area, text(T::kNoNodes), kMedium, theme().muted, 960);
-    } else {
-        lv_obj_t* cards = row(area, 16);
-        for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) node_card(cards, g_state.chain.nodes[i], g_state.node_views[i]);
-        if (g_state.chain.total > g_state.chain.nodes.size()) {
-            label(area, std::to_string(g_state.chain.total - g_state.chain.nodes.size()) + " " + text(T::kMoreNodes), kSmall, theme().muted);
-        }
-    }
-    label(area, text(T::kReadOnly), kSmall, theme().muted);
+    std::string right;
+    if (g_state.link == Link::kOk && g_state.alarms.ok && g_state.alarms.active_total > 0) right = std::string(text(T::kAlarms)) + ": " + std::to_string(g_state.alarms.active_total);
+    if (g_state.session == Session::kSignedIn) right += (right.empty() ? "" : "      ") + g_state.operator_name;
+    if (!right.empty()) lv_obj_align(label(bar, right, kSmall, theme().header_text), LV_ALIGN_RIGHT_MID, -20, 0);
 }
 
 // ---- settings ----
@@ -377,7 +705,7 @@ void server_page(lv_obj_t* panel) {
     std::string state = text(link_text(g_state.link));
     if (g_state.link == Link::kOk && !g_state.server_version.empty()) state += "  (NEXUSWAVE-SERVER " + g_state.server_version + ")";
     wrapped(panel, state, kMedium, g_state.link == Link::kOk ? theme().good : theme().muted, 720);
-    wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+    if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
 }
 
 void install_button(lv_obj_t* parent) {
@@ -455,65 +783,174 @@ void about_page(lv_obj_t* panel) {
     label(panel, std::string(text(T::kBoard)) + "  " + g_state.board, kMedium, theme().text);
     label(panel, "JuanenRac (Electro Hobby 3D)", kMedium, theme().muted);
     label(panel, text(T::kLicense), kSmall, theme().muted);
-    button(panel, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
-        if (g_confirm.touch(lv_tick_get())) {
-            if (g_actions.restart) g_actions.restart();
-        }
-        redraw_later();
-    });
+    restart_button(panel);
 }
 
-void settings_page(lv_obj_t* area) {
-    struct Entry { Page page; T name; };
-    static constexpr Entry kEntries[] = {{Page::kLanguage, T::kLanguage}, {Page::kScreen, T::kDevice}, {Page::kNetwork, T::kNetwork},
-                                         {Page::kServer, T::kServer}, {Page::kUpdates, T::kUpdates}, {Page::kAbout, T::kAbout}};
-    lv_obj_t* menu = box(area, theme().card, false);
-    lv_obj_set_size(menu, kMenuWidth, kHeight - kHeaderHeight);
-    column(menu, 12, 10);
+void operator_page(lv_obj_t* panel) {
+    label(panel, text(T::kOperatorActions), kLarge, theme().text);
+    const bool on = g_state.settings.operator_actions;
+    button(panel, std::string(text(T::kOperatorActions)) + ": " + text(on ? T::kOn : T::kOff), on, [] {
+        g_draft = g_state.settings;
+        g_draft.operator_actions = !g_draft.operator_actions;
+        save_draft();
+    }, kSmall);
+    if (!on) {
+        wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+        return;
+    }
+    wrapped(panel, text(T::kActionsNote), kSmall, theme().muted, 720);
+    if (g_state.session == Session::kSignedIn) {
+        wrapped(panel, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
+        if (!role_may_order(g_state.operator_role)) wrapped(panel, text(T::kRoleCannot), kSmall, theme().warning, 720);
+        button(panel, text(T::kSignOut), false, [] {
+            if (g_actions.sign_out) g_actions.sign_out();
+        }, kSmall);
+        return;
+    }
+    if (g_state.link != Link::kOk) wrapped(panel, text(link_text(g_state.link)), kSmall, theme().warning, 720);
+    lv_obj_t* who = row(panel);
+    field(who, T::kUserName, g_login_name, 320, false, 64, [](const char* v) { g_login_name = v; });
+    field(who, T::kPassword, g_login_password, 320, true, 128, [](const char* v) { g_login_password = v; });
+    field(panel, T::kSecondFactor, g_login_code, 320, false, 16, [](const char* v) { g_login_code = v; });
+    button(panel, text(g_state.session == Session::kSigningIn ? T::kSigningIn : T::kSignIn), true, [] {
+        hide_keyboard();
+        if (g_state.session != Session::kSigningIn && !g_login_name.empty() && !g_login_password.empty() && g_actions.sign_in) {
+            g_actions.sign_in(g_login_name, g_login_password, g_login_code);
+        }
+    }, kSmall);
+    if (g_state.session == Session::kRefused) wrapped(panel, text(T::kWrongLogin), kMedium, theme().bad, 720);
+    if (g_state.session == Session::kCodeRequired) wrapped(panel, text(T::kNeedCode), kMedium, theme().warning, 720);
+    wrapped(panel, text(T::kPlainHttp), kSmall, theme().muted, 720);
+}
+
+// ---- menu ----
+struct Entry { Page page; T name; };
+
+void settings_tabs(lv_obj_t* panel) {
+    static constexpr Entry kTabs[] = {{Page::kLanguage, T::kLanguage}, {Page::kScreen, T::kDevice}, {Page::kServer, T::kServer},
+                                      {Page::kOperator, T::kOperator}, {Page::kAbout, T::kAbout}};
+    lv_obj_t* tabs = row(panel, 6);
+    for (const Entry& entry : kTabs) {
+        const Page page = entry.page;
+        button(tabs, text(entry.name), g_page == page, [page] { show(page); }, kSmall);
+    }
+}
+
+void menu(lv_obj_t* screen) {
+    static constexpr Entry kEntries[] = {{Page::kStatus, T::kStatus}, {Page::kAudio, T::kAudio}, {Page::kMpx, T::kMpx}, {Page::kRds, T::kRds},
+                                         {Page::kTransmitter, T::kTransmitter}, {Page::kAlarms, T::kAlarms}, {Page::kNetwork, T::kNetwork},
+                                         {Page::kSystem, T::kSystem}, {Page::kUpdates, T::kUpdates}, {Page::kLanguage, T::kSettings}};
+    lv_obj_t* side = box(screen, theme().card, false);
+    lv_obj_set_size(side, kMenuWidth, kHeight - kHeaderHeight);
+    lv_obj_set_pos(side, 0, kHeaderHeight);
+    lv_obj_remove_flag(side, LV_OBJ_FLAG_SCROLLABLE);
+    column(side, 8, 5);
     for (const Entry& entry : kEntries) {
         const Page page = entry.page;
-        lv_obj_t* b = button(menu, text(entry.name), g_page == page, [page] { show(page); }, kSmall);
-        lv_obj_set_size(b, kMenuWidth - 24, 68);
+        const bool here = page == Page::kLanguage ? g_page >= Page::kLanguage : g_page == page;
+        lv_obj_t* b = button(side, text(entry.name), here, [page] { show(page); }, kSmall);
+        lv_obj_set_size(b, kMenuWidth - 16, 46);
     }
-    lv_obj_t* panel = box(area, theme().background, false);
-    lv_obj_set_size(panel, kWidth - kMenuWidth, kHeight - kHeaderHeight);
-    lv_obj_set_pos(panel, kMenuWidth, 0);
-    column(panel, 20, 14);
-    lv_obj_add_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+}
+
+void page_of(lv_obj_t* panel) {
+    if (g_page >= Page::kLanguage) settings_tabs(panel);
     switch (g_page) {
+        case Page::kStatus: status_page(panel); break;
+        case Page::kAudio: audio_page(panel); break;
+        case Page::kMpx: mpx_page(panel); break;
+        case Page::kRds: rds_page(panel); break;
+        case Page::kTransmitter: transmitter_page(panel); break;
+        case Page::kAlarms: alarms_page(panel); break;
+        case Page::kNetwork: network_page(panel); break;
+        case Page::kSystem: system_page(panel); break;
+        case Page::kUpdates: updates_page(panel); break;
         case Page::kLanguage: language_page(panel); break;
         case Page::kScreen: screen_page(panel); break;
-        case Page::kNetwork: network_page(panel); break;
         case Page::kServer: server_page(panel); break;
-        case Page::kUpdates: updates_page(panel); break;
+        case Page::kOperator: operator_page(panel); break;
         case Page::kAbout: about_page(panel); break;
-        case Page::kStatus: break;
     }
 }
 
 // What the page on the glass is drawn from: when it is the same, nothing is drawn again.
 std::string fingerprint() {
     std::string f = settings_to_json(g_state.settings);
-    f += std::to_string(static_cast<int>(g_page)) + std::to_string(static_cast<int>(g_state.link)) + std::to_string(g_confirm.armed());
+    const auto add = [&f](const std::string& part) {
+        f += '|';
+        f += part;
+    };
+    const auto number = [&add](double value) { add(std::to_string(value)); };
+    number(static_cast<int>(g_page));
+    number(static_cast<int>(g_state.link));
+    number(g_confirm.armed());
+    number(g_pending.waiting(lv_tick_get()));
+    number(static_cast<int>(g_state.session));
+    add(g_state.operator_name + g_state.operator_role);
+    number(static_cast<int>(g_state.notice));
+    add(g_state.notice_reason);
+    number(g_state.alarms.ok);
+    number(static_cast<double>(g_state.alarms.active_total));
+    const auto chain = [&] {
+        number(static_cast<int>(g_state.overall));
+        number(g_state.chain.ok);
+        number(g_state.chain.simulated);
+        number(static_cast<double>(g_state.chain.total));
+        for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
+            const Node& n = g_state.chain.nodes[i];
+            add(n.id + " " + n.rds_pi + " " + n.rds_ps + " " + level_line(n) + " " + packet_line(n));
+            number(n.limiter_enabled * 2 + n.limiter_active);
+            number(static_cast<int>(g_state.node_views[i]));
+        }
+    };
+    const auto nodes = [&] {
+        number(g_state.nodes.ok);
+        number(static_cast<double>(g_state.nodes.total));
+        for (const ListedNode& n : g_state.nodes.nodes) add(n.id + (n.online ? "+" : "-") + (n.id == g_node ? utc(n.last_seen_ms) : ""));
+    };
     switch (g_page) {
         case Page::kStatus:
-            f += std::to_string(static_cast<int>(g_state.overall)) + std::to_string(g_state.chain.ok) + std::to_string(g_state.chain.simulated) + std::to_string(g_state.chain.total);
-            for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
-                const Node& n = g_state.chain.nodes[i];
-                char line[200];
-                std::snprintf(line, sizeof line, "|%s %.1f %.1f %.0f %.0f %s %s %d%d %d", n.id.c_str(), n.level_dbfs, n.clock_drift_ppm, n.received, n.lost, n.rds_pi.c_str(),
-                              n.rds_ps.c_str(), n.limiter_enabled, n.limiter_active, static_cast<int>(g_state.node_views[i]));
-                f += line;
-            }
+            chain();
+            nodes();
+            break;
+        case Page::kAudio:
+        case Page::kMpx:
+        case Page::kRds: chain(); break;
+        case Page::kTransmitter:
+            add(g_node);
+            nodes();
+            for (const SentOrder& o : g_state.orders.list) add(o.node_id + o.name + o.status);
+            break;
+        case Page::kAlarms:
+            for (const Alarm& a : g_state.alarms.active) add(a.node_id + a.code + a.message + std::to_string(static_cast<int>(a.severity) * 2 + a.acknowledged));
+            number(static_cast<double>(g_state.alarms.history_total));
+            for (const PastAlarm& p : g_state.alarms.history) add(p.node_id + p.code + utc(p.at_ms) + std::to_string(static_cast<int>(p.change)));
             break;
         case Page::kNetwork:
-            f += g_state.cable_address + g_state.wifi_address + std::to_string(g_state.scanning) + std::to_string(g_state.scanned);
-            for (const WifiNetwork& n : g_state.networks) f += n.name;
+            add(g_state.cable_address + g_state.wifi_address);
+            number(g_state.scanning);
+            number(g_state.scanned);
+            for (const WifiNetwork& n : g_state.networks) add(n.name);
             break;
-        case Page::kServer: f += g_state.server_version; break;
+        case Page::kSystem: {
+            add(g_state.cable_address + g_state.wifi_address + g_state.server_version);
+            number(g_state.uptime_seconds / 60);
+            number(g_state.free_memory_kb / 64);
+            const SystemFigures& s = g_state.system;
+            number(s.ok);
+            add(duration(s.uptime_s) + gigabytes(s.memory_free) + gigabytes(s.disk_free) + s.storage + s.broker + s.updates);
+            number(s.load);
+            add(std::isnan(s.temperature_c) ? std::string() : std::to_string(s.temperature_c));
+            break;
+        }
+        case Page::kServer:
+        case Page::kAbout: add(g_state.server_version); break;
         case Page::kUpdates:
-            f += g_state.cable_address + g_state.wifi_address + std::to_string(static_cast<int>(g_state.update)) + g_state.update_version + g_state.update_reason +
-                 std::to_string(g_state.update_percent) + std::to_string(g_state.window_open) + g_state.window_code + std::to_string(g_state.window_seconds);
+            add(g_state.cable_address + g_state.wifi_address + g_state.update_version + g_state.update_reason + g_state.window_code);
+            number(static_cast<int>(g_state.update));
+            number(g_state.update_percent);
+            number(g_state.window_open);
+            number(g_state.window_seconds);
             break;
         default: break;
     }
@@ -526,6 +963,8 @@ void draw() {
     g_drawn = now;
     lv_obj_t* screen = lv_screen_active();
     hide_keyboard();
+    // a long list stays where the person left it when only its values change
+    const std::int32_t scrolled = g_panel != nullptr && g_panel_page == g_page ? lv_obj_get_scroll_y(g_panel) : 0;
     // the keyboard lives outside the page, so that a redraw does not delete it
     if (g_area != nullptr) lv_obj_delete(g_area);
     g_area = lv_obj_create(screen);
@@ -535,16 +974,26 @@ void draw() {
     lv_obj_set_style_bg_color(screen, color(theme().background), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     header(g_area);
-    lv_obj_t* page = box(g_area, theme().background, false);
-    lv_obj_set_size(page, kWidth, kHeight - kHeaderHeight);
-    lv_obj_set_pos(page, 0, kHeaderHeight);
-    if (g_page == Page::kStatus) {
-        status_page(page);
-    } else {
-        lv_obj_remove_flag(page, LV_OBJ_FLAG_SCROLLABLE);
-        settings_page(page);
+    menu(g_area);
+    g_panel = box(g_area, theme().background, false);
+    g_panel_page = g_page;
+    lv_obj_set_size(g_panel, kPageWidth, kHeight - kHeaderHeight);
+    lv_obj_set_pos(g_panel, kMenuWidth, kHeaderHeight);
+    column(g_panel, 16, 10);
+    lv_obj_add_flag(g_panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(g_panel, LV_DIR_VER);
+    page_of(g_panel);
+    if (scrolled > 0) {
+        lv_obj_update_layout(g_panel);
+        lv_obj_scroll_to_y(g_panel, scrolled, LV_ANIM_OFF);
     }
     lv_obj_move_foreground(g_keyboard);
+}
+
+void forget_typing() {
+    g_login_name.clear();
+    g_login_password.clear();
+    g_login_code.clear();
 }
 
 }  // namespace
@@ -553,9 +1002,25 @@ void show(Page page) {
     if (page != g_page) {
         g_draft = g_state.settings;
         g_confirm = ConfirmAction(kConfirmWindowMs);
+        g_pending.clear();
+        forget_typing();
     }
     g_page = page;
     hide_keyboard();
+    redraw_later();
+}
+
+void choose_node(const std::string& id) {
+    g_node = id;
+    g_pending.clear();
+    redraw_later();
+}
+
+void touch_order(const Order& order) {
+    if (!can_order(g_state) || !valid_order(order)) return;
+    if (g_pending.touch(order_key(order), lv_tick_get())) {
+        if (g_actions.order) g_actions.order(order);
+    }
     redraw_later();
 }
 
@@ -566,6 +1031,10 @@ void create(const State& state, Actions actions) {
     g_page = Page::kStatus;
     g_drawn.clear();
     g_area = nullptr;
+    g_panel = nullptr;
+    g_pending.clear();
+    g_node.clear();
+    forget_typing();
     lv_obj_t* screen = lv_screen_active();
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     g_keyboard = lv_keyboard_create(screen);
@@ -584,8 +1053,10 @@ void create(const State& state, Actions actions) {
 
 void update(const State& state) {
     const bool saved_changed = settings_to_json(state.settings) != settings_to_json(g_state.settings);
+    if (state.session == Session::kSignedIn && g_state.session != Session::kSignedIn) forget_typing();
     g_state = state;
     if (saved_changed) g_draft = state.settings;
+    if (!can_order(g_state)) g_pending.clear();
     // while somebody types, the page stays as it is
     if (!keyboard_open() || saved_changed) draw();
 }

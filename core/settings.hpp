@@ -35,6 +35,7 @@ struct Settings {
     int stale_after_ms = 5000;
     bool update_github = false;
     bool update_package = false;
+    bool operator_actions = false;   // orders to the equipment: off until switched on, and they still need a signed in account and two touches
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -103,6 +104,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("server_host", s.server_host).field("server_port", s.server_port).field("read_token", s.read_token);
     w.field("poll_seconds", s.poll_seconds).field("stale_after_ms", s.stale_after_ms);
     w.field("update_github", s.update_github).field("update_package", s.update_package);
+    w.field("operator_actions", s.operator_actions);
     w.end_object();
     return w.str();
 }
@@ -144,9 +146,10 @@ inline Settings settings_from_json(std::string_view text) {
     if (valid_token(token)) s.read_token = token;
     s.poll_seconds = whole("poll_seconds", s.poll_seconds, 1, 60);
     s.stale_after_ms = whole("stale_after_ms", s.stale_after_ms, 1000, 60000);
-    // Only a real `true` switches an update way on: a damaged record leaves both off.
+    // Only a real `true` switches an update way or the orders on: a damaged record leaves them off.
     s.update_github = root.bool_or("update_github", false);
     s.update_package = root.bool_or("update_package", false);
+    s.operator_actions = root.bool_or("operator_actions", false);
     return s;
 }
 
