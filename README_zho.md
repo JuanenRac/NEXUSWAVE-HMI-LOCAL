@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播的模块化平台，由节点、子系统和工具组成。它处理 MPX 基带信号，不产生也不放大射频。
 
-设备旁用于查看状态和操作的小型触摸屏。它不是关键控制器。它面向一块 7 英寸 ESP32-P4 主板开发，尚未在该主板上运行。 目前已有面向 7 英寸 ESP32-P4 主板的首版固件：只读取服务器的音频链路状态界面、设置（八种语言、主题、Wi-Fi 与有线、服务器），以及来自 GitHub 或发送到屏幕的软件包的签名更新（两者默认关闭）。仅经过 PC 测试、屏幕模拟器和编译验证；尚未在主板上运行。
+放在设备旁的小型触摸屏，用于查看状态和操作。它不是关键控制器。它有面向 7 英寸 ESP32-P4 开发板的首版固件：音频链状态、音频、MPX、RDS、发射机、告警与历史以及系统页面；设置（八种语言、主题、Wi-Fi 与有线网络、服务器）；以及来自 GitHub 或发送到屏幕的软件包的签名更新，两者默认关闭。操作员操作（登录、确认告警、识别或重启节点、启动或停止发射，每项需触摸两次）在启用前处于关闭状态；未启用时屏幕只读取数据。已通过 PC 测试、屏幕模拟器和编译验证；尚未在开发板上运行，也未对接真实发射机。
 
 ## 界面截图
 
@@ -46,6 +46,54 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 </p>
 
 <p align="center"><em>音频链状态。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="各节点的音频。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>各节点的音频。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mpx.png" alt="MPX 页面。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>MPX 页面。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="各节点的 RDS。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>各节点的 RDS。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="启用操作员操作后的发射机命令。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>启用操作员操作后的发射机命令。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter-confirm.png" alt="请求开启射频的第二次触摸。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>请求开启射频的第二次触摸。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="告警与历史。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>告警与历史。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-operator.png" alt="操作员登录。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>操作员登录。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="屏幕与服务器信息。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>屏幕与服务器信息。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-theme.png" alt="主题和亮度。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
