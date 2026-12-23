@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-Um pequeno ecrã tátil junto ao equipamento para ver o estado e operá-lo. Não é um controlador crítico. Está a ser escrito para uma placa ESP32-P4 de 7 polegadas e ainda não foi executado nela. Hoje tem um primeiro firmware para uma placa ESP32-P4 de 7 polegadas: um ecrã de estado da cadeia de áudio que apenas lê o servidor, definições (oito idiomas, temas, Wi-Fi e cabo, servidor) e atualizações assinadas a partir do GitHub ou de um pacote enviado para o ecrã, ambas desligadas por omissão. Experimentado com testes no PC, um simulador de ecrã e a compilação; não foi executado na placa.
+Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não é um controlador crítico. Tem um primeiro firmware para uma placa ESP32-P4 de 7 polegadas: páginas do estado da cadeia de áudio, áudio, MPX, RDS, emissor, alarmes e histórico, e sistema; definições (oito idiomas, temas, Wi-Fi e cabo, servidor); e atualizações assinadas do GitHub ou de um pacote enviado para o ecrã, ambas desligadas por predefinição. As ações do operador (iniciar sessão, confirmar um alarme, identificar ou reiniciar um nó, arrancar ou parar uma emissão, cada uma com dois toques) estão desligadas até serem ativadas; sem elas o ecrã só lê. É experimentado com testes num PC, um simulador de ecrã e compilação; não foi executado na placa nem contra um emissor real.
 
 ## Capturas de ecrã
 
@@ -46,6 +46,54 @@ Um pequeno ecrã tátil junto ao equipamento para ver o estado e operá-lo. Não
 </p>
 
 <p align="center"><em>Estado da cadeia de áudio. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Áudio de cada nó. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>Áudio de cada nó. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mpx.png" alt="Página MPX. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>Página MPX. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS de cada nó. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>RDS de cada nó. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Ordens ao emissor, com as ações do operador ativadas. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>Ordens ao emissor, com as ações do operador ativadas. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-transmitter-confirm.png" alt="O segundo toque que pede para ligar a RF. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>O segundo toque que pede para ligar a RF. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarmes e histórico. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>Alarmes e histórico. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-operator.png" alt="Sessão do operador. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>Sessão do operador. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Dados do ecrã e do servidor. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>Dados do ecrã e do servidor. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-theme.png" alt="Tema e brilho. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
