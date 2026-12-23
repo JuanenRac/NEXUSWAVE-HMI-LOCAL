@@ -14,6 +14,7 @@
 
 ### Changed
 
+- The default port of the server is now 18190, the one NEXUSWAVE-SERVER listens on; a port already saved in the settings is kept.
 - The build targets the board above with 16 MB of flash and the partition table of its two application slots.
 
 

@@ -12,7 +12,7 @@ namespace nexuswave {
 
 constexpr int kLanguageCount = 8;
 constexpr int kThemeCount = 5;
-constexpr int kDefaultServerPort = 18090;   // NEXUSWAVE_PORT of the server
+constexpr int kDefaultServerPort = 18190;   // NEXUSWAVE_PORT of the server
 constexpr std::size_t kMinReadToken = 24;   // the server refuses a shorter one
 
 // A fixed address. All empty (or `fixed` false): the address comes from DHCP.
