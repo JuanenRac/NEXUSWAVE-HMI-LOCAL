@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.3] - Screen firmware, pages, operator actions and updates
+
 ### Added
 
 - Pages for audio, MPX, RDS, transmitter, alarms and history, and system, in a menu on the left, in the eight languages. The screen now also reads the nodes, alarms, orders and system figures of the server.
