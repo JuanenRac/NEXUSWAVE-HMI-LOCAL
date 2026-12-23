@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- README (eight languages): the quick facts give the number of automated tests. The list of repositories includes NEXUSWAVE-IOS.
+
 ### Changed
 
 - The signed in operator is signed out after 15 minutes without a touch. The time is set on the operator page (0 to 240 minutes; 0: never). Reading stays open; an order needs a new sign in.
