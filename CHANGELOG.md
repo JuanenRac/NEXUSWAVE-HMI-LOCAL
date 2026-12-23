@@ -6,6 +6,7 @@
 
 - Pages for audio, MPX, RDS, transmitter, alarms and history, and system, in a menu on the left, in the eight languages. The screen now also reads the nodes, alarms, orders and system figures of the server.
 - Operator actions, off until switched on: sign in with an account of the server, then acknowledge an alarm, identify or restart a node, and start or stop a transmission, each with two touches. RF is only asked on by the second touch of its own button. Not run on a board and not tried against a real transmitter.
+- A change of the server settings, or switching the operator actions off, signs the operator out on the server that gave the session.
 - Host tests of the orders, their two touches and the new lists; the simulator checks that no order leaves without permission and two touches.
 - Pictures of the new pages (`docs/screenshots`), drawn by the screen simulator with made-up data.
 
