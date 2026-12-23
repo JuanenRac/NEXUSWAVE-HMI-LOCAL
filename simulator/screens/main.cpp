@@ -28,6 +28,14 @@ void run() {
     }
 }
 
+void wait_ms(std::uint32_t ms) { g_ticks += ms; lv_timer_handler(); }
+
+void expect(bool condition, const char* what) {
+    if (condition) return;
+    std::printf("CHECK FAILED: %s\n", what);
+    ++g_failures;
+}
+
 void picture(const std::string& directory, const std::string& name) {
     run();
     lv_obj_invalidate(lv_screen_active());
@@ -65,7 +73,89 @@ ui::State made_up() {
     s.overall = StageView::kDegraded;
     s.networks = {{"Station", -48}, {"Workshop", -67}};
     s.scanned = true;
+    s.uptime_seconds = 93784;
+    s.free_memory_kb = 28640;
+    s.nodes.ok = true;
+    s.nodes.nodes = {{"audio-dsp-sim", true, 1700000000000.0}, {"ip-mpx-sim", true, 1700000001000.0}, {"tx-control-sim", false, 1699999000000.0}};
+    s.nodes.total = 3;
+    s.alarms.ok = true;
+    s.alarms.active = {{"ip-mpx-sim", "rtp_loss", "Packets lost on the input (made up)", Severity::kWarning, false},
+                       {"tx-control-sim", "node_offline", "", Severity::kInfo, true}};
+    s.alarms.active_total = 2;
+    s.alarms.history = {{"ip-mpx-sim", "rtp_loss", Severity::kWarning, Change::kRaised, 1700000000000.0},
+                        {"tx-control-sim", "node_offline", Severity::kInfo, Change::kAcknowledged, 1699999500000.0},
+                        {"audio-dsp-sim", "silence", Severity::kCritical, Change::kCleared, 1699998000000.0}};
+    s.alarms.history_total = 3;
     return s;
+}
+
+// The same, with the operator actions on and an operator signed in.
+ui::State signed_in(ui::State s) {
+    s.settings.operator_actions = true;
+    s.session = ui::Session::kSignedIn;
+    s.operator_name = "operator";
+    s.operator_role = "admin";
+    s.orders.ok = true;
+    s.orders.list = {{"tx-control-sim", "identify", "done"}, {"ip-mpx-sim", "restart", "timed_out"}};
+    s.system.ok = true;
+    s.system.uptime_s = 432000;
+    s.system.load = 0.42;
+    s.system.memory_total = 8589934592.0;
+    s.system.memory_free = 5368709120.0;
+    s.system.disk_total = 68719476736.0;
+    s.system.disk_free = 42949672960.0;
+    s.system.temperature_c = 48.5;
+    s.system.storage = "on";
+    s.system.broker = "connected";
+    s.system.updates = "off";
+    return s;
+}
+
+// No order leaves without two touches apart in time, on the same button, with the actions on and a signed in account.
+void check_orders() {
+    static int given = 0;
+    static OrderKind last = OrderKind::kIdentify;
+    ui::Actions actions;
+    actions.order = [](const Order& o) {
+        ++given;
+        last = o.kind;
+    };
+    const Order start{OrderKind::kStartRf, "tx-control-sim", ""};
+    const Order stop{OrderKind::kStopRf, "tx-control-sim", ""};
+    ui::State state = made_up();
+    ui::create(state, actions);
+    ui::show(ui::Page::kTransmitter);
+    for (const ui::State& closed : {made_up(), [] { ui::State s = signed_in(made_up()); s.settings.operator_actions = false; return s; }(),
+                                    [] { ui::State s = signed_in(made_up()); s.operator_role = "observer"; return s; }(),
+                                    [] { ui::State s = signed_in(made_up()); s.link = ui::Link::kNoAnswer; return s; }()}) {
+        ui::update(closed);
+        ui::touch_order(start);
+        wait_ms(600);
+        ui::touch_order(start);
+        run();
+    }
+    expect(given == 0, "an order left without permission");
+    ui::update(signed_in(made_up()));
+    ui::touch_order(start);
+    run();
+    expect(given == 0, "one touch sent an order");
+    ui::show(ui::Page::kStatus);
+    ui::show(ui::Page::kTransmitter);
+    ui::touch_order(start);
+    expect(given == 0, "a touch counted after leaving the page");
+    wait_ms(100);
+    ui::touch_order(start);
+    expect(given == 0, "a bounce confirmed an order");
+    wait_ms(6000);
+    ui::touch_order(start);
+    expect(given == 0, "a late touch confirmed an order");
+    wait_ms(600);
+    ui::touch_order(stop);
+    expect(given == 0, "a touch on another button confirmed an order");
+    wait_ms(600);
+    ui::touch_order(stop);
+    expect(given == 1 && last == OrderKind::kStopRf, "two touches did not send the order");
+    run();
 }
 
 }  // namespace
@@ -80,11 +170,15 @@ int main(int argc, char** argv) {
     lv_display_set_buffers(display, g_buffer, nullptr, sizeof g_buffer, LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(display, flush_cb);
 
+    check_orders();
+    lv_obj_clean(lv_screen_active());
     ui::State state = made_up();
     ui::create(state, {});
-    const struct { ui::Page page; const char* name; } pages[] = {{ui::Page::kStatus, "status"}, {ui::Page::kLanguage, "language"}, {ui::Page::kScreen, "theme"},
-                                                                 {ui::Page::kNetwork, "network"}, {ui::Page::kServer, "server"}, {ui::Page::kUpdates, "updates"},
-                                                                 {ui::Page::kAbout, "about"}};
+    const struct { ui::Page page; const char* name; } pages[] = {
+        {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
+        {ui::Page::kAlarms, "alarms"}, {ui::Page::kNetwork, "network"}, {ui::Page::kSystem, "system"}, {ui::Page::kUpdates, "updates"},
+        {ui::Page::kLanguage, "language"}, {ui::Page::kScreen, "theme"}, {ui::Page::kServer, "server"}, {ui::Page::kOperator, "operator"},
+        {ui::Page::kAbout, "about"}};
     for (int l = 0; l < kLanguageCount; ++l) {
         const std::string prefix = std::string(kLanguages[static_cast<std::size_t>(l)]) + "_";
         state.settings.language = l;
@@ -93,6 +187,23 @@ int main(int argc, char** argv) {
             ui::show(page.page);
             picture(directory, prefix + page.name);
         }
+        // signed in: the orders, the alarms with their button and the system figures of the server
+        ui::State operating = signed_in(state);
+        ui::update(operating);
+        ui::show(ui::Page::kOperator);
+        picture(directory, prefix + "operator-signed-in");
+        ui::show(ui::Page::kSystem);
+        picture(directory, prefix + "system-signed-in");
+        ui::show(ui::Page::kAlarms);
+        picture(directory, prefix + "alarms-operator");
+        ui::show(ui::Page::kTransmitter);
+        picture(directory, prefix + "transmitter-operator");
+        // a node chosen as a person would choose it
+        ui::choose_node("tx-control-sim");
+        picture(directory, prefix + "transmitter-node");
+        ui::touch_order({OrderKind::kStartRf, "tx-control-sim", ""});
+        picture(directory, prefix + "transmitter-confirm");
+        ui::update(state);
         // the reception of a package, open, with one received
         state.settings.update_github = state.settings.update_package = true;
         state.window_open = true;

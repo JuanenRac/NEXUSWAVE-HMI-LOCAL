@@ -4,9 +4,32 @@ Firmware for the Guition JC1060P470C (ESP32-P4 with ESP32-C6, 7-inch 1024 x 600 
 
 ## What it does
 
-* **Status page:** reads `GET /api/v1/chain` and `GET /api/v1/info` of NEXUSWAVE-SERVER over HTTP (with the read token when one is set) and shows one card per node: level, clock drift, packets received and lost, RDS and peak limiter. A node that lost packets since the reading before is shown as degraded; a reading that gets old shows as no data. Simulated values are marked as such.
-* **It only reads.** It sends no message and no command to the server or to a node, so it cannot switch an emission on.
-* **Settings:** language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; the main one is white, silver and blue) and brightness, Wi-Fi with a search of the networks, a fixed address for the cable or Wi-Fi, server, port, token and reading interval. A change of the network restarts the screen.
+A menu on the left, one page at a time:
+
+| Page | What it shows | Orders |
+|---|---|---|
+| Status | The chain, the active alarms, the nodes online and one card per node of the chain | |
+| Audio | Level, clock drift, packets received, lost and reordered, peak limiter | |
+| MPX | Level and peak limiter. The server publishes no pilot, deviation or MPX power, and the page says so | |
+| RDS | PI and PS. The server publishes nothing else of the RDS | |
+| Transmitter | The nodes of the server, the last orders | identify, restart, start and stop the transmission |
+| Alarms | Active alarms and history | acknowledge |
+| Network | Wi-Fi and fixed addresses of the screen | |
+| System | The screen, the server and, for an administrator or technician, the figures of the server machine | restart the screen |
+| Updates | Updates of the screen (below) | install |
+| Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; the main one is white, silver and blue) and brightness, server, operator, about | |
+
+Figures come from `GET /api/v1/chain`, `info`, `nodes`, `alarms`, and with a signed in operator `commands` and `system`, with the read token when one is set. An answer that does not follow the contract shows as no data. Simulated values are marked as such. Long lists are cut to what fits (32 active alarms, 30 history entries, 64 nodes, 8 orders) and the page says how many more there are.
+
+## Orders
+
+Orders are **off** until "Operator actions" is switched on under Settings, Operator. Then an account of the server with the role administrator, technician or operator signs in there (with its second factor code when it has one). The session stays in memory only: it is never stored, and it ends on sign out, on restart, when the server settings change or when the actions are switched off.
+
+* Every order needs two touches on the same button, at least 0.4 s and at most 5 s apart. Leaving the page forgets the first touch.
+* Nothing switches RF on by itself. Only the second touch of "Start transmission (RF)" sends `transmitter.start` with `confirm`.
+* An order that cannot leave within three seconds of the second touch is dropped, not sent later.
+* The server does not report whether RF is on, so the screen does not claim it. No answer to an order does not mean that nothing happened.
+* The password and the session travel over plain HTTP: use a trusted network.
 
 ## Updates
 
@@ -35,7 +58,7 @@ Writing the copy back at address 0 returns the board to what it was.
 ## Not there yet
 
 * Nothing has been tried on the board: screen, touch, cable, Wi-Fi, the server link and both ways of updating.
-* The settings, with the Wi-Fi password and the read token, are kept unencrypted in the flash, and there is no PIN: whoever touches the screen can change them. An update still needs a valid signature.
+* The settings, with the Wi-Fi password and the read token, are kept unencrypted in the flash, and there is no PIN: whoever touches the screen can change them. An update still needs a valid signature, and an order a signed in account. A signed in session does not expire on the screen by itself: sign out when you leave it.
 * The server is read over plain HTTP.
 * The firmware of the ESP32-C6 is not updated by this program; it uses the one already on the board.
 * No image is published in a release yet.
