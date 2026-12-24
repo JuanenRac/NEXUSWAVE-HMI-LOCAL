@@ -696,9 +696,10 @@ void system_page(lv_obj_t* panel) {
     tile(first, text(T::kUptime), duration(g_state.uptime_seconds), kThird, 74);
     tile(first, text(T::kFreeMemory), std::to_string(g_state.free_memory_kb) + " KB", kThird, 74);
     lv_obj_t* second = tiles(own);
-    tile(second, text(T::kCable), g_state.cable_address, kThird, 74);
-    tile(second, text(T::kWifi), g_state.wifi_address, kThird, 74);
-    tile(second, text(T::kBoard), g_state.board, kThird, 74, kSmall);
+    constexpr int kWide = (kInnerWidth - 6 - 8) / 2;
+    tile(second, text(T::kCable), g_state.cable_address, kWide, 74);
+    tile(second, text(T::kWifi), g_state.wifi_address, kWide, 74);
+    card_line(own, std::string(text(T::kBoard)) + "  " + g_state.board, theme().muted);
 
     lv_obj_t* server = card(panel, theme().border);
     card_line(server, text(T::kServer), theme().text, kMedium);
@@ -711,9 +712,8 @@ void system_page(lv_obj_t* panel) {
     tile(third, text(T::kLoad), seen && f.load >= 0 ? number("%.2f", f.load) : std::string(), kThird, 74);
     tile(third, text(T::kTemperature), seen && !std::isnan(f.temperature_c) ? number("%.1f C", f.temperature_c) : std::string(), kThird, 74);
     lv_obj_t* fourth = tiles(server);
-    constexpr int kHalf = (kInnerWidth - 6 - 8) / 2;
-    tile(fourth, text(T::kMemory), seen ? gigabytes(f.memory_free) + " / " + gigabytes(f.memory_total) : std::string(), kHalf, 74);
-    tile(fourth, text(T::kDisk), seen && f.disk_total > 0 ? gigabytes(f.disk_free) + " / " + gigabytes(f.disk_total) : std::string(), kHalf, 74);
+    tile(fourth, text(T::kMemory), seen ? gigabytes(f.memory_free) + " / " + gigabytes(f.memory_total) : std::string(), kWide, 74);
+    tile(fourth, text(T::kDisk), seen && f.disk_total > 0 ? gigabytes(f.disk_free) + " / " + gigabytes(f.disk_total) : std::string(), kWide, 74);
     if (seen) {
         card_line(server, std::string(text(T::kStorage)) + "  " + f.storage + "      " + text(T::kBroker) + "  " + f.broker + "      " + text(T::kUpdates) + "  " + f.updates,
                   theme().text);
@@ -811,6 +811,7 @@ void screen_page(lv_obj_t* panel) {
     lv_slider_set_range(slider, 10, 100);
     lv_slider_set_value(slider, g_state.settings.brightness, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(slider, color(theme().border), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(slider, color(theme().accent), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(slider, color(theme().accent), LV_PART_KNOB);
     lv_obj_add_event_cb(slider, [](lv_event_t* e) {
@@ -901,7 +902,9 @@ void updates_page(lv_obj_t* panel) {
     label(head, std::string(text(T::kVersion)) + " " + g_state.version, kMedium, theme().muted);
     wrapped(panel, std::string(text(T::kUpdateOffNote)) + " " + text(T::kSigned), kSmall, theme().muted, 720);
 
-    lv_obj_t* github = row(panel);
+    lv_obj_t* form = card(panel, theme().border);
+
+    lv_obj_t* github = row(form);
     button(github, std::string(text(T::kFromGithub)) + ": " + text(g_state.settings.update_github ? T::kOn : T::kOff), g_state.settings.update_github, [] {
         g_draft = g_state.settings;
         g_draft.update_github = !g_draft.update_github;
@@ -912,7 +915,7 @@ void updates_page(lv_obj_t* panel) {
             if (g_actions.check_update) g_actions.check_update();
         }, kSmall);
     }
-    button(panel, std::string(text(T::kFromPackage)) + ": " + text(g_state.settings.update_package ? T::kOn : T::kOff), g_state.settings.update_package, [] {
+    button(form, std::string(text(T::kFromPackage)) + ": " + text(g_state.settings.update_package ? T::kOn : T::kOff), g_state.settings.update_package, [] {
         g_draft = g_state.settings;
         g_draft.update_package = !g_draft.update_package;
         save_draft();
@@ -921,38 +924,38 @@ void updates_page(lv_obj_t* panel) {
     if (g_state.settings.update_package) {
         if (g_state.window_open) {
             const std::string address = !g_state.cable_address.empty() ? g_state.cable_address : g_state.wifi_address;
-            wrapped(panel, std::string(text(T::kSendTo)) + "  http://" + (address.empty() ? std::string("?") : address) + "/", kMedium, theme().text, 720);
-            lv_obj_t* code = row(panel, 24);
+            wrapped(form, std::string(text(T::kSendTo)) + "  http://" + (address.empty() ? std::string("?") : address) + "/", kMedium, theme().text, 720);
+            lv_obj_t* code = row(form, 24);
             label(code, std::string(text(T::kCode)) + "  " + g_state.window_code, kLarge, theme().accent);
             label(code, std::to_string(g_state.window_seconds) + " " + text(T::kSecondsLeft), kSmall, theme().muted);
-            button(panel, text(T::kCloseWindow), false, [] {
+            button(form, text(T::kCloseWindow), false, [] {
                 if (g_actions.window) g_actions.window(false);
             }, kSmall);
         } else {
-            button(panel, text(T::kOpenWindow), false, [] {
+            button(form, text(T::kOpenWindow), false, [] {
                 if (g_actions.window) g_actions.window(true);
             }, kSmall);
         }
     }
 
-    if (!g_state.update_trace.empty()) wrapped(panel, std::string(text(T::kUpdateCut)) + " (" + g_state.update_trace + ")", kSmall, theme().warning, 720);
+    if (!g_state.update_trace.empty()) wrapped(form, std::string(text(T::kUpdateCut)) + " (" + g_state.update_trace + ")", kSmall, theme().warning, 720);
 
     switch (g_state.update) {
         case Update::kIdle: break;
-        case Update::kChecking: label(panel, text(T::kChecking), kMedium, theme().text); break;
-        case Update::kUpToDate: label(panel, text(T::kUpToDate), kMedium, theme().good); break;
+        case Update::kChecking: label(form, text(T::kChecking), kMedium, theme().text); break;
+        case Update::kUpToDate: label(form, text(T::kUpToDate), kMedium, theme().good); break;
         case Update::kAvailable:
         case Update::kReceived: {
-            lv_obj_t* ready = row(panel, 24);
+            lv_obj_t* ready = row(form, 24);
             label(ready, std::string(text(g_state.update == Update::kAvailable ? T::kAvailable : T::kReceivedOk)) + "  " + g_state.update_version, kMedium, theme().good);
             install_button(ready);
             break;
         }
         case Update::kInstalling:
-            label(panel, std::string(text(T::kInstalling)) + "  " + std::to_string(g_state.update_percent) + " %", kMedium, theme().warning);
+            label(form, std::string(text(T::kInstalling)) + "  " + std::to_string(g_state.update_percent) + " %", kMedium, theme().warning);
             break;
-        case Update::kRestarting: label(panel, text(T::kRestarting), kMedium, theme().warning); break;
-        case Update::kFailed: wrapped(panel, std::string(text(T::kUpdateFailed)) + ": " + g_state.update_reason, kMedium, theme().bad, 720); break;
+        case Update::kRestarting: label(form, text(T::kRestarting), kMedium, theme().warning); break;
+        case Update::kFailed: wrapped(form, std::string(text(T::kUpdateFailed)) + ": " + g_state.update_reason, kMedium, theme().bad, 720); break;
     }
 }
 
@@ -970,40 +973,41 @@ void about_page(lv_obj_t* panel) {
 void operator_page(lv_obj_t* panel) {
     title(panel, T::kOperatorActions);
     const bool on = g_state.settings.operator_actions;
-    button(panel, std::string(text(T::kOperatorActions)) + ": " + text(on ? T::kOn : T::kOff), on, [] {
+    lv_obj_t* form = card(panel, theme().border);
+    button(form, std::string(text(T::kOperatorActions)) + ": " + text(on ? T::kOn : T::kOff), on, [] {
         g_draft = g_state.settings;
         g_draft.operator_actions = !g_draft.operator_actions;
         save_draft();
     }, kSmall);
     if (!on) {
-        wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+        wrapped(form, text(T::kReadOnly), kSmall, theme().muted, 720);
         return;
     }
-    wrapped(panel, text(T::kActionsNote), kSmall, theme().muted, 720);
-    field(panel, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
-    button(panel, text(T::kSave), false, save_draft, kSmall);
+    wrapped(form, text(T::kActionsNote), kSmall, theme().muted, 720);
+    field(form, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
+    button(form, text(T::kSave), false, save_draft, kSmall);
     if (g_state.session == Session::kSignedIn) {
-        wrapped(panel, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
-        if (!role_may_order(g_state.operator_role)) wrapped(panel, text(T::kRoleCannot), kSmall, theme().warning, 720);
-        button(panel, text(T::kSignOut), false, [] {
+        wrapped(form, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
+        if (!role_may_order(g_state.operator_role)) wrapped(form, text(T::kRoleCannot), kSmall, theme().warning, 720);
+        button(form, text(T::kSignOut), false, [] {
             if (g_actions.sign_out) g_actions.sign_out();
         }, kSmall);
         return;
     }
-    if (g_state.link != Link::kOk) wrapped(panel, text(link_text(g_state.link)), kSmall, theme().warning, 720);
-    lv_obj_t* who = row(panel);
+    if (g_state.link != Link::kOk) wrapped(form, text(link_text(g_state.link)), kSmall, theme().warning, 720);
+    lv_obj_t* who = row(form);
     field(who, T::kUserName, g_login_name, 320, false, 64, [](const char* v) { g_login_name = v; });
     field(who, T::kPassword, g_login_password, 320, true, 128, [](const char* v) { g_login_password = v; });
-    field(panel, T::kSecondFactor, g_login_code, 320, false, 16, [](const char* v) { g_login_code = v; });
-    button(panel, text(g_state.session == Session::kSigningIn ? T::kSigningIn : T::kSignIn), true, [] {
+    field(form, T::kSecondFactor, g_login_code, 320, false, 16, [](const char* v) { g_login_code = v; });
+    button(form, text(g_state.session == Session::kSigningIn ? T::kSigningIn : T::kSignIn), true, [] {
         hide_keyboard();
         if (g_state.session != Session::kSigningIn && !g_login_name.empty() && !g_login_password.empty() && g_actions.sign_in) {
             g_actions.sign_in(g_login_name, g_login_password, g_login_code);
         }
     }, kSmall);
-    if (g_state.session == Session::kRefused) wrapped(panel, text(T::kWrongLogin), kMedium, theme().bad, 720);
-    if (g_state.session == Session::kCodeRequired) wrapped(panel, text(T::kNeedCode), kMedium, theme().warning, 720);
-    wrapped(panel, text(T::kPlainHttp), kSmall, theme().muted, 720);
+    if (g_state.session == Session::kRefused) wrapped(form, text(T::kWrongLogin), kMedium, theme().bad, 720);
+    if (g_state.session == Session::kCodeRequired) wrapped(form, text(T::kNeedCode), kMedium, theme().warning, 720);
+    wrapped(form, text(T::kPlainHttp), kSmall, theme().muted, 720);
 }
 
 // ---- menu ----
@@ -1035,11 +1039,11 @@ void menu_item(lv_obj_t* side, const Entry& entry) {
     lv_obj_set_style_border_width(b, here ? 4 : 0, 0);
     lv_obj_set_style_border_side(b, LV_BORDER_SIDE_LEFT, 0);
     lv_obj_t* words = lv_obj_get_child(b, 0);
-    lv_obj_set_width(words, kMenuWidth - 58);
+    lv_obj_set_width(words, kMenuWidth - 62);
     lv_obj_set_height(words, lv_font_get_line_height(font(kSmall)));
     lv_label_set_long_mode(words, LV_LABEL_LONG_DOT);
     lv_label_set_text(words, text(entry.name));
-    lv_obj_align(words, LV_ALIGN_LEFT_MID, 40, 0);
+    lv_obj_align(words, LV_ALIGN_LEFT_MID, 44, 0);
     lv_obj_t* icon = label(b, entry.icon, kSmall, here ? theme().accent : theme().muted);
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
     lv_obj_align(icon, LV_ALIGN_LEFT_MID, 8, 0);
