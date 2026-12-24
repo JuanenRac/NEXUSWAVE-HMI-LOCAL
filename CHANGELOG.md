@@ -5,6 +5,12 @@
 - README (eight languages): the number of automated tests is up to date.
 - CI: a push starts the workflows only on `main`, so a pull request is no longer checked twice.
 
+### Added
+
+- **The live texts of the RDS of a node are changed from the screen** (button of the RDS page): switch of the whole and of each part, names (PS) and RadioTexts in turn, data sources and messages on or off, time slots with their names and texts, the slot chosen by hand and the typed frequency. Sent whole after two touches; a change made elsewhere meanwhile is not written over.
+- **The power timetable of a transmitter is changed from the screen** (button of the Transmitter page): maximum, power outside the slots, ramp, slots by days and dates and a power by hand for some hours. A power above the configured maximum is refused before it is sent. It is a simulation, as in NEXUSWAVE-SERVER: nothing reaches a node.
+- Both editors have their own switch, off from the factory, and need the operator actions and an administrator or technician account.
+
 ## [0.0.6] - New light look, level meters and graphs on the screen
 
 ### Added

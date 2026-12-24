@@ -1134,9 +1134,12 @@ void mpx_page(lv_obj_t* panel) {
     graph_card(panel, Graph::kDeviation);
 }
 
+#include "ui_edit.inc"
+
 void rds_page(lv_obj_t* panel) {
     title(panel, T::kRds);
     note(panel, T::kRdsNote);
+    button(panel, text(T::kEditLive), false, [] { show(Page::kRdsEdit); }, kSmall);
     if (!chain_list(panel)) return;
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
@@ -1165,6 +1168,7 @@ T order_status_text(const std::string& status) {
 void transmitter_page(lv_obj_t* panel) {
     title(panel, T::kTransmitter);
     note(panel, T::kRfUnknown);
+    button(panel, text(T::kPowerPlan), false, [] { show(Page::kPowerEdit); }, kSmall);
     if (!connected(panel)) return;
     const bool open = orders_open(panel);
     notice_line(panel);
@@ -1576,6 +1580,15 @@ void about_page(lv_obj_t* panel) {
     restart_button(panel);
 }
 
+void switch_setting(lv_obj_t* parent, T name, bool Settings::*what) {
+    const bool on = g_state.settings.*what;
+    button(parent, std::string(text(name)) + ": " + text(on ? T::kOn : T::kOff), on, [what] {
+        g_draft = g_state.settings;
+        g_draft.*what = !(g_draft.*what);
+        save_draft();
+    }, kSmall);
+}
+
 void operator_page(lv_obj_t* panel) {
     title(panel, T::kOperatorActions);
     const bool on = g_state.settings.operator_actions;
@@ -1590,6 +1603,9 @@ void operator_page(lv_obj_t* panel) {
         return;
     }
     wrapped(form, text(T::kActionsNote), kSmall, theme().muted, 720);
+    lv_obj_t* editing = row(form, 8);
+    switch_setting(editing, T::kEditRdsSwitch, &Settings::edit_rds);
+    switch_setting(editing, T::kEditPowerSwitch, &Settings::edit_power);
     field(form, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
     button(form, text(T::kSave), false, save_draft, kSmall);
     if (g_state.session == Session::kSignedIn) {
@@ -1637,7 +1653,9 @@ void area(lv_obj_t* side, T name) {
 
 void menu_item(lv_obj_t* side, const Entry& entry) {
     const Page page = entry.page;
-    const bool here = page == Page::kLanguage ? g_page >= Page::kLanguage : g_page == page;
+    const bool here = page == Page::kLanguage ? g_page >= Page::kLanguage
+                      : g_page == page || (page == Page::kRds && g_page == Page::kRdsEdit) ||
+                            (page == Page::kTransmitter && g_page == Page::kPowerEdit);
     lv_obj_t* b = button(side, "", here, [page] { show(page); }, kSmall);
     lv_obj_set_size(b, kMenuWidth - 12, 42);
     lv_obj_set_style_pad_all(b, 0, 0);
@@ -1689,6 +1707,8 @@ void page_of(lv_obj_t* panel) {
         case Page::kAudio: audio_page(panel); break;
         case Page::kMpx: mpx_page(panel); break;
         case Page::kRds: rds_page(panel); break;
+        case Page::kRdsEdit:
+        case Page::kPowerEdit: edit_page(panel); break;
         case Page::kTransmitter: transmitter_page(panel); break;
         case Page::kAlarms: alarms_page(panel); break;
         case Page::kNetwork: network_page(panel); break;
@@ -1751,6 +1771,12 @@ std::string fingerprint() {
         case Page::kAudio:
         case Page::kMpx:
         case Page::kRds: chain(); break;
+        case Page::kRdsEdit:
+        case Page::kPowerEdit:
+            add(g_node);
+            nodes();
+            add(edit_print());
+            break;
         case Page::kTransmitter:
             add(g_node);
             nodes();
@@ -1841,6 +1867,13 @@ void show(Page page) {
         g_confirm = ConfirmAction(kConfirmWindowMs);
         g_pending.clear();
         forget_typing();
+        // what was not sent is dropped with the page
+        g_work_key.clear();
+        forget_open();
+        g_hand_watts.clear();
+        g_page = page;
+        watch_page();
+        take_document();
     }
     g_page = page;
     hide_keyboard();
@@ -1850,6 +1883,14 @@ void show(Page page) {
 void choose_node(const std::string& id) {
     g_node = id;
     g_pending.clear();
+    redraw_later();
+}
+
+void open_editor(const std::string& list, int entry, int slot) {
+    g_open_list = list;
+    g_open_entry = entry;
+    g_open_slot = slot;
+    ++g_edit_serial;
     redraw_later();
 }
 
@@ -1871,6 +1912,8 @@ void create(const State& state, Actions actions) {
     g_panel = nullptr;
     g_pending.clear();
     g_node.clear();
+    g_work_key.clear();
+    forget_open();
     forget_typing();
     forget_meters();
     g_meters.clear();
@@ -1904,6 +1947,7 @@ void update(const State& state) {
         g_actions.sign_out();
     }
     if (saved_changed) g_draft = state.settings;
+    if (!keyboard_open()) take_document();
     if (!can_order(g_state)) g_pending.clear();
     // while somebody types, the page stays as it is
     if (!keyboard_open() || saved_changed) draw();

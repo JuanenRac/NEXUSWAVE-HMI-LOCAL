@@ -19,6 +19,20 @@ A bar on top with the server, the chain, the alarms and the signed in account, a
 | Updates | Updates of the screen (below) | install |
 | Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; a new screen starts with the white, silver and blue one, and two dark ones and a high contrast one are among the rest) and brightness, server, operator, about |
 
+## Changing the RDS texts and the power timetable
+
+Two pages change something: **Edit live texts** (from the RDS page) and **Power timetable** (from the Transmitter page). Both are **off** until switched on under Settings, Operator ("Change RDS from this screen", "Change the power timetable from this screen"), and need the operator actions on and an account with the role administrator or technician signed in.
+
+* A change is made on a copy of what the server said; nothing leaves the screen until "Send changes" is touched twice. Leaving the page drops what was not sent.
+* The server is read again just before writing: if it was changed elsewhere meanwhile, nothing is written over it.
+* What the screen does not show (the base settings, the sources' addresses) is sent back as it was.
+* What the server would refuse (a time, a date, a name used twice, a power above the configured maximum) is said on the screen and not sent.
+* A choice by hand lasts from the time of the server; while the server does not tell it, it is not offered.
+* The power timetable is a simulation: the server sends no power order to any node. Nothing here switches RF on.
+* Sources and messages can only be switched on and off; they are added and set up in Studio. A programme too large for the screen is left to Studio.
+
+Routes: `GET` and `PUT /api/v1/nodes/{node_id}/rds-live` and `.../power-schedule`.
+
 ## Graphs and empty pages
 
 The graphs keep one point a second for the last 60 seconds, from the meter readings only (the highest of L and R for the level). A second without a current reading stays empty: the line breaks, nothing is filled in. The traces are kept in memory and start again when the server settings change or the screen restarts.

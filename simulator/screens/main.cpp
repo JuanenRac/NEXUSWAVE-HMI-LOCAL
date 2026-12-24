@@ -303,6 +303,67 @@ void check_idle() {
     run();
 }
 
+// The pages that change something, with made-up answers in the shape of the server.
+ui::State editing(ui::State s, edit::Target target) {
+    s = signed_in(s);
+    s.settings.edit_rds = s.settings.edit_power = true;
+    s.edit.target = target;
+    s.edit.node = "tx-control-sim";
+    s.edit.server_now_ms = 1700000000000;
+    s.edit.doc = edit::parse_doc(target == edit::Target::kRds
+        ? R"({"clock_ok":true,"slot":"Night","ps":["NEXUS","WAVE"],"radiotext":"Laboratory test signal","programme":{"enabled":true,"off":["frequency"],
+"settings":"nexuswave-rds=1\n","radiotext":[{"text":"Laboratory test signal","by":"time","amount":30,"every":1,"enabled":true},{"text":"Call 000 000 000","by":"count","amount":3,"every":2,"enabled":false}],
+"ps":[{"enabled":true,"text":"NEXUS","seconds":5,"align":"left"},{"enabled":false,"text":"{time}","seconds":3,"align":"center"}],"language":"en","frequency_mhz":100.5,
+"slots":[{"name":"Night","enabled":true,"days":[1,2,3],"from":"22:00","to":"06:00","priority":0,"ps":[],"radiotext":[],"sources":[]}],"override":{"slot":"Night","until_ms":1700003600000},
+"sources":[{"id":"playout","enabled":true,"type":"http","priority":0,"url":"https://playout.example/now","refresh_s":15,"max_age_s":300,"blocked":[]}],
+"interrupts":[{"enabled":false,"from":"12:00","to":"12:05","days":[],"ps":"NEWS"}],"text_case":"keep","replace":[],"delay_s":0}})"
+        : R"({"clock_ok":true,"level_w":250,"reason":"slot","programme":{"enabled":true,"max_w":1000,"default_w":500,"ramp_s":30,
+"slots":[{"enabled":true,"days":[0,6],"from":"22:00","to":"06:00","priority":0,"power_w":250},{"enabled":false,"days":[],"from":"00:00","to":"23:59","date_from":"2030-12-25","date_to":"2030-12-25","priority":1,"power_w":100}],
+"override":{"power_w":300,"until_ms":1700003600000}}})", target);
+    return s;
+}
+
+void draw_editing(const std::string& directory, const std::string& prefix, const ui::State& state) {
+    const auto down = [&](const std::string& name) {
+        picture(directory, prefix + name);
+        scroll_to_end();
+        picture(directory, prefix + name + "-end");
+    };
+    const ui::State rds = editing(state, edit::Target::kRds);
+    expect(rds.edit.doc.ok, "the made-up RDS programme is not understood");
+    ui::update(rds);
+    ui::choose_node("tx-control-sim");
+    ui::show(ui::Page::kRdsEdit);
+    ui::update(rds);
+    down("rds-edit");
+    ui::open_editor("ps", 0, -1);
+    down("rds-edit-name");
+    ui::open_editor("radiotext", 1, -1);
+    down("rds-edit-text");
+    ui::open_editor("", -1, 0);
+    down("rds-edit-slot");
+    ui::open_editor("", -1, -1);
+    ui::State refused = rds;
+    refused.edit.save = ui::SaveState::kRefused;
+    refused.edit.reason = "rejected";
+    ui::update(refused);
+    down("rds-edit-refused");
+    ui::State closed = rds;
+    closed.settings.edit_rds = false;
+    ui::update(closed);
+    picture(directory, prefix + "rds-edit-off");
+    const ui::State power = editing(state, edit::Target::kPower);
+    expect(power.edit.doc.ok, "the made-up power timetable is not understood");
+    ui::show(ui::Page::kPowerEdit);
+    ui::update(power);
+    down("power-edit");
+    ui::open_editor("", -1, 1);
+    down("power-edit-slot");
+    ui::open_editor("", -1, -1);
+    ui::show(ui::Page::kStatus);
+    ui::update(state);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -359,6 +420,7 @@ int main(int argc, char** argv) {
         ui::touch_order({OrderKind::kStartRf, "tx-control-sim", ""});
         picture(directory, prefix + "transmitter-confirm");
         ui::update(state);
+        draw_editing(directory, prefix, state);
         // the reception of a package, open, with one received
         state.settings.update_github = state.settings.update_package = true;
         state.window_open = true;
