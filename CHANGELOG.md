@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- README (eight languages): the number of automated tests is the one the CI of main runs.
+
 ## [0.0.5] - New screen design and safer updates
 
 ### Changed
