@@ -6,6 +6,7 @@
 
 ### Changed
 
+- The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 - README picture of the operator page drawn again by the screen simulator: it shows the idle sign-out time.
 - The signed in operator is signed out after 15 minutes without a touch. The time is set on the operator page (0 to 240 minutes; 0: never). Reading stays open; an order needs a new sign in.
 - An operator account is no longer offered to restart a node; administrators and technicians are, as the server now requires. Checked by host tests and the screen simulator, not on a board.

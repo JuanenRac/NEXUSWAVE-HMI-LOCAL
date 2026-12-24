@@ -5,48 +5,48 @@ const TEXTS = {
     "title": "NEXUSWAVE HMI",
     "status": "Status",
     "no_data": "No data yet",
-    "skeleton": "This panel is a skeleton."
+    "skeleton": "This panel is a first static version."
   },
   "es": {
     "title": "NEXUSWAVE HMI",
     "status": "Estado",
     "no_data": "Sin datos todavía",
-    "skeleton": "Este panel es un esqueleto."
+    "skeleton": "Este panel es una primera versión estática."
   },
   "de": {
     "title": "NEXUSWAVE HMI",
     "status": "Status",
     "no_data": "Noch keine Daten",
-    "skeleton": "Dieses Panel ist ein Grundgerüst."
+    "skeleton": "Dieses Panel ist eine erste statische Version."
   },
   "fr": {
     "title": "NEXUSWAVE HMI",
     "status": "État",
     "no_data": "Pas encore de données",
-    "skeleton": "Ce panneau est une ébauche."
+    "skeleton": "Ce panneau est une première version statique."
   },
   "it": {
     "title": "NEXUSWAVE HMI",
     "status": "Stato",
     "no_data": "Nessun dato ancora",
-    "skeleton": "Questo pannello è uno scheletro."
+    "skeleton": "Questo pannello è una prima versione statica."
   },
   "ja": {
     "title": "NEXUSWAVE HMI",
     "status": "状態",
     "no_data": "まだデータがありません",
-    "skeleton": "このパネルは骨組みです。"
+    "skeleton": "このパネルは最初の静的版です。"
   },
   "zh": {
     "title": "NEXUSWAVE HMI",
     "status": "状态",
     "no_data": "暂无数据",
-    "skeleton": "此面板仅为骨架。"
+    "skeleton": "此面板为最初的静态版本。"
   },
   "pt": {
     "title": "NEXUSWAVE HMI",
     "status": "Estado",
     "no_data": "Ainda sem dados",
-    "skeleton": "Este painel é um esqueleto."
+    "skeleton": "Este painel é uma primeira versão estática."
   }
 };

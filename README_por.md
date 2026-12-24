@@ -31,7 +31,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ponto da situação:** versão 0.0.3. Para além do esqueleto, há umas primeiras peças que funcionam, experimentadas apenas com testes automáticos num PC; as restantes funções descritas abaixo estão previstas. Nada foi experimentado em hardware real.
+**Ponto da situação:** versão 0.0.3. Por agora, há umas primeiras peças que funcionam, experimentadas apenas com testes automáticos num PC; as restantes funções descritas abaixo estão previstas. Nada foi experimentado em hardware real.
 
 | | |
 |---|---|
@@ -136,10 +136,10 @@ Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não
 <p align="center"><em>Estado no tema Deep blue. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/hmi-panel.png" alt="A página estática do painel aberta num navegador. É um esqueleto: não recebe dados e o firmware ainda não a serve." width="50%">
+  <img src="docs/screenshots/hmi-panel.png" alt="A página estática do painel aberta num navegador. É uma primeira versão estática: não recebe dados e o firmware ainda não a serve." width="50%">
 </p>
 
-<p align="center"><em>A página estática do painel aberta num navegador. É um esqueleto: não recebe dados e o firmware ainda não a serve.</em></p>
+<p align="center"><em>A página estática do painel aberta num navegador. É uma primeira versão estática: não recebe dados e o firmware ainda não a serve.</em></p>
 
 ## Estado do projeto
 

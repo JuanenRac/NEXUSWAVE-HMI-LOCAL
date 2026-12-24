@@ -31,7 +31,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**A che punto è:** versione 0.0.3. Oltre allo scheletro ci sono i primi pezzi funzionanti, provati solo con test automatici su PC; le altre funzioni descritte sotto sono previste. Nulla è stato provato su hardware reale.
+**A che punto è:** versione 0.0.3. Finora ci sono i primi pezzi funzionanti, provati solo con test automatici su PC; le altre funzioni descritte sotto sono previste. Nulla è stato provato su hardware reale.
 
 | | |
 |---|---|
@@ -136,10 +136,10 @@ Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. No
 <p align="center"><em>Stato nel tema Deep blue. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/hmi-panel.png" alt="La pagina statica del pannello aperta in un browser. È uno scheletro: non riceve dati e il firmware non la serve ancora." width="50%">
+  <img src="docs/screenshots/hmi-panel.png" alt="La pagina statica del pannello aperta in un browser. È una prima versione statica: non riceve dati e il firmware non la serve ancora." width="50%">
 </p>
 
-<p align="center"><em>La pagina statica del pannello aperta in un browser. È uno scheletro: non riceve dati e il firmware non la serve ancora.</em></p>
+<p align="center"><em>La pagina statica del pannello aperta in un browser. È una prima versione statica: non riceve dati e il firmware non la serve ancora.</em></p>
 
 ## Stato del progetto
 
