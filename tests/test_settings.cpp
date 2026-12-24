@@ -19,7 +19,7 @@ static int g_failed = 0;
 int main() {
     using namespace nexuswave;
     // a new screen starts dark
-    CHECK(Settings{}.theme == kDefaultTheme && theme_of(Settings{}.theme).background < 0x202020);
+    CHECK(Settings{}.theme == kDefaultTheme && theme_of(Settings{}.theme).card == 0xFFFFFF);
     // nothing that changes the program is on by default, nor after a damaged record
     CHECK(!Settings{}.update_github && !Settings{}.update_package);
     CHECK(!settings_from_json("").update_github);

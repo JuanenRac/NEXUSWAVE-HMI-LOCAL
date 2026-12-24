@@ -2,7 +2,10 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #include <cstdint>
 #include <cstdio>
+#include <cmath>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "screen_text.hpp"
 #include "themes.hpp"
@@ -39,6 +42,64 @@ void expect(bool condition, const char* what) {
     ++g_failures;
 }
 
+// What is on the glass must not spill out of what holds it, nor lie on its neighbour. Texts cut with dots are listed to be looked at.
+bool words_in(const lv_obj_t* o) {
+    if (lv_obj_check_type(o, &lv_label_class)) return true;
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) {
+        if (words_in(lv_obj_get_child(o, static_cast<std::int32_t>(i)))) return true;
+    }
+    return false;
+}
+
+std::string first_words(const lv_obj_t* o) {
+    if (lv_obj_check_type(o, &lv_label_class)) return lv_label_get_text(o);
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) {
+        const std::string found = first_words(lv_obj_get_child(o, static_cast<std::int32_t>(i)));
+        if (!found.empty()) return found;
+    }
+    return {};
+}
+
+void check_layout(const lv_obj_t* parent, const std::string& name) {
+    lv_area_t outer;
+    lv_obj_get_coords(parent, &outer);
+    std::vector<std::pair<const lv_obj_t*, lv_area_t>> worded;
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(parent); ++i) {
+        const lv_obj_t* child = lv_obj_get_child(parent, static_cast<std::int32_t>(i));
+        if (lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t at;
+        lv_obj_get_coords(child, &at);
+        if (words_in(child)) {
+            if (at.x1 < outer.x1 - 1 || at.x2 > outer.x2 + 1) {
+                std::printf("LAYOUT %s: spills: %s\n", name.c_str(), first_words(child).c_str());
+                ++g_failures;
+            }
+            for (const auto& other : worded) {
+                const lv_area_t& b = other.second;
+                if (at.x1 < b.x2 && b.x1 < at.x2 && at.y1 < b.y2 && b.y1 < at.y2) {
+                    std::printf("LAYOUT %s: overlap: %s / %s\n", name.c_str(), first_words(child).c_str(), first_words(other.first).c_str());
+                    ++g_failures;
+                }
+            }
+            worded.emplace_back(child, at);
+        }
+        if (lv_obj_check_type(child, &lv_label_class) && lv_label_get_long_mode(child) == LV_LABEL_LONG_DOT) {
+            const std::string words = lv_label_get_text(child);
+            if (words.size() > 3 && words.compare(words.size() - 3, 3, "...") == 0) std::printf("CUT %s: %s\n", name.c_str(), words.c_str());
+        }
+        // the keyboard of LVGL and the widgets that draw themselves have no words of ours inside
+        if (!lv_obj_check_type(child, &lv_textarea_class) && !lv_obj_check_type(child, &lv_keyboard_class)) check_layout(child, name);
+    }
+}
+
+// Scrolls the page of the screen to its end, to picture what lies below the fold (the graphs).
+void scroll_to_end() {
+    run();
+    lv_obj_t* area = lv_obj_get_child(lv_screen_active(), static_cast<std::int32_t>(lv_obj_get_child_count(lv_screen_active())) - 2);
+    lv_obj_t* panel = lv_obj_get_child(area, static_cast<std::int32_t>(lv_obj_get_child_count(area)) - 1);
+    lv_obj_scroll_to_y(panel, lv_obj_get_scroll_y(panel) + lv_obj_get_scroll_bottom(panel), LV_ANIM_OFF);
+}
+
 void picture(const std::string& directory, const std::string& name) {
     run();
     if (g_feed_meters) {
@@ -47,6 +108,7 @@ void picture(const std::string& directory, const std::string& name) {
     }
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(nullptr);
+    check_layout(lv_screen_active(), name);
     const std::string path = directory + "/" + name + ".ppm";
     std::FILE* file = std::fopen(path.c_str(), "wb");
     if (file == nullptr) {
@@ -96,15 +158,24 @@ ui::State made_up() {
     return s;
 }
 
-// Made-up meter readings of the two simulated nodes; `moment` is what the node says its time is.
-MeterFrame made_up_meters(double moment) {
+// Made-up meter readings of the two simulated nodes; `moment` is what the node says its time is and `swing` moves the figures a little.
+MeterFrame made_up_meters(double moment, double swing = 0) {
     return parse_meters("{\"simulated\":true,\"nodes\":["
                         "{\"node_id\":\"audio-dsp-sim\",\"simulated\":true,\"updated_ms\":" + std::to_string(moment) +
-                        ",\"meters\":{\"window_ms\":500,\"input\":{\"left\":{\"peak_dbfs\":-8.4,\"rms_dbfs\":-17.2},\"right\":{\"peak_dbfs\":-10.1,\"rms_dbfs\":-19.5},"
+                        ",\"meters\":{\"window_ms\":500,\"input\":{\"left\":{\"peak_dbfs\":" + std::to_string(-8.4 + swing) + ",\"rms_dbfs\":-17.2},\"right\":{\"peak_dbfs\":" + std::to_string(-10.1 + swing) + ",\"rms_dbfs\":-19.5},"
                         "\"silence\":false,\"clipped_samples\":0}}},"
                         "{\"node_id\":\"ip-mpx-sim\",\"simulated\":true,\"updated_ms\":" + std::to_string(moment) +
                         ",\"meters\":{\"window_ms\":500,\"input\":{\"left\":{\"peak_dbfs\":-1.8,\"rms_dbfs\":-11.5},\"right\":{\"peak_dbfs\":-3.0,\"rms_dbfs\":-13.0},"
-                        "\"silence\":false,\"clipped_samples\":3},\"mpx\":{\"deviation_khz\":72.0,\"pilot_percent\":9.0,\"rds_percent\":2.6,\"clipped_samples\":0}}}]}");
+                        "\"silence\":false,\"clipped_samples\":3},\"mpx\":{\"deviation_khz\":" + std::to_string(66.0 + swing) + ",\"pilot_percent\":9.0,\"rds_percent\":2.6,\"clipped_samples\":0}}}]}");
+}
+
+// A minute of made-up readings, one a second, so that the graphs of the pictures have a past; a few seconds are missing on purpose.
+void feed_minute() {
+    double moment = 1600000000000.0;
+    for (int i = 0; i < 62; ++i) {
+        if (i < 40 || i > 44) ui::meters(made_up_meters(moment += 500, 3.5 * std::sin(i * 0.35) + 1.5 * std::sin(i * 1.3)));
+        for (int k = 0; k < 25; ++k) wait_ms(40);
+    }
 }
 
 // Feeds the meters as a person would see them settled.
@@ -253,6 +324,7 @@ int main(int argc, char** argv) {
     ui::State state = made_up();
     ui::create(state, {});
     g_feed_meters = true;
+    feed_minute();
     const struct { ui::Page page; const char* name; } pages[] = {
         {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
         {ui::Page::kAlarms, "alarms"}, {ui::Page::kNetwork, "network"}, {ui::Page::kSystem, "system"}, {ui::Page::kUpdates, "updates"},
@@ -265,6 +337,10 @@ int main(int argc, char** argv) {
         for (const auto& page : pages) {
             ui::show(page.page);
             picture(directory, prefix + page.name);
+            if (page.page == ui::Page::kStatus || page.page == ui::Page::kAudio || page.page == ui::Page::kMpx) {
+                scroll_to_end();
+                picture(directory, prefix + page.name + "-graph");
+            }
         }
         // signed in: the orders, the alarms with their button and the system figures of the server
         ui::State operating = signed_in(state);
@@ -317,6 +393,41 @@ int main(int argc, char** argv) {
     g_feed_meters = false;
     wait_ms(kMeterStaleMs + 1000);
     picture(directory, "en_audio-meters-stale");
+    // nothing to show: every reason why, in every language
+    g_feed_meters = false;
+    state.settings.theme = kDefaultTheme;
+    const struct { ui::Link link; const char* name; } broken[] = {
+        {ui::Link::kNotSet, "not-set"}, {ui::Link::kNoAnswer, "no-answer"}, {ui::Link::kRefused, "refused"}, {ui::Link::kBad, "bad"}};
+    for (int l = 0; l < kLanguageCount; ++l) {
+        const std::string prefix = std::string(kLanguages[static_cast<std::size_t>(l)]) + "_";
+        for (const auto& why : broken) {
+            ui::State off = state;
+            off.settings.language = l;
+            off.link = why.link;
+            off.chain = {};
+            ui::update(off);
+            ui::show(ui::Page::kStatus);
+            picture(directory, prefix + "offline-" + why.name);
+        }
+        ui::State off = state;
+        off.settings.language = l;
+        off.link = ui::Link::kNoAnswer;
+        off.cable_address.clear();
+        ui::update(off);
+        picture(directory, prefix + "offline-no-network");
+        ui::State empty = state;
+        empty.settings.language = l;
+        empty.chain.nodes.clear();
+        empty.chain.total = 0;
+        empty.alarms.active.clear();
+        empty.alarms.active_total = 0;
+        ui::update(empty);
+        ui::show(ui::Page::kAudio);
+        picture(directory, prefix + "empty-nodes");
+        ui::show(ui::Page::kAlarms);
+        picture(directory, prefix + "empty-alarms");
+    }
+    state.settings.language = 0;
     // a server without meters (404): the page as before, saying so
     lv_obj_clean(lv_screen_active());
     state.settings.theme = kDefaultTheme;

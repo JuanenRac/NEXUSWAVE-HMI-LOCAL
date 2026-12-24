@@ -4,20 +4,26 @@ Firmware for the Guition JC1060P470C (ESP32-P4 with ESP32-C6, 7-inch 1024 x 600 
 
 ## What it does
 
-A bar on top with the server, the chain, the alarms and the signed in account, a menu with icons by areas on the left and one page at a time. Stop, start and restart of a node sit apart in a caution card, and a reading that is not there shows as a dash:
+A bar on top with the server, the chain, the alarms and the signed in account, a menu with icons by areas on the left and one page at a time. The colours are white, silver and blue. Stop, start and restart of a node sit apart in a caution card, and a reading that is not there shows as a dash:
 
 | Page | What it shows | Orders |
 |---|---|---|
-| Status | The chain, the active alarms, the nodes online and one card per node of the chain | |
-| Audio | Input meters L and R, level, clock drift, packets received, lost and reordered | |
-| MPX | Meters of deviation, pilot and RDS, level and peak limiter. The server publishes no MPX power | |
+| Status | A panel filled with the colour of the chain state, the active alarms, the nodes online, one card per node of the chain and the last minute of the audio level | |
+| Audio | Input meters L and R, level, clock drift, packets received, lost and reordered, and the last minute of the level | |
+| MPX | Meters of deviation, pilot and RDS, level, peak limiter and the last minute of the deviation. The server publishes no MPX power | |
 | RDS | PI, PS and the RDS level meter | |
 | Transmitter | The nodes of the server, the last orders | identify, restart, start and stop the transmission |
 | Alarms | Active alarms and history | acknowledge |
 | Network | Wi-Fi and fixed addresses of the screen | |
 | System | The screen, the server and, for an administrator or technician, the figures of the server machine | restart the screen |
 | Updates | Updates of the screen (below) | install |
-| Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; a new screen starts dark, and the light white, silver and blue one is among them) and brightness, server, operator, about |
+| Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; a new screen starts with the white, silver and blue one, and two dark ones and a high contrast one are among the rest) and brightness, server, operator, about |
+
+## Graphs and empty pages
+
+The graphs keep one point a second for the last 60 seconds, from the meter readings only (the highest of L and R for the level). A second without a current reading stays empty: the line breaks, nothing is filled in. The traces are kept in memory and start again when the server settings change or the screen restarts.
+
+A page with nothing to show says why and what to do: no network, no server set, a server that does not answer, a refused token, an answer that is not understood or no node yet, with a button to the page where it is put right.
 
 ## Level meters
 
