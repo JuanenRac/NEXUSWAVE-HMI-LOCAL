@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "edit_api.hpp"
 #include "lvgl.h"
 #include "meters.hpp"
 #include "operator_api.hpp"
@@ -21,6 +22,18 @@ enum class Update { kIdle, kChecking, kUpToDate, kAvailable, kInstalling, kRecei
 
 enum class Session { kSignedOut, kSigningIn, kSignedIn, kRefused, kCodeRequired };
 enum class Notice { kNone, kSent, kRefused };
+enum class SaveState { kIdle, kSending, kSaved, kRefused, kChanged, kNoAnswer };
+
+// What a page that changes something reads and what became of the last sending.
+struct EditView {
+    edit::Target target = edit::Target::kNone;
+    std::string node;
+    edit::Doc doc;
+    bool too_large = false;           // the server's answer does not fit in the screen
+    SaveState save = SaveState::kIdle;
+    std::string reason;               // the short word of a refusal
+    std::int64_t server_now_ms = 0;   // the time of the server, 0 while unknown
+};
 
 struct WifiNetwork {
     std::string name;
@@ -55,6 +68,7 @@ struct State {
     // the operator account: only its name and role reach the screen, never the password or the token
     Session session = Session::kSignedOut;
     std::string operator_name, operator_role;
+    EditView edit;
     Notice notice = Notice::kNone;
     std::string notice_reason;   // the short word of a refusal, shown as it is
     // the screen itself
@@ -76,10 +90,13 @@ struct Actions {
     std::function<void(const std::string& name, const std::string& password, const std::string& code)> sign_in;
     std::function<void()> sign_out;
     std::function<void(const Order&)> order;   // called only after two touches, and only while `can_order`
+    std::function<void(edit::Target, const std::string& node)> watch;   // what the screen is editing; kNone: nothing
+    // Called only after two touches. `base` is what the server had when the change began: it is not written over another one.
+    std::function<void(edit::Target, const std::string& node, const std::string& base, const std::string& body)> save_edit;
 };
 
 // The main menu goes from kStatus to kUpdates; the pages from kLanguage on are the tabs of Settings.
-enum class Page { kStatus, kAudio, kMpx, kRds, kTransmitter, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout };
+enum class Page { kStatus, kAudio, kMpx, kRds, kRdsEdit, kTransmitter, kPowerEdit, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout };
 
 void create(const State& state, Actions actions);
 void update(const State& state);
@@ -91,6 +108,8 @@ std::uint32_t redraws();
 void show(Page page);
 // The node the transmitter page acts on, as a touch on its button does it.
 void choose_node(const std::string& id);
+// The editor of one entry ("ps" or "radiotext") or of one slot of a page that changes something, as touching "Edit" opens it; ("", -1, -1) closes it.
+void open_editor(const std::string& list, int entry, int slot);
 // One touch on the button of an order, as the screen does it; the simulator uses it to check the confirmation.
 void touch_order(const Order& order);
 

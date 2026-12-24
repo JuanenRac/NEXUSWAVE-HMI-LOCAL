@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include <strings.h>
+
 #include "board.h"
 #include "chain_status.hpp"
 #include "contract_version.hpp"
@@ -118,9 +120,16 @@ void close_window() {
     g_state.window_open = false;
 }
 
+struct EditWanted {
+    edit::Target target = edit::Target::kNone;
+    std::string node;
+};
+
 struct Answer {
     int status = 0;   // 0: no answer
     std::string body;
+    std::int64_t server_ms = 0;   // the `Date` of the answer, 0 without one
+    bool cut = false;             // the answer did not fit
 };
 Answer post_json(const std::string& url, const std::string& authorization, const std::string& body);
 
@@ -135,6 +144,8 @@ void forget_session(ui::State& s) {
     s.orders = Orders{};
     s.notice = ui::Notice::kNone;
     s.notice_reason.clear();
+    s.edit.doc = edit::Doc{};
+    s.edit.save = ui::SaveState::kIdle;
 }
 
 // What a form sent goes through the same limits as what is read from the flash. A change of the network is applied by restarting.
@@ -199,17 +210,27 @@ void scan() {
 
 // ---- server ----
 // One request. No redirect is followed, so a token is never carried to another address, and at most `limit` bytes of the answer are kept.
-Answer request(const std::string& url, const std::string& authorization, const std::string* body, std::size_t limit) {
+esp_err_t on_header(esp_http_client_event_t* event) {
+    if (event->event_id == HTTP_EVENT_ON_HEADER && event->user_data != nullptr && strcasecmp(event->header_key, "Date") == 0) {
+        *static_cast<std::int64_t*>(event->user_data) = edit::http_date_ms(event->header_value);
+    }
+    return ESP_OK;
+}
+
+Answer request(const std::string& url, const std::string& authorization, const std::string* body, std::size_t limit,
+               esp_http_client_method_t method = HTTP_METHOD_POST) {
     Answer answer;
     esp_http_client_config_t config{};
     config.url = url.c_str();
     config.timeout_ms = 4000;
     config.disable_auto_redirect = true;
+    config.event_handler = on_header;
+    config.user_data = &answer.server_ms;
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == nullptr) return answer;
     if (!authorization.empty()) esp_http_client_set_header(client, "Authorization", authorization.c_str());
     if (body != nullptr) {
-        esp_http_client_set_method(client, HTTP_METHOD_POST);
+        esp_http_client_set_method(client, method);
         esp_http_client_set_header(client, "Content-Type", "application/json");
     }
     const int length = body == nullptr ? 0 : static_cast<int>(body->size());
@@ -223,6 +244,7 @@ Answer request(const std::string& url, const std::string& authorization, const s
             if (got <= 0) break;
             answer.body.append(buffer, static_cast<std::size_t>(got));
         }
+        answer.cut = answer.body.size() >= limit;
     }
     esp_http_client_cleanup(client);
     return answer;
@@ -231,6 +253,97 @@ Answer request(const std::string& url, const std::string& authorization, const s
 Answer get(const std::string& url, const std::string& authorization, std::size_t limit = json::kMaxText) { return request(url, authorization, nullptr, limit); }
 
 Answer post_json(const std::string& url, const std::string& authorization, const std::string& body) { return request(url, authorization, &body, json::kMaxText); }
+
+// What the page that changes something is about: read with the session of the operator, the only one that may see it.
+void read_edit(const Settings& settings) {
+    EditWanted wanted;
+    std::string token;
+    change([&](ui::State& s) {
+        wanted = {s.edit.target, s.edit.node};
+        const bool on = s.settings.operator_actions && (wanted.target == edit::Target::kRds ? s.settings.edit_rds : s.settings.edit_power);
+        if (on && edit::role_may_edit(s.operator_role) && g_token_server == server_url(s.settings, "")) token = g_token;
+    });
+    const std::string path = edit::path_of(wanted.target, wanted.node);
+    if (path.empty() || token.empty()) return;
+    const Answer answer = get(server_url(settings, path), "Bearer " + token, json::kMaxText);
+    const edit::Doc doc = answer.status == 200 && !answer.cut ? edit::parse_doc(answer.body, wanted.target) : edit::Doc{};
+    change([&](ui::State& s) {
+        if (s.edit.target != wanted.target || s.edit.node != wanted.node) return;
+        s.edit.doc = doc;
+        s.edit.too_large = answer.status == 200 && !doc.ok;
+        if (answer.server_ms > 0) s.edit.server_now_ms = answer.server_ms;
+    });
+}
+
+void watch_edit(edit::Target target, const std::string& node) {
+    change([&](ui::State& s) {
+        if (s.edit.target == target && s.edit.node == node) return;
+        s.edit = ui::EditView{};
+        s.edit.target = target;
+        s.edit.node = node;
+    });
+    if (target != edit::Target::kNone) {
+        post([] {
+            Settings settings;
+            change([&](ui::State& s) { settings = s.settings; });
+            read_edit(settings);
+        });
+    }
+}
+
+// Called only after the two touches of the screen. The server's copy is read again just before: what somebody else changed meanwhile is not written over.
+void save_edit(edit::Target target, const std::string& node, const std::string& base, const std::string& body) {
+    const std::string path = edit::path_of(target, node);
+    bool allowed = false;
+    change([&](ui::State& s) {
+        allowed = !path.empty() && s.settings.operator_actions && (target == edit::Target::kRds ? s.settings.edit_rds : s.settings.edit_power) &&
+                  s.session == ui::Session::kSignedIn && edit::role_may_edit(s.operator_role) && g_token_server == server_url(s.settings, "") &&
+                  s.edit.save != ui::SaveState::kSending;
+        if (allowed) s.edit.save = ui::SaveState::kSending;
+    });
+    if (!allowed) return;
+    const std::uint64_t touched = now_ms();
+    const auto done = [](ui::SaveState what, const std::string& reason) {
+        change([&](ui::State& s) {
+            s.edit.save = what;
+            s.edit.reason = reason;
+        });
+    };
+    const bool queued = post([target, path, base, body, touched, done] {
+        std::string token, server;
+        change([&](ui::State& s) {
+            if (g_token_server == server_url(s.settings, "")) {
+                token = g_token;
+                server = g_token_server;
+            }
+        });
+        if (token.empty() || now_ms() - touched > kOrderTooOldMs) return done(ui::SaveState::kRefused, "not_sent");
+        const Answer before = get(server + path, "Bearer " + token, json::kMaxText);
+        const edit::Doc now = before.status == 200 && !before.cut ? edit::parse_doc(before.body, target) : edit::Doc{};
+        if (!now.ok) return done(ui::SaveState::kRefused, before.status == 0 ? "no_answer" : std::to_string(before.status));
+        if (now.written != base) return done(ui::SaveState::kChanged, "");
+        const Answer answer = request(server + path, "Bearer " + token, &body, json::kMaxText, HTTP_METHOD_PUT);
+        if (answer.status == 200) {
+            const edit::Doc after = edit::parse_doc(answer.body, target);
+            change([&](ui::State& s) {
+                if (after.ok) s.edit.doc = after;
+                s.edit.save = ui::SaveState::kSaved;
+                s.edit.reason.clear();
+            });
+            return;
+        }
+        if (answer.status == 401) {
+            change([&](ui::State& s) {
+                if (g_token == token) forget_session(s);
+            });
+        }
+        const std::string word = parse_error(answer.body);
+        // no answer does not say that nothing happened
+        if (answer.status == 0) return done(ui::SaveState::kNoAnswer, "");
+        done(ui::SaveState::kRefused, word.empty() ? std::to_string(answer.status) : word);
+    });
+    if (!queued) done(ui::SaveState::kRefused, "not_sent");
+}
 
 void server_task(void*) {
     ChainStatus status(0, {});
@@ -300,6 +413,7 @@ void server_task(void*) {
                 if (system_answer.status == 200) figures = parse_system(system_answer.body);
             }
         }
+        if (link == ui::Link::kOk) read_edit(settings);
         const std::uint64_t now = now_ms();
         change([&](ui::State& s) {
             s.link = link;
@@ -596,6 +710,8 @@ extern "C" void app_main(void) {
         actions.sign_in = sign_in;
         actions.sign_out = sign_out;
         actions.order = give_order;
+        actions.watch = watch_edit;
+        actions.save_edit = save_edit;
         ui::create(g_state, std::move(actions));
         lvgl_port_unlock();
     }

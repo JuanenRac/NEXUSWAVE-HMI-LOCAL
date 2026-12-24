@@ -32,3 +32,7 @@ add_test(NAME update COMMAND test_update)
 add_test(NAME operator COMMAND test_operator)
 add_test(NAME update_safety COMMAND test_update_safety)
 add_test(NAME history COMMAND test_history)
+
+# What the screen changes of the RDS and of the power timetable.
+add_executable(test_edit_api test_edit_api.cpp)
+add_test(NAME edit_api COMMAND test_edit_api)
