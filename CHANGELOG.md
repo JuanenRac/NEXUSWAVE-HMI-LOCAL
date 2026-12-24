@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.5] - New screen design and safer updates
+
 ### Changed
 
 - New look of the screen: a top bar with the server, the chain, the alarms and the signed in account; a menu with icons by areas (monitoring, signal, equipment); cards and tiles for the readings, with a dash for a reading that is not there (pilot, deviation and MPX power are not published by the server). Screen simulator only, not run on a board.
