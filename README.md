@@ -130,10 +130,10 @@ A small touch screen next to the equipment to see the state and operate it. It i
 <p align="center"><em>About. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Status in the Deep blue theme. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="Status in the light NEXUSWAVE theme (the screen starts dark). Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
 </p>
 
-<p align="center"><em>Status in the Deep blue theme. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+<p align="center"><em>Status in the light NEXUSWAVE theme (the screen starts dark). Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="The static panel page opened in a browser. It is a first static version: no data reaches it and the firmware does not serve it yet." width="50%">

@@ -130,10 +130,10 @@ NEXUSWAVEは、アナログFM放送を生成、処理、配信、監視、制御
 <p align="center"><em>このアプリについて。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Deep blue テーマの状態画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="ライトテーマ NEXUSWAVE の状態画面（画面の初期設定はダーク）。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
 </p>
 
-<p align="center"><em>Deep blue テーマの状態画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+<p align="center"><em>ライトテーマ NEXUSWAVE の状態画面（画面の初期設定はダーク）。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="ブラウザーで開いた静的なパネルページ。骨組みだけで、データは届かず、ファームウェアもまだ配信しません。" width="50%">

@@ -130,10 +130,10 @@ Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedi
 <p align="center"><em>Info. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Status im Design Deep blue. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="Status im hellen Design NEXUSWAVE (der Bildschirm startet dunkel). Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
 </p>
 
-<p align="center"><em>Status im Design Deep blue. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+<p align="center"><em>Status im hellen Design NEXUSWAVE (der Bildschirm startet dunkel). Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="Die statische Panel-Seite in einem Browser. Sie ist ein Grundgerüst: Sie erhält keine Daten und die Firmware liefert sie noch nicht aus." width="50%">

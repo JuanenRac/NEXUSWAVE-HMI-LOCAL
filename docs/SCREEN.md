@@ -4,7 +4,7 @@ Firmware for the Guition JC1060P470C (ESP32-P4 with ESP32-C6, 7-inch 1024 x 600 
 
 ## What it does
 
-A menu on the left, one page at a time:
+A bar on top with the server, the chain, the alarms and the signed in account, a menu with icons by areas on the left and one page at a time. Stop, start and restart of a node sit apart in a caution card, and a reading that is not there shows as a dash:
 
 | Page | What it shows | Orders |
 |---|---|---|
@@ -17,7 +17,7 @@ A menu on the left, one page at a time:
 | Network | Wi-Fi and fixed addresses of the screen | |
 | System | The screen, the server and, for an administrator or technician, the figures of the server machine | restart the screen |
 | Updates | Updates of the screen (below) | install |
-| Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; the main one is white, silver and blue) and brightness, server, operator, about |
+| Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; a new screen starts dark, and the light white, silver and blue one is among them) and brightness, server, operator, about |
 
 Password and token fields have a button that shows what is typed. The networks found by a search are listed with their signal strength. |
 

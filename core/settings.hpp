@@ -12,6 +12,8 @@ namespace nexuswave {
 
 constexpr int kLanguageCount = 8;
 constexpr int kThemeCount = 5;
+// The dark set ("Deep blue") is the one a new screen starts with, and the one a damaged record falls back to.
+constexpr int kDefaultTheme = 1;
 constexpr int kDefaultServerPort = 18190;   // NEXUSWAVE_PORT of the server
 constexpr std::size_t kMinReadToken = 24;   // the server refuses a shorter one
 
@@ -24,7 +26,7 @@ struct Address {
 // Everything that leaves the screen or changes its program starts off.
 struct Settings {
     int language = 0;
-    int theme = 0;
+    int theme = kDefaultTheme;
     int brightness = 80;
     std::string wifi_ssid, wifi_password;
     Address wifi_address, cable_address;

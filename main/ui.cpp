@@ -1,4 +1,4 @@
-// NEXUSWAVE-HMI-LOCAL - the screen (see ui.hpp). One header, and under it the status of the chain or a page of the settings.
+// NEXUSWAVE-HMI-LOCAL - the screen (see ui.hpp). A top bar with the state, a menu with icons by areas, and the page of cards.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #include "ui.hpp"
 
@@ -20,10 +20,13 @@ namespace {
 
 constexpr int kWidth = 1024;
 constexpr int kHeight = 600;
-constexpr int kHeaderHeight = 72;
+constexpr int kHeaderHeight = 60;
 constexpr int kMenuWidth = 200;
 constexpr int kPageWidth = kWidth - kMenuWidth;
 constexpr int kContentWidth = kPageWidth - 32;
+constexpr int kCardPad = 14;
+constexpr int kInnerWidth = kContentWidth - 2 * kCardPad - 2;   // what a card holds
+constexpr const char* kDash = "\xE2\x80\x94";               // a reading that is not there
 constexpr std::uint32_t kConfirmWindowMs = 5000;
 
 State g_state;
@@ -103,7 +106,7 @@ lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handle
     lv_obj_t* b = lv_button_create(parent);
     lv_obj_set_style_bg_color(b, color(strong ? theme().accent : theme().card), 0);
     lv_obj_set_style_border_color(b, color(theme().accent), 0);
-    lv_obj_set_style_border_width(b, 2, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
     lv_obj_set_style_radius(b, 8, 0);
     lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_pad_hor(b, 18, 0);
@@ -270,27 +273,111 @@ std::string gigabytes(double bytes) {
     return line;
 }
 
-void title(lv_obj_t* panel, T name) {
-    lv_obj_t* head = row(panel, 24);
-    label(head, text(name), kLarge, theme().text);
-    if (g_state.chain.ok && g_state.link == Link::kOk && g_state.chain.simulated) label(head, text(T::kSimulated), kMedium, theme().warning);
+// A line of one piece that ends in dots when it does not fit.
+lv_obj_t* clipped(lv_obj_t* parent, const std::string& words, Size size, std::uint32_t ink, int width) {
+    lv_obj_t* o = label(parent, words, size, ink);
+    lv_obj_set_width(o, width);
+    lv_obj_set_height(o, lv_font_get_line_height(font(size)));
+    lv_label_set_long_mode(o, LV_LABEL_LONG_DOT);
+    return o;
 }
+
+lv_obj_t* plain(lv_obj_t* parent) {
+    lv_obj_t* o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    return o;
+}
+
+// A small rounded mark: a dot of the colour of a state and its words, `on` the colour under it.
+lv_obj_t* chip(lv_obj_t* parent, const std::string& words, std::uint32_t mark, std::uint32_t ink, std::uint32_t on) {
+    lv_obj_t* o = plain(parent);
+    lv_obj_set_size(o, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(o, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(o, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_bg_color(o, color(on), 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(o, color(mark), 0);
+    lv_obj_set_style_border_width(o, 1, 0);
+    lv_obj_set_style_radius(o, 16, 0);
+    lv_obj_set_style_pad_hor(o, 12, 0);
+    lv_obj_set_style_pad_ver(o, 4, 0);
+    lv_obj_set_style_pad_column(o, 8, 0);
+    lv_obj_t* dot = plain(o);
+    lv_obj_set_size(dot, 10, 10);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(dot, color(mark), 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    label(o, words, kSmall, ink);
+    return o;
+}
+
+void simulated_mark(lv_obj_t* parent) {
+    if (g_state.chain.ok && g_state.link == Link::kOk && g_state.chain.simulated) chip(parent, text(T::kSimulated), theme().warning, theme().warning, theme().card);
+}
+
+lv_obj_t* head_row(lv_obj_t* parent, int gap = 16) {
+    lv_obj_t* o = row(parent, gap);
+    lv_obj_set_flex_align(o, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    return o;
+}
+
+// The head of a page: its name, what else belongs to it and, when the figures are made up, the mark that says so.
+lv_obj_t* title(lv_obj_t* panel, const char* words) {
+    lv_obj_t* head = head_row(panel);
+    label(head, words, kLarge, theme().text);
+    simulated_mark(head);
+    lv_obj_t* line = plain(panel);
+    lv_obj_set_size(line, 48, 3);
+    lv_obj_set_style_bg_color(line, color(theme().accent), 0);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    return head;
+}
+
+lv_obj_t* title(lv_obj_t* panel, T name) { return title(panel, text(name)); }
 
 lv_obj_t* note(lv_obj_t* panel, T words) { return wrapped(panel, text(words), kSmall, theme().muted, kContentWidth); }
 
-// A card of the full width of the page, its lines one under the other.
-lv_obj_t* card(lv_obj_t* panel, std::uint32_t edge) {
+// A card, its lines one under the other; an edge other than the border of the theme is a stripe on the left that says how it is.
+lv_obj_t* card(lv_obj_t* panel, std::uint32_t edge, int width = kContentWidth) {
     lv_obj_t* o = box(panel, theme().card, true);
-    lv_obj_set_size(o, kContentWidth, LV_SIZE_CONTENT);
-    lv_obj_set_style_border_color(o, color(edge), 0);
-    lv_obj_set_style_border_width(o, 2, 0);
+    lv_obj_set_size(o, width, LV_SIZE_CONTENT);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    column(o, 12, 6);
+    column(o, kCardPad, 8);
+    if (edge != theme().border) {
+        lv_obj_set_style_border_color(o, color(edge), 0);
+        lv_obj_set_style_border_side(o, static_cast<lv_border_side_t>(LV_BORDER_SIDE_LEFT), 0);
+        lv_obj_set_style_border_width(o, 5, 0);
+        lv_obj_set_style_outline_color(o, color(theme().border), 0);
+        lv_obj_set_style_outline_width(o, 1, 0);
+        lv_obj_set_style_outline_pad(o, -1, 0);
+    }
     return o;
 }
 
 lv_obj_t* card_line(lv_obj_t* parent, const std::string& words, std::uint32_t ink, Size size = kSmall) {
-    return wrapped(parent, words, size, ink, kContentWidth - 30);
+    return wrapped(parent, words, size, ink, kInnerWidth - 6);
+}
+
+// One reading: what it is and, under it, its value. A reading that is not there is a dash.
+lv_obj_t* tile(lv_obj_t* parent, const std::string& name, const std::string& value, int width, int height, Size size = kMedium, std::uint32_t ink = 0, bool raised = false) {
+    lv_obj_t* o = box(parent, raised ? theme().card : theme().background, true);
+    lv_obj_set_size(o, width, height);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    column(o, 8, 4);
+    clipped(o, name, kSmall, theme().muted, width - 18);
+    const bool there = !value.empty() && value != kDash;
+    wrapped(o, there ? value : kDash, size, !there ? theme().muted : ink != 0 ? ink : theme().text, width - 18);
+    return o;
+}
+
+lv_obj_t* tiles(lv_obj_t* parent) { return row(parent, 8); }
+
+std::string number(const char* format, double value) {
+    char line[48];
+    std::snprintf(line, sizeof line, format, value);
+    return line;
 }
 
 // Whether there is a server to show; when there is not, says why.
@@ -301,12 +388,16 @@ bool connected(lv_obj_t* panel) {
 }
 
 // The head of the card of a node of the chain: its name and how it is.
-lv_obj_t* node_card(lv_obj_t* panel, std::size_t index) {
+lv_obj_t* node_card(lv_obj_t* panel, std::size_t index, int width = kContentWidth) {
     const StageView view = g_state.node_views[index];
-    lv_obj_t* o = card(panel, view_color(view));
-    lv_obj_t* head = row(o, 24);
-    label(head, g_state.chain.nodes[index].id, kMedium, theme().text);
-    label(head, text(view_text(view)), kSmall, view_color(view));
+    lv_obj_t* o = card(panel, view_color(view), width);
+    lv_obj_t* head = head_row(o);
+    if (width == kContentWidth) {
+        label(head, g_state.chain.nodes[index].id, kMedium, theme().text);
+    } else {
+        clipped(head, g_state.chain.nodes[index].id, kMedium, theme().text, width - 2 * kCardPad - 8);
+    }
+    chip(head, text(view_text(view)), view_color(view), theme().text, theme().card);
     return o;
 }
 
@@ -325,27 +416,25 @@ void more_nodes(lv_obj_t* panel) {
     }
 }
 
-std::string level_line(const Node& node) {
-    char line[160];
-    std::snprintf(line, sizeof line, "%s  %.1f dBFS      %s  %+.1f ppm", text(T::kLevel), node.level_dbfs, text(T::kDrift), node.clock_drift_ppm);
-    return line;
-}
+std::string level_line(const Node& node) { return number("%.1f dBFS", node.level_dbfs); }
+
+std::string drift_line(const Node& node) { return number("%+.1f ppm", node.clock_drift_ppm); }
 
 std::string packet_line(const Node& node) {
-    char line[200];
-    std::snprintf(line, sizeof line, "%s  %.0f      %s  %.0f      %s  %.0f", text(T::kReceived), node.received, text(T::kLost), node.lost, text(T::kReordered), node.reordered);
-    return line;
+    return number("%.0f", node.received) + " " + number("%.0f", node.lost) + " " + number("%.0f", node.reordered);
 }
 
 void limiter_line(lv_obj_t* parent, const Node& node) {
     const T limiter = node.limiter_active ? T::kLimiterActing : node.limiter_enabled ? T::kLimiterOn : T::kLimiterOff;
-    card_line(parent, text(limiter), node.limiter_active ? theme().warning : theme().muted);
+    lv_obj_t* head = head_row(parent);
+    const std::uint32_t mark = node.limiter_active ? theme().warning : theme().muted;
+    chip(head, text(limiter), mark, theme().text, theme().card);
 }
 
 // -60..0 dBFS
 void level_bar(lv_obj_t* parent, double dbfs) {
     lv_obj_t* bar = lv_bar_create(parent);
-    lv_obj_set_size(bar, kContentWidth - 30, 18);
+    lv_obj_set_size(bar, kInnerWidth - 6, 14);
     lv_bar_set_range(bar, -600, 0);
     lv_bar_set_value(bar, static_cast<int>(std::max(-60.0, std::min(0.0, dbfs)) * 10.0), LV_ANIM_OFF);
     lv_obj_set_style_bg_color(bar, color(theme().border), LV_PART_MAIN);
@@ -354,6 +443,16 @@ void level_bar(lv_obj_t* parent, double dbfs) {
 }
 
 // ---- orders ----
+// A card of its own, edged in the colour of a fault, for what must not be touched by the way.
+lv_obj_t* caution_card(lv_obj_t* panel) {
+    lv_obj_t* o = card(panel, theme().bad);
+    lv_obj_t* head = head_row(o, 8);
+    lv_obj_t* sign = label(head, LV_SYMBOL_WARNING, kSmall, theme().bad);
+    lv_obj_set_style_text_font(sign, &lv_font_montserrat_24, 0);
+    label(head, text(T::kCaution), kSmall, theme().muted);
+    return o;
+}
+
 // The button of an order: its second touch says what it is going to do.
 void order_button(lv_obj_t* parent, T name, const Order& order) {
     const bool armed = g_pending.armed(order_key(order), lv_tick_get());
@@ -389,30 +488,43 @@ void notice_line(lv_obj_t* panel) {
 }
 
 // ---- status ----
+// The key readings at a glance, then one card per node of the chain.
 void status_page(lv_obj_t* panel) {
-    lv_obj_t* head = row(panel, 24);
-    label(head, text(view_text(g_state.overall)), kLarge, view_color(g_state.overall));
-    if (g_state.chain.ok && g_state.link == Link::kOk && g_state.chain.simulated) label(head, text(T::kSimulated), kMedium, theme().warning);
-    if (!connected(panel)) return;
-    lv_obj_t* summary = row(panel, 32);
-    if (g_state.alarms.ok) {
-        const bool none = g_state.alarms.active_total == 0;
-        const std::uint32_t ink = none ? theme().good : severity_color(g_state.alarms.active.empty() ? Severity::kInfo : g_state.alarms.active.front().severity);
-        label(summary, none ? std::string(text(T::kNoAlarms)) : std::string(text(T::kAlarms)) + ": " + std::to_string(g_state.alarms.active_total), kMedium, ink);
+    title(panel, T::kStatus);
+    constexpr int kTile = (kContentWidth - 3 * 8) / 4;
+    constexpr int kHigh = 100;
+    const bool live = g_state.link == Link::kOk;
+    lv_obj_t* summary = tiles(panel);
+    tile(summary, text(T::kStatus), live ? text(view_text(g_state.overall)) : kDash, kTile, kHigh, kMedium, view_color(g_state.overall), true);
+    std::string alarms = kDash;
+    std::uint32_t alarm_ink = theme().good;
+    if (live && g_state.alarms.ok) {
+        alarms = std::to_string(g_state.alarms.active_total);
+        if (g_state.alarms.active_total > 0) alarm_ink = severity_color(g_state.alarms.active.empty() ? Severity::kInfo : g_state.alarms.active.front().severity);
     }
-    if (g_state.nodes.ok) {
-        const std::size_t online = static_cast<std::size_t>(std::count_if(g_state.nodes.nodes.begin(), g_state.nodes.nodes.end(), [](const ListedNode& n) { return n.online; }));
-        label(summary, std::string(text(T::kNodes)) + ": " + std::to_string(online) + " / " + std::to_string(g_state.nodes.total) + "  " + text(T::kOnline), kMedium, theme().text);
+    tile(summary, text(T::kAlarms), alarms, kTile, kHigh, kLarge, alarm_ink, true);
+    std::string online = kDash;
+    if (live && g_state.nodes.ok) {
+        const std::size_t count = static_cast<std::size_t>(std::count_if(g_state.nodes.nodes.begin(), g_state.nodes.nodes.end(), [](const ListedNode& n) { return n.online; }));
+        online = std::to_string(count) + " / " + std::to_string(g_state.nodes.total);
     }
+    tile(summary, std::string(text(T::kNodes)) + " - " + text(T::kOnline), online, kTile, kHigh, kLarge, 0, true);
+    tile(summary, text(T::kServer), text(link_text(g_state.link)), kTile, kHigh, kMedium, live ? theme().good : theme().warning, true);
+    if (!live) return;
     if (g_state.chain.nodes.empty()) {
         note(panel, T::kNoNodes);
         return;
     }
+    constexpr int kHalf = (kContentWidth - 8) / 2;
+    constexpr int kHalfInner = kHalf - 2 * kCardPad - 6;
+    lv_obj_t* grid = row(panel, 8);
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
-        lv_obj_t* o = node_card(panel, i);
-        card_line(o, level_line(node), theme().text);
-        card_line(o, "RDS  " + node.rds_pi + "  " + node.rds_ps, theme().text);
+        lv_obj_t* o = node_card(grid, i, kHalf);
+        lv_obj_t* readings = tiles(o);
+        tile(readings, text(T::kLevel), level_line(node), (kHalfInner - 8) / 2, 74);
+        tile(readings, text(T::kDrift), drift_line(node), (kHalfInner - 8) / 2, 74);
+        clipped(o, "RDS  " + node.rds_pi + "  " + (node.rds_ps.empty() ? std::string(kDash) : node.rds_ps), kSmall, theme().text, kHalfInner);
     }
     more_nodes(panel);
 }
@@ -425,8 +537,12 @@ void audio_page(lv_obj_t* panel) {
         const Node& node = g_state.chain.nodes[i];
         lv_obj_t* o = node_card(panel, i);
         level_bar(o, node.level_dbfs);
-        card_line(o, level_line(node), theme().text);
-        card_line(o, packet_line(node), theme().text);
+        lv_obj_t* readings = tiles(o);
+        tile(readings, text(T::kLevel), level_line(node), 150, 74);
+        tile(readings, text(T::kDrift), drift_line(node), 170, 74);
+        tile(readings, text(T::kReceived), number("%.0f", node.received), 126, 74);
+        tile(readings, text(T::kLost), number("%.0f", node.lost), 126, 74);
+        tile(readings, text(T::kReordered), number("%.0f", node.reordered), 150, 74);
     }
     more_nodes(panel);
 }
@@ -435,13 +551,15 @@ void mpx_page(lv_obj_t* panel) {
     title(panel, T::kMpx);
     note(panel, T::kMpxNote);
     if (!chain_list(panel)) return;
+    constexpr int kTile = (kInnerWidth - 6 - 3 * 8) / 4;
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
         lv_obj_t* o = node_card(panel, i);
         level_bar(o, node.level_dbfs);
-        char line[80];
-        std::snprintf(line, sizeof line, "%s  %.1f dBFS", text(T::kLevel), node.level_dbfs);
-        card_line(o, line, theme().text);
+        lv_obj_t* readings = tiles(o);
+        tile(readings, text(T::kLevel), level_line(node), kTile, 74);
+        // the server publishes none of these: they stay a dash, never a made-up figure
+        for (const T name : {T::kPilot, T::kDeviation, T::kMpxPower}) tile(readings, text(name), kDash, kTile, 74);
         limiter_line(o, node);
     }
     more_nodes(panel);
@@ -454,8 +572,9 @@ void rds_page(lv_obj_t* panel) {
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
         lv_obj_t* o = node_card(panel, i);
-        card_line(o, "PI   " + node.rds_pi, theme().text, kLarge);
-        card_line(o, "PS   " + (node.rds_ps.empty() ? std::string("-") : node.rds_ps), theme().text, kLarge);
+        lv_obj_t* readings = tiles(o);
+        tile(readings, "PI", node.rds_pi, 200, 86, kLarge);
+        tile(readings, "PS", node.rds_ps, kInnerWidth - 6 - 208, 86, kLarge);
     }
     more_nodes(panel);
 }
@@ -491,23 +610,26 @@ void transmitter_page(lv_obj_t* panel) {
         }
         if (chosen != nullptr) {
             lv_obj_t* o = card(panel, chosen->online ? theme().good : theme().muted);
-            lv_obj_t* head = row(o, 24);
+            lv_obj_t* head = head_row(o);
             label(head, chosen->id, kMedium, theme().text);
-            label(head, text(chosen->online ? T::kOnline : T::kOffline), kSmall, chosen->online ? theme().good : theme().muted);
+            chip(head, text(chosen->online ? T::kOnline : T::kOffline), chosen->online ? theme().good : theme().muted, theme().text, theme().card);
             card_line(o, std::string(text(T::kLastMessage)) + "  " + utc(chosen->last_seen_ms), theme().muted);
             if (open) {
                 lv_obj_t* first = row(o, 12);
                 order_button(first, T::kIdentify, {OrderKind::kIdentify, chosen->id, ""});
-                if (role_may_send(g_state.operator_role, OrderKind::kRestartNode)) order_button(first, T::kRestartNode, {OrderKind::kRestartNode, chosen->id, ""});
-                lv_obj_t* second = row(o, 12);
+                // what stops or starts something stays apart from what only asks
+                lv_obj_t* danger = caution_card(panel);
+                lv_obj_t* second = row(danger, 12);
                 order_button(second, T::kStopRf, {OrderKind::kStopRf, chosen->id, ""});
                 order_button(second, T::kStartRf, {OrderKind::kStartRf, chosen->id, ""});
+                if (role_may_send(g_state.operator_role, OrderKind::kRestartNode)) order_button(second, T::kRestartNode, {OrderKind::kRestartNode, chosen->id, ""});
             }
         }
     }
     if (g_state.orders.ok && !g_state.orders.list.empty()) {
-        label(panel, text(T::kOrders), kMedium, theme().text);
-        for (const SentOrder& o : g_state.orders.list) wrapped(panel, o.node_id + "   " + o.name + "   " + text(order_status_text(o.status)), kSmall, theme().text, kContentWidth);
+        lv_obj_t* latest = card(panel, theme().border);
+        card_line(latest, text(T::kOrders), theme().text, kMedium);
+        for (const SentOrder& o : g_state.orders.list) card_line(latest, o.node_id + "   " + o.name + "   " + text(order_status_text(o.status)), theme().text);
     }
 }
 
@@ -525,8 +647,8 @@ void alarms_page(lv_obj_t* panel) {
     if (g_state.alarms.active.empty()) wrapped(panel, text(T::kNoAlarms), kSmall, theme().good, kContentWidth);
     for (const Alarm& alarm : g_state.alarms.active) {
         lv_obj_t* o = card(panel, severity_color(alarm.severity));
-        lv_obj_t* head = row(o, 20);
-        label(head, text(severity_text(alarm.severity)), kSmall, severity_color(alarm.severity));
+        lv_obj_t* head = head_row(o, 20);
+        chip(head, text(severity_text(alarm.severity)), severity_color(alarm.severity), theme().text, theme().card);
         label(head, alarm.node_id, kSmall, theme().text);
         label(head, alarm.code, kSmall, theme().text);
         if (!alarm.message.empty()) card_line(o, alarm.message, theme().muted);
@@ -539,59 +661,60 @@ void alarms_page(lv_obj_t* panel) {
     if (g_state.alarms.active_total > g_state.alarms.active.size()) {
         label(panel, std::to_string(g_state.alarms.active_total - g_state.alarms.active.size()) + " " + text(T::kMoreEntries), kSmall, theme().muted);
     }
-    label(panel, text(T::kHistory), kMedium, theme().text);
-    if (g_state.alarms.history.empty()) note(panel, T::kNoHistory);
+    lv_obj_t* past_card = card(panel, theme().border);
+    card_line(past_card, text(T::kHistory), theme().text, kMedium);
+    if (g_state.alarms.history.empty()) card_line(past_card, text(T::kNoHistory), theme().muted);
     for (const PastAlarm& past : g_state.alarms.history) {
         const T change = past.change == Change::kRaised ? T::kRaised : past.change == Change::kCleared ? T::kCleared : T::kAcknowledged;
-        wrapped(panel, utc(past.at_ms) + "   " + past.node_id + "   " + past.code + "   " + text(change), kSmall,
-                past.change == Change::kRaised ? severity_color(past.severity) : theme().muted, kContentWidth);
+        card_line(past_card, utc(past.at_ms) + "   " + past.node_id + "   " + past.code + "   " + text(change),
+                  past.change == Change::kRaised ? severity_color(past.severity) : theme().muted);
     }
     if (g_state.alarms.history_total > g_state.alarms.history.size()) {
-        label(panel, std::to_string(g_state.alarms.history_total - g_state.alarms.history.size()) + " " + text(T::kMoreEntries), kSmall, theme().muted);
+        card_line(past_card, std::to_string(g_state.alarms.history_total - g_state.alarms.history.size()) + " " + text(T::kMoreEntries), theme().muted);
     }
 }
 
 // ---- system ----
 void restart_button(lv_obj_t* panel) {
-    button(panel, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
+    lv_obj_t* danger = caution_card(panel);
+    lv_obj_t* b = button(danger, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
         if (g_confirm.touch(lv_tick_get())) {
             if (g_actions.restart) g_actions.restart();
         }
         redraw_later();
     }, kSmall);
+    lv_obj_set_style_border_color(b, color(theme().bad), 0);
 }
 
 void system_page(lv_obj_t* panel) {
     title(panel, T::kSystem);
-    const std::string none = text(T::kNotConnected);
+    constexpr int kThird = (kInnerWidth - 6 - 2 * 8) / 3;
     lv_obj_t* own = card(panel, theme().border);
     card_line(own, text(T::kDevice), theme().text, kMedium);
-    card_line(own, std::string(text(T::kVersion)) + "  " + g_state.version + "      " + text(T::kBoard) + "  " + g_state.board, theme().text);
-    card_line(own, std::string(text(T::kUptime)) + "  " + duration(g_state.uptime_seconds) + "      " + text(T::kFreeMemory) + "  " + std::to_string(g_state.free_memory_kb) + " KB",
-              theme().text);
-    card_line(own, std::string(text(T::kCable)) + "  " + (g_state.cable_address.empty() ? none : g_state.cable_address) + "      " + text(T::kWifi) + "  " +
-                       (g_state.wifi_address.empty() ? none : g_state.wifi_address), theme().text);
+    lv_obj_t* first = tiles(own);
+    tile(first, text(T::kVersion), g_state.version, kThird, 74);
+    tile(first, text(T::kUptime), duration(g_state.uptime_seconds), kThird, 74);
+    tile(first, text(T::kFreeMemory), std::to_string(g_state.free_memory_kb) + " KB", kThird, 74);
+    lv_obj_t* second = tiles(own);
+    constexpr int kWide = (kInnerWidth - 6 - 8) / 2;
+    tile(second, text(T::kCable), g_state.cable_address, kWide, 74);
+    tile(second, text(T::kWifi), g_state.wifi_address, kWide, 74);
+    card_line(own, std::string(text(T::kBoard)) + "  " + g_state.board, theme().muted);
 
     lv_obj_t* server = card(panel, theme().border);
     card_line(server, text(T::kServer), theme().text, kMedium);
     card_line(server, std::string(text(link_text(g_state.link))) + (g_state.link == Link::kOk && !g_state.server_version.empty() ? "  (NEXUSWAVE-SERVER " + g_state.server_version + ")" : ""),
               g_state.link == Link::kOk ? theme().good : theme().muted);
     const SystemFigures& f = g_state.system;
-    if (g_state.link == Link::kOk && g_state.session == Session::kSignedIn && role_may_see_system(g_state.operator_role) && f.ok) {
-        std::string line = std::string(text(T::kUptime)) + "  " + duration(f.uptime_s);
-        char number[64];
-        if (f.load >= 0) {
-            std::snprintf(number, sizeof number, "%.2f", f.load);
-            line += std::string("      ") + text(T::kLoad) + "  " + number;
-        }
-        if (!std::isnan(f.temperature_c)) {
-            std::snprintf(number, sizeof number, "%.1f C", f.temperature_c);
-            line += std::string("      ") + text(T::kTemperature) + "  " + number;
-        }
-        card_line(server, line, theme().text);
-        line = std::string(text(T::kMemory)) + "  " + gigabytes(f.memory_free) + " / " + gigabytes(f.memory_total);
-        if (f.disk_total > 0) line += std::string("      ") + text(T::kDisk) + "  " + gigabytes(f.disk_free) + " / " + gigabytes(f.disk_total);
-        card_line(server, line, theme().text);
+    const bool seen = g_state.link == Link::kOk && g_state.session == Session::kSignedIn && role_may_see_system(g_state.operator_role) && f.ok;
+    lv_obj_t* third = tiles(server);
+    tile(third, text(T::kUptime), seen ? duration(f.uptime_s) : std::string(), kThird, 74);
+    tile(third, text(T::kLoad), seen && f.load >= 0 ? number("%.2f", f.load) : std::string(), kThird, 74);
+    tile(third, text(T::kTemperature), seen && !std::isnan(f.temperature_c) ? number("%.1f C", f.temperature_c) : std::string(), kThird, 74);
+    lv_obj_t* fourth = tiles(server);
+    tile(fourth, text(T::kMemory), seen ? gigabytes(f.memory_free) + " / " + gigabytes(f.memory_total) : std::string(), kWide, 74);
+    tile(fourth, text(T::kDisk), seen && f.disk_total > 0 ? gigabytes(f.disk_free) + " / " + gigabytes(f.disk_total) : std::string(), kWide, 74);
+    if (seen) {
         card_line(server, std::string(text(T::kStorage)) + "  " + f.storage + "      " + text(T::kBroker) + "  " + f.broker + "      " + text(T::kUpdates) + "  " + f.updates,
                   theme().text);
     } else {
@@ -601,22 +724,53 @@ void system_page(lv_obj_t* panel) {
 }
 
 // ---- header ----
+// The brand and the state that matters on every page: the server, the chain, the alarms and who is signed in.
 void header(lv_obj_t* screen) {
     lv_obj_t* bar = box(screen, theme().header, false);
     lv_obj_set_size(bar, kWidth, kHeaderHeight);
-    lv_obj_t* name = label(bar, "NEXUSWAVE", kLarge, theme().header_text);
-    lv_obj_align(name, LV_ALIGN_LEFT_MID, 20, 0);
-    lv_obj_t* state = label(bar, text(link_text(g_state.link)), kSmall, theme().header_text);
-    lv_obj_align(state, LV_ALIGN_LEFT_MID, 300, 0);
-    std::string right;
-    if (g_state.link == Link::kOk && g_state.alarms.ok && g_state.alarms.active_total > 0) right = std::string(text(T::kAlarms)) + ": " + std::to_string(g_state.alarms.active_total);
-    if (g_state.session == Session::kSignedIn) right += (right.empty() ? "" : "      ") + g_state.operator_name;
-    if (!right.empty()) lv_obj_align(label(bar, right, kSmall, theme().header_text), LV_ALIGN_RIGHT_MID, -20, 0);
+    lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_border_color(bar, color(theme().accent), 0);
+    lv_obj_set_style_border_width(bar, 2, 0);
+    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_t* brand = plain(bar);
+    lv_obj_set_size(brand, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(brand, LV_FLEX_FLOW_ROW);
+    lv_obj_align(brand, LV_ALIGN_LEFT_MID, 16, 0);
+    label(brand, "NEXUS", kMedium, theme().header_text);
+    label(brand, "WAVE", kMedium, g_state.settings.theme == 0 || g_state.settings.theme == 2 ? 0x93C5FD : theme().accent);
+
+    lv_obj_t* left = plain(bar);
+    lv_obj_set_size(left, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(left, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(left, 8, 0);
+    lv_obj_align(left, LV_ALIGN_LEFT_MID, kMenuWidth, 0);
+    const bool live = g_state.link == Link::kOk;
+    chip(left, text(link_text(g_state.link)), live ? theme().good : theme().warning, theme().text, theme().card);
+    if (live) chip(left, text(view_text(g_state.overall)), view_color(g_state.overall), theme().text, theme().card);
+
+    lv_obj_t* right = plain(bar);
+    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(right, 10, 0);
+    lv_obj_align(right, LV_ALIGN_RIGHT_MID, -12, 0);
+    if (live && g_state.alarms.ok && g_state.alarms.active_total > 0) {
+        const std::uint32_t mark = severity_color(g_state.alarms.active.empty() ? Severity::kInfo : g_state.alarms.active.front().severity);
+        chip(right, std::string(text(T::kAlarms)) + ": " + std::to_string(g_state.alarms.active_total), mark, theme().text, theme().card);
+    }
+    if (g_state.session == Session::kSignedIn) {
+        lv_obj_t* who = label(right, g_state.operator_name, kSmall, theme().header_text);
+        lv_obj_update_layout(who);
+        if (lv_obj_get_width(who) > 130) {
+            lv_obj_set_size(who, 130, lv_font_get_line_height(font(kSmall)));
+            lv_label_set_long_mode(who, LV_LABEL_LONG_DOT);
+        }
+    }
 }
 
 // ---- settings ----
 void language_page(lv_obj_t* panel) {
-    label(panel, text(T::kLanguage), kLarge, theme().text);
+    title(panel, T::kLanguage);
     lv_obj_t* list = row(panel);
     for (int i = 0; i < kLanguageCount; ++i) {
         // every name is drawn with the Latin font, which also carries the glyphs of the Japanese and Chinese names
@@ -633,7 +787,7 @@ void language_page(lv_obj_t* panel) {
 }
 
 void screen_page(lv_obj_t* panel) {
-    label(panel, text(T::kTheme), kLarge, theme().text);
+    title(panel, T::kTheme);
     lv_obj_t* list = row(panel);
     for (int i = 0; i < kThemeCount; ++i) {
         lv_obj_t* b = button(list, kThemes[i].name, false, [i] {
@@ -648,12 +802,16 @@ void screen_page(lv_obj_t* panel) {
         lv_obj_t* l = lv_obj_get_child(b, 0);
         lv_obj_set_style_text_color(l, color(kThemes[i].text), 0);
     }
-    label(panel, text(T::kBrightness), kMedium, theme().text);
-    lv_obj_t* slider = lv_slider_create(panel);
+    lv_obj_t* light = card(panel, theme().border);
+    lv_obj_set_style_pad_row(light, 20, 0);
+    lv_obj_set_style_pad_bottom(light, 24, 0);
+    card_line(light, text(T::kBrightness), theme().text, kMedium);
+    lv_obj_t* slider = lv_slider_create(light);
     lv_obj_set_size(slider, 700, 22);
     lv_slider_set_range(slider, 10, 100);
     lv_slider_set_value(slider, g_state.settings.brightness, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(slider, color(theme().border), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(slider, color(theme().accent), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(slider, color(theme().accent), LV_PART_KNOB);
     lv_obj_add_event_cb(slider, [](lv_event_t* e) {
@@ -664,20 +822,22 @@ void screen_page(lv_obj_t* panel) {
 }
 
 void network_page(lv_obj_t* panel) {
-    lv_obj_t* head = row(panel, 24);
-    label(head, text(T::kNetwork), kLarge, theme().text);
-    const std::string none = text(T::kNotConnected);
-    label(head, std::string(text(T::kCable)) + ": " + (g_state.cable_address.empty() ? none : g_state.cable_address), kSmall, theme().muted);
-    label(head, std::string(text(T::kWifi)) + ": " + (g_state.wifi_address.empty() ? none : g_state.wifi_address), kSmall, theme().muted);
+    title(panel, T::kNetwork);
+    constexpr int kHalf = (kContentWidth - 8) / 2;
+    lv_obj_t* addresses = tiles(panel);
+    tile(addresses, text(T::kCable), g_state.cable_address, kHalf, 74, kMedium, 0, true);
+    tile(addresses, text(T::kWifi), g_state.wifi_address, kHalf, 74, kMedium, 0, true);
 
-    lv_obj_t* wifi = row(panel);
-    field(wifi, T::kWifiName, g_draft.wifi_ssid, 320, false, 32, [](const char* v) { g_draft.wifi_ssid = v; });
-    field(wifi, T::kPassword, g_draft.wifi_password, 320, true, 63, [](const char* v) { g_draft.wifi_password = v; });
+    lv_obj_t* radio = card(panel, theme().border);
+    lv_obj_t* wifi = row(radio);
+    lv_obj_set_flex_align(wifi, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START);
+    field(wifi, T::kWifiName, g_draft.wifi_ssid, 300, false, 32, [](const char* v) { g_draft.wifi_ssid = v; });
+    field(wifi, T::kPassword, g_draft.wifi_password, 300, true, 63, [](const char* v) { g_draft.wifi_password = v; });
     button(wifi, text(g_state.scanning ? T::kSearching : T::kSearch), false, [] {
         if (g_actions.scan) g_actions.scan();
     }, kSmall);
     if (g_state.scanned && !g_state.scanning) {
-        lv_obj_t* found = row(panel, 8);
+        lv_obj_t* found = row(radio, 8);
         if (g_state.networks.empty()) label(found, text(T::kNoNetworks), kSmall, theme().muted);
         for (std::size_t i = 0; i < g_state.networks.size() && i < 6; ++i) {
             const std::string name = g_state.networks[i].name;
@@ -688,7 +848,8 @@ void network_page(lv_obj_t* panel) {
         }
     }
 
-    lv_obj_t* which = row(panel, 8);
+    lv_obj_t* fixed = card(panel, theme().border);
+    lv_obj_t* which = head_row(fixed, 8);
     label(which, text(T::kFixedAddress), kMedium, theme().text);
     for (int i = 0; i < 2; ++i) {
         button(which, text(i == 0 ? T::kCable : T::kWifi), g_address_of == i, [i] {
@@ -703,7 +864,7 @@ void network_page(lv_obj_t* panel) {
         redraw_later();
     }, kSmall);
     if (a.fixed) {
-        lv_obj_t* fields = row(panel);
+        lv_obj_t* fields = row(fixed);
         field(fields, T::kAddress, a.ip, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).ip = v; });
         field(fields, T::kMask, a.mask, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).mask = v; });
         field(fields, T::kGateway, a.gateway, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).gateway = v; });
@@ -713,16 +874,17 @@ void network_page(lv_obj_t* panel) {
 }
 
 void server_page(lv_obj_t* panel) {
-    label(panel, text(T::kServer), kLarge, theme().text);
-    lv_obj_t* first = row(panel);
-    field(first, T::kServerHost, g_draft.server_host, 400, false, 63, [](const char* v) { g_draft.server_host = v; });
-    field(first, T::kPort, std::to_string(g_draft.server_port), 130, false, 5, [](const char* v) { g_draft.server_port = std::atoi(v); });
-    field(first, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
-    field(panel, T::kReadToken, g_draft.read_token, 720, true, 128, [](const char* v) { g_draft.read_token = v; });
-    button(panel, text(T::kSave), true, save_draft);
+    title(panel, T::kServer);
     std::string state = text(link_text(g_state.link));
     if (g_state.link == Link::kOk && !g_state.server_version.empty()) state += "  (NEXUSWAVE-SERVER " + g_state.server_version + ")";
-    wrapped(panel, state, kMedium, g_state.link == Link::kOk ? theme().good : theme().muted, 720);
+    lv_obj_t* form = card(panel, g_state.link == Link::kOk ? theme().good : theme().muted);
+    card_line(form, state, g_state.link == Link::kOk ? theme().good : theme().muted, kMedium);
+    lv_obj_t* first = row(form);
+    field(first, T::kServerHost, g_draft.server_host, 390, false, 63, [](const char* v) { g_draft.server_host = v; });
+    field(first, T::kPort, std::to_string(g_draft.server_port), 130, false, 5, [](const char* v) { g_draft.server_port = std::atoi(v); });
+    field(first, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
+    field(form, T::kReadToken, g_draft.read_token, 720, true, 128, [](const char* v) { g_draft.read_token = v; });
+    button(form, text(T::kSave), true, save_draft);
     if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
 }
 
@@ -736,12 +898,13 @@ void install_button(lv_obj_t* parent) {
 }
 
 void updates_page(lv_obj_t* panel) {
-    lv_obj_t* head = row(panel, 24);
-    label(head, text(T::kUpdates), kLarge, theme().text);
+    lv_obj_t* head = title(panel, T::kUpdates);
     label(head, std::string(text(T::kVersion)) + " " + g_state.version, kMedium, theme().muted);
     wrapped(panel, std::string(text(T::kUpdateOffNote)) + " " + text(T::kSigned), kSmall, theme().muted, 720);
 
-    lv_obj_t* github = row(panel);
+    lv_obj_t* form = card(panel, theme().border);
+
+    lv_obj_t* github = row(form);
     button(github, std::string(text(T::kFromGithub)) + ": " + text(g_state.settings.update_github ? T::kOn : T::kOff), g_state.settings.update_github, [] {
         g_draft = g_state.settings;
         g_draft.update_github = !g_draft.update_github;
@@ -752,7 +915,7 @@ void updates_page(lv_obj_t* panel) {
             if (g_actions.check_update) g_actions.check_update();
         }, kSmall);
     }
-    button(panel, std::string(text(T::kFromPackage)) + ": " + text(g_state.settings.update_package ? T::kOn : T::kOff), g_state.settings.update_package, [] {
+    button(form, std::string(text(T::kFromPackage)) + ": " + text(g_state.settings.update_package ? T::kOn : T::kOff), g_state.settings.update_package, [] {
         g_draft = g_state.settings;
         g_draft.update_package = !g_draft.update_package;
         save_draft();
@@ -761,96 +924,98 @@ void updates_page(lv_obj_t* panel) {
     if (g_state.settings.update_package) {
         if (g_state.window_open) {
             const std::string address = !g_state.cable_address.empty() ? g_state.cable_address : g_state.wifi_address;
-            wrapped(panel, std::string(text(T::kSendTo)) + "  http://" + (address.empty() ? std::string("?") : address) + "/", kMedium, theme().text, 720);
-            lv_obj_t* code = row(panel, 24);
+            wrapped(form, std::string(text(T::kSendTo)) + "  http://" + (address.empty() ? std::string("?") : address) + "/", kMedium, theme().text, 720);
+            lv_obj_t* code = row(form, 24);
             label(code, std::string(text(T::kCode)) + "  " + g_state.window_code, kLarge, theme().accent);
             label(code, std::to_string(g_state.window_seconds) + " " + text(T::kSecondsLeft), kSmall, theme().muted);
-            button(panel, text(T::kCloseWindow), false, [] {
+            button(form, text(T::kCloseWindow), false, [] {
                 if (g_actions.window) g_actions.window(false);
             }, kSmall);
         } else {
-            button(panel, text(T::kOpenWindow), false, [] {
+            button(form, text(T::kOpenWindow), false, [] {
                 if (g_actions.window) g_actions.window(true);
             }, kSmall);
         }
     }
 
-    if (!g_state.update_trace.empty()) wrapped(panel, std::string(text(T::kUpdateCut)) + " (" + g_state.update_trace + ")", kSmall, theme().warning, 720);
+    if (!g_state.update_trace.empty()) wrapped(form, std::string(text(T::kUpdateCut)) + " (" + g_state.update_trace + ")", kSmall, theme().warning, 720);
 
     switch (g_state.update) {
         case Update::kIdle: break;
-        case Update::kChecking: label(panel, text(T::kChecking), kMedium, theme().text); break;
-        case Update::kUpToDate: label(panel, text(T::kUpToDate), kMedium, theme().good); break;
+        case Update::kChecking: label(form, text(T::kChecking), kMedium, theme().text); break;
+        case Update::kUpToDate: label(form, text(T::kUpToDate), kMedium, theme().good); break;
         case Update::kAvailable:
         case Update::kReceived: {
-            lv_obj_t* ready = row(panel, 24);
+            lv_obj_t* ready = row(form, 24);
             label(ready, std::string(text(g_state.update == Update::kAvailable ? T::kAvailable : T::kReceivedOk)) + "  " + g_state.update_version, kMedium, theme().good);
             install_button(ready);
             break;
         }
         case Update::kInstalling:
-            label(panel, std::string(text(T::kInstalling)) + "  " + std::to_string(g_state.update_percent) + " %", kMedium, theme().warning);
+            label(form, std::string(text(T::kInstalling)) + "  " + std::to_string(g_state.update_percent) + " %", kMedium, theme().warning);
             break;
-        case Update::kRestarting: label(panel, text(T::kRestarting), kMedium, theme().warning); break;
-        case Update::kFailed: wrapped(panel, std::string(text(T::kUpdateFailed)) + ": " + g_state.update_reason, kMedium, theme().bad, 720); break;
+        case Update::kRestarting: label(form, text(T::kRestarting), kMedium, theme().warning); break;
+        case Update::kFailed: wrapped(form, std::string(text(T::kUpdateFailed)) + ": " + g_state.update_reason, kMedium, theme().bad, 720); break;
     }
 }
 
 void about_page(lv_obj_t* panel) {
-    label(panel, text(T::kAbout), kLarge, theme().text);
-    label(panel, "NEXUSWAVE-HMI-LOCAL", kMedium, theme().text);
-    label(panel, std::string(text(T::kVersion)) + "  " + g_state.version, kMedium, theme().text);
-    label(panel, std::string(text(T::kBoard)) + "  " + g_state.board, kMedium, theme().text);
-    label(panel, "JuanenRac (Electro Hobby 3D)", kMedium, theme().muted);
-    label(panel, text(T::kLicense), kSmall, theme().muted);
+    title(panel, T::kAbout);
+    lv_obj_t* o = card(panel, theme().border);
+    card_line(o, "NEXUSWAVE-HMI-LOCAL", theme().text, kMedium);
+    card_line(o, std::string(text(T::kVersion)) + "  " + g_state.version, theme().text, kMedium);
+    card_line(o, std::string(text(T::kBoard)) + "  " + g_state.board, theme().text, kMedium);
+    card_line(o, "JuanenRac (Electro Hobby 3D)", theme().muted, kMedium);
+    card_line(o, text(T::kLicense), theme().muted);
     restart_button(panel);
 }
 
 void operator_page(lv_obj_t* panel) {
-    label(panel, text(T::kOperatorActions), kLarge, theme().text);
+    title(panel, T::kOperatorActions);
     const bool on = g_state.settings.operator_actions;
-    button(panel, std::string(text(T::kOperatorActions)) + ": " + text(on ? T::kOn : T::kOff), on, [] {
+    lv_obj_t* form = card(panel, theme().border);
+    button(form, std::string(text(T::kOperatorActions)) + ": " + text(on ? T::kOn : T::kOff), on, [] {
         g_draft = g_state.settings;
         g_draft.operator_actions = !g_draft.operator_actions;
         save_draft();
     }, kSmall);
     if (!on) {
-        wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+        wrapped(form, text(T::kReadOnly), kSmall, theme().muted, 720);
         return;
     }
-    wrapped(panel, text(T::kActionsNote), kSmall, theme().muted, 720);
-    field(panel, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
-    button(panel, text(T::kSave), false, save_draft, kSmall);
+    wrapped(form, text(T::kActionsNote), kSmall, theme().muted, 720);
+    field(form, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
+    button(form, text(T::kSave), false, save_draft, kSmall);
     if (g_state.session == Session::kSignedIn) {
-        wrapped(panel, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
-        if (!role_may_order(g_state.operator_role)) wrapped(panel, text(T::kRoleCannot), kSmall, theme().warning, 720);
-        button(panel, text(T::kSignOut), false, [] {
+        wrapped(form, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
+        if (!role_may_order(g_state.operator_role)) wrapped(form, text(T::kRoleCannot), kSmall, theme().warning, 720);
+        button(form, text(T::kSignOut), false, [] {
             if (g_actions.sign_out) g_actions.sign_out();
         }, kSmall);
         return;
     }
-    if (g_state.link != Link::kOk) wrapped(panel, text(link_text(g_state.link)), kSmall, theme().warning, 720);
-    lv_obj_t* who = row(panel);
+    if (g_state.link != Link::kOk) wrapped(form, text(link_text(g_state.link)), kSmall, theme().warning, 720);
+    lv_obj_t* who = row(form);
     field(who, T::kUserName, g_login_name, 320, false, 64, [](const char* v) { g_login_name = v; });
     field(who, T::kPassword, g_login_password, 320, true, 128, [](const char* v) { g_login_password = v; });
-    field(panel, T::kSecondFactor, g_login_code, 320, false, 16, [](const char* v) { g_login_code = v; });
-    button(panel, text(g_state.session == Session::kSigningIn ? T::kSigningIn : T::kSignIn), true, [] {
+    field(form, T::kSecondFactor, g_login_code, 320, false, 16, [](const char* v) { g_login_code = v; });
+    button(form, text(g_state.session == Session::kSigningIn ? T::kSigningIn : T::kSignIn), true, [] {
         hide_keyboard();
         if (g_state.session != Session::kSigningIn && !g_login_name.empty() && !g_login_password.empty() && g_actions.sign_in) {
             g_actions.sign_in(g_login_name, g_login_password, g_login_code);
         }
     }, kSmall);
-    if (g_state.session == Session::kRefused) wrapped(panel, text(T::kWrongLogin), kMedium, theme().bad, 720);
-    if (g_state.session == Session::kCodeRequired) wrapped(panel, text(T::kNeedCode), kMedium, theme().warning, 720);
-    wrapped(panel, text(T::kPlainHttp), kSmall, theme().muted, 720);
+    if (g_state.session == Session::kRefused) wrapped(form, text(T::kWrongLogin), kMedium, theme().bad, 720);
+    if (g_state.session == Session::kCodeRequired) wrapped(form, text(T::kNeedCode), kMedium, theme().warning, 720);
+    wrapped(form, text(T::kPlainHttp), kSmall, theme().muted, 720);
 }
 
 // ---- menu ----
-struct Entry { Page page; T name; };
+struct Entry { Page page; T name; const char* icon; };
 
 void settings_tabs(lv_obj_t* panel) {
-    static constexpr Entry kTabs[] = {{Page::kLanguage, T::kLanguage}, {Page::kScreen, T::kDevice}, {Page::kServer, T::kServer},
-                                      {Page::kOperator, T::kOperator}, {Page::kAbout, T::kAbout}};
+    static constexpr Entry kTabs[] = {{Page::kLanguage, T::kLanguage, ""}, {Page::kScreen, T::kDevice, ""}, {Page::kServer, T::kServer, ""},
+                                      {Page::kOperator, T::kOperator, ""}, {Page::kAbout, T::kAbout, ""}};
     lv_obj_t* tabs = row(panel, 6);
     for (const Entry& entry : kTabs) {
         const Page page = entry.page;
@@ -858,21 +1023,49 @@ void settings_tabs(lv_obj_t* panel) {
     }
 }
 
+// The name of an area of the menu.
+void area(lv_obj_t* side, T name) {
+    lv_obj_t* o = clipped(side, text(name), kSmall, theme().muted, kMenuWidth - 24);
+    lv_obj_set_style_pad_left(o, 4, 0);
+}
+
+void menu_item(lv_obj_t* side, const Entry& entry) {
+    const Page page = entry.page;
+    const bool here = page == Page::kLanguage ? g_page >= Page::kLanguage : g_page == page;
+    lv_obj_t* b = button(side, "", false, [page] { show(page); }, kSmall);
+    lv_obj_set_size(b, kMenuWidth - 12, 42);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_set_style_bg_color(b, here ? lv_color_mix(color(theme().accent), color(theme().card), 56) : color(theme().card), 0);
+    lv_obj_set_style_border_width(b, here ? 4 : 0, 0);
+    lv_obj_set_style_border_side(b, LV_BORDER_SIDE_LEFT, 0);
+    lv_obj_t* words = lv_obj_get_child(b, 0);
+    lv_obj_set_width(words, kMenuWidth - 62);
+    lv_obj_set_height(words, lv_font_get_line_height(font(kSmall)));
+    lv_label_set_long_mode(words, LV_LABEL_LONG_DOT);
+    lv_label_set_text(words, text(entry.name));
+    lv_obj_align(words, LV_ALIGN_LEFT_MID, 44, 0);
+    lv_obj_t* icon = label(b, entry.icon, kSmall, here ? theme().accent : theme().muted);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
+    lv_obj_align(icon, LV_ALIGN_LEFT_MID, 8, 0);
+}
+
 void menu(lv_obj_t* screen) {
-    static constexpr Entry kEntries[] = {{Page::kStatus, T::kStatus}, {Page::kAudio, T::kAudio}, {Page::kMpx, T::kMpx}, {Page::kRds, T::kRds},
-                                         {Page::kTransmitter, T::kTransmitter}, {Page::kAlarms, T::kAlarms}, {Page::kNetwork, T::kNetwork},
-                                         {Page::kSystem, T::kSystem}, {Page::kUpdates, T::kUpdates}, {Page::kLanguage, T::kSettings}};
+    static constexpr Entry kMonitor[] = {{Page::kStatus, T::kStatus, LV_SYMBOL_HOME}, {Page::kAlarms, T::kAlarms, LV_SYMBOL_BELL}};
+    static constexpr Entry kSignal[] = {{Page::kAudio, T::kAudio, LV_SYMBOL_AUDIO}, {Page::kMpx, T::kMpx, LV_SYMBOL_SHUFFLE},
+                                        {Page::kRds, T::kRds, LV_SYMBOL_LIST}, {Page::kTransmitter, T::kTransmitter, LV_SYMBOL_POWER}};
+    static constexpr Entry kDevice[] = {{Page::kNetwork, T::kNetwork, LV_SYMBOL_WIFI}, {Page::kSystem, T::kSystem, LV_SYMBOL_DRIVE},
+                                        {Page::kUpdates, T::kUpdates, LV_SYMBOL_DOWNLOAD}, {Page::kLanguage, T::kSettings, LV_SYMBOL_SETTINGS}};
     lv_obj_t* side = box(screen, theme().card, false);
     lv_obj_set_size(side, kMenuWidth, kHeight - kHeaderHeight);
     lv_obj_set_pos(side, 0, kHeaderHeight);
     lv_obj_remove_flag(side, LV_OBJ_FLAG_SCROLLABLE);
-    column(side, 8, 5);
-    for (const Entry& entry : kEntries) {
-        const Page page = entry.page;
-        const bool here = page == Page::kLanguage ? g_page >= Page::kLanguage : g_page == page;
-        lv_obj_t* b = button(side, text(entry.name), here, [page] { show(page); }, kSmall);
-        lv_obj_set_size(b, kMenuWidth - 16, 46);
-    }
+    column(side, 6, 2);
+    area(side, T::kAreaMonitor);
+    for (const Entry& entry : kMonitor) menu_item(side, entry);
+    area(side, T::kAreaSignal);
+    for (const Entry& entry : kSignal) menu_item(side, entry);
+    area(side, T::kAreaDevice);
+    for (const Entry& entry : kDevice) menu_item(side, entry);
 }
 
 void page_of(lv_obj_t* panel) {
@@ -913,6 +1106,9 @@ std::string fingerprint() {
     add(g_state.notice_reason);
     number(g_state.alarms.ok);
     number(static_cast<double>(g_state.alarms.active_total));
+    number(static_cast<int>(g_state.overall));
+    number(g_state.chain.ok && g_state.chain.simulated);
+    number(g_state.alarms.active.empty() ? -1 : static_cast<int>(g_state.alarms.active.front().severity));
     const auto chain = [&] {
         number(static_cast<int>(g_state.overall));
         number(g_state.chain.ok);
@@ -920,7 +1116,7 @@ std::string fingerprint() {
         number(static_cast<double>(g_state.chain.total));
         for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
             const Node& n = g_state.chain.nodes[i];
-            add(n.id + " " + n.rds_pi + " " + n.rds_ps + " " + level_line(n) + " " + packet_line(n));
+            add(n.id + " " + n.rds_pi + " " + n.rds_ps + " " + level_line(n) + " " + drift_line(n) + " " + packet_line(n));
             number(n.limiter_enabled * 2 + n.limiter_active);
             number(static_cast<int>(g_state.node_views[i]));
         }

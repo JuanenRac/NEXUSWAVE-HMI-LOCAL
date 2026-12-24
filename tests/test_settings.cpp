@@ -18,6 +18,8 @@ static int g_failed = 0;
 
 int main() {
     using namespace nexuswave;
+    // a new screen starts dark
+    CHECK(Settings{}.theme == kDefaultTheme && theme_of(Settings{}.theme).background < 0x202020);
     // nothing that changes the program is on by default, nor after a damaged record
     CHECK(!Settings{}.update_github && !Settings{}.update_package);
     CHECK(!settings_from_json("").update_github);
@@ -46,7 +48,7 @@ int main() {
     const Settings bad = settings_from_json(
         "{\"language\":8,\"theme\":-1,\"brightness\":0,\"server_host\":\"a/b\",\"server_port\":70000,\"read_token\":\"short\","
         "\"wifi_ssid\":\"x\",\"wifi_password\":\"123\",\"cable_address\":{\"fixed\":true,\"ip\":\"300.1.1.1\",\"mask\":\"255.0.0.0\"}}");
-    CHECK(bad.language == 0 && bad.theme == 0 && bad.brightness == 80);
+    CHECK(bad.language == 0 && bad.theme == kDefaultTheme && bad.brightness == 80);
     CHECK(bad.server_host.empty() && bad.server_port == kDefaultServerPort && bad.read_token.empty());
     CHECK(bad.wifi_ssid.empty() && !bad.cable_address.fixed);
 
@@ -54,7 +56,7 @@ int main() {
     CHECK(!valid_ipv4("1.2.3") && !valid_ipv4("1.2.3.4.5") && !valid_ipv4("1..2.3") && !valid_ipv4("1.2.3.4 ") && !valid_ipv4(""));
     CHECK(!valid_host("user@host") && !valid_host("host:80") && !valid_host("a b") && !valid_host("-x") && !valid_host(""));
 
-    CHECK(std::string(theme_of(0).name) == "NEXUSWAVE" && theme_of(99).accent == kThemes[0].accent);
+    CHECK(std::string(theme_of(0).name) == "NEXUSWAVE" && theme_of(99).accent == kThemes[kDefaultTheme].accent);
     for (std::size_t key = 0; key < static_cast<std::size_t>(T::kCount); ++key) {
         for (int language = 0; language < kLanguageCount; ++language) CHECK(tr(static_cast<T>(key), language)[0] != '\0');
     }

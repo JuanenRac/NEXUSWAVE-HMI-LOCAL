@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- New look of the screen: a top bar with the server, the chain, the alarms and the signed in account; a menu with icons by areas (monitoring, signal, equipment); cards and tiles for the readings, with a dash for a reading that is not there (pilot, deviation and MPX power are not published by the server). Screen simulator only, not run on a board.
+- Stop and start of the transmission and restart of a node are in a caution card apart from "Identify", and so is the restart of the screen. What each order needs and who may give it has not changed.
+- A new screen starts with the dark theme ("Deep blue"); the other four themes stay and a saved choice is kept.
+- README pictures (eight languages) drawn again by the screen simulator with made-up data; the extra theme picture now shows the light theme.
+
 ## [0.0.4] - Safer updates and operator screen
 
 ### Added

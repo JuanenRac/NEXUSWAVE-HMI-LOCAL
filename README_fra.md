@@ -130,10 +130,10 @@ Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter.
 <p align="center"><em>À propos. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-deep-blue.png" alt="État dans le thème Deep blue. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="État dans le thème clair NEXUSWAVE (l'écran démarre en sombre). Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
 </p>
 
-<p align="center"><em>État dans le thème Deep blue. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+<p align="center"><em>État dans le thème clair NEXUSWAVE (l'écran démarre en sombre). Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La page statique du panneau ouverte dans un navigateur. C'est une première version statique : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore." width="50%">
