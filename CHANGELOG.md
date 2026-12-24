@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.4] - Safer updates and operator screen
+
 ### Added
 
 - Password and token fields of the screen have a button that shows what is typed, and the Wi-Fi networks found by a search are listed with their signal strength. Screen simulator only, not run on a board.
