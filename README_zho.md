@@ -130,10 +130,10 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 <p align="center"><em>关于。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Deep blue 主题下的状态页面。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="浅色 NEXUSWAVE 主题下的状态页面（屏幕默认深色）。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
 </p>
 
-<p align="center"><em>Deep blue 主题下的状态页面。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+<p align="center"><em>浅色 NEXUSWAVE 主题下的状态页面（屏幕默认深色）。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="在浏览器中打开的静态面板页面。它只是骨架：没有数据进入，固件也尚未提供该页面。" width="50%">

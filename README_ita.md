@@ -130,10 +130,10 @@ Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. No
 <p align="center"><em>Informazioni. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Stato nel tema Deep blue. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="Stato nel tema chiaro NEXUSWAVE (lo schermo parte scuro). Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
 </p>
 
-<p align="center"><em>Stato nel tema Deep blue. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+<p align="center"><em>Stato nel tema chiaro NEXUSWAVE (lo schermo parte scuro). Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La pagina statica del pannello aperta in un browser. È una prima versione statica: non riceve dati e il firmware non la serve ancora." width="50%">

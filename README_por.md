@@ -130,10 +130,10 @@ Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não
 <p align="center"><em>Acerca de. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-deep-blue.png" alt="Estado no tema Deep blue. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="Estado no tema claro NEXUSWAVE (o ecrã começa escuro). Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
 </p>
 
-<p align="center"><em>Estado no tema Deep blue. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+<p align="center"><em>Estado no tema claro NEXUSWAVE (o ecrã começa escuro). Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="A página estática do painel aberta num navegador. É uma primeira versão estática: não recebe dados e o firmware ainda não a serve." width="50%">
