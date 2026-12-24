@@ -31,7 +31,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Où en est le projet :** version 0.0.3. Au-delà de l'ébauche, il y a de premières pièces qui fonctionnent, essayées seulement avec des tests automatiques sur PC ; les autres fonctions décrites ci-dessous sont prévues. Rien n'a été essayé sur du matériel réel.
+**Où en est le projet :** version 0.0.3. Pour l'instant, il y a de premières pièces qui fonctionnent, essayées seulement avec des tests automatiques sur PC ; les autres fonctions décrites ci-dessous sont prévues. Rien n'a été essayé sur du matériel réel.
 
 | | |
 |---|---|
@@ -136,10 +136,10 @@ Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter.
 <p align="center"><em>État dans le thème Deep blue. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/hmi-panel.png" alt="La page statique du panneau ouverte dans un navigateur. C'est une ébauche : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore." width="50%">
+  <img src="docs/screenshots/hmi-panel.png" alt="La page statique du panneau ouverte dans un navigateur. C'est une première version statique : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore." width="50%">
 </p>
 
-<p align="center"><em>La page statique du panneau ouverte dans un navigateur. C'est une ébauche : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore.</em></p>
+<p align="center"><em>La page statique du panneau ouverte dans un navigateur. C'est une première version statique : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore.</em></p>
 
 ## État du projet
 

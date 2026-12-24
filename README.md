@@ -31,7 +31,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Where it stands:** version 0.0.3. Beyond the skeleton there are first working pieces, tried only with automated tests on a PC; the rest of the features below are planned. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.3. So far there are first working pieces, tried only with automated tests on a PC; the rest of the features below are planned. Nothing has been tried on real hardware.
 
 | | |
 |---|---|
@@ -136,10 +136,10 @@ A small touch screen next to the equipment to see the state and operate it. It i
 <p align="center"><em>Status in the Deep blue theme. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/hmi-panel.png" alt="The static panel page opened in a browser. It is a skeleton: no data reaches it and the firmware does not serve it yet." width="50%">
+  <img src="docs/screenshots/hmi-panel.png" alt="The static panel page opened in a browser. It is a first static version: no data reaches it and the firmware does not serve it yet." width="50%">
 </p>
 
-<p align="center"><em>The static panel page opened in a browser. It is a skeleton: no data reaches it and the firmware does not serve it yet.</em></p>
+<p align="center"><em>The static panel page opened in a browser. It is a first static version: no data reaches it and the firmware does not serve it yet.</em></p>
 
 ## Project status
 
