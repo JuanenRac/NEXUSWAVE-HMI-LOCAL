@@ -8,16 +8,21 @@
 #include <strings.h>
 
 #include "esp_app_desc.h"
+#include "esp_attr.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
+#include "esp_system.h"
+#include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mbedtls/sha256.h"
+#include "ota_pace.hpp"
 #include "release_check.hpp"
 #include "sdkconfig.h"
+#include "update_confirm.hpp"
 
 namespace nexuswave::ota {
 namespace {
@@ -39,6 +44,17 @@ std::string to_hex(const unsigned char* bytes, std::size_t size) {
     return out;
 }
 
+RTC_NOINIT_ATTR ota_pace::Crumb g_crumb;   // the last step of an install, kept over a restart without power loss
+
+struct ChipHooks : ota_pace::Hooks {
+    void delay_ticks(std::uint32_t ticks) override { vTaskDelay(ticks); }
+    void feed() override {
+        // the watchdog of this task, when it is watched; the idle tasks, which the delay lets run, serve the one of the chip
+        if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();
+    }
+    void keep(const ota_pace::Crumb& crumb) override { g_crumb = crumb; }
+} g_hooks;
+
 // The write of one image into the slot that does not run.
 class Slot {
 public:
@@ -53,6 +69,7 @@ public:
         // each part of the slot is erased just before it is written: all of it at once keeps the flash busy for long
         if (esp_ota_begin(target_, OTA_WITH_SEQUENTIAL_WRITES, &handle_) != ESP_OK) return "ota_begin";
         writing_ = true;
+        pacer_.begin();
         mbedtls_sha256_init(&sha_);
         mbedtls_sha256_starts(&sha_, 0);
         return "";
@@ -63,9 +80,10 @@ public:
         if (total_ == 0 && static_cast<unsigned char>(data[0]) != 0xE9) return "image_invalid";
         if (total_ + size > target_->size) return "too_big";
         mbedtls_sha256_update(&sha_, reinterpret_cast<const unsigned char*>(data), size);
+        pacer_.writing();
         if (esp_ota_write(handle_, data, size) != ESP_OK) return "ota_write";
         total_ += size;
-        vTaskDelay(1);   // the flash stops the caches while it works: the screen and the radio get their turn
+        pacer_.written(size);   // the screen and the radio get their turn
         return "";
     }
 
@@ -76,11 +94,13 @@ public:
         mbedtls_sha256_finish(&sha_, digest);
         mbedtls_sha256_free(&sha_);
         writing_ = false;
+        pacer_.verifying();
         if (esp_ota_end(handle_) != ESP_OK) return spoil("image_invalid");
         esp_app_desc_t description{};
         if (esp_ota_get_partition_description(target_, &description) != ESP_OK) return spoil("image_invalid");
         const std::string refusal = image_refusal(signature_, to_hex(digest, sizeof digest), description.project_name, description.version);
         if (!refusal.empty()) return spoil(refusal);
+        pacer_.ended();
         g_ready = target_;
         return "";
     }
@@ -96,6 +116,7 @@ private:
 
     // A refused image does not stay able to start: its first sector (the header) is erased. The slot is never the one that runs.
     std::string spoil(const std::string& reason) {
+        pacer_.ended();   // the install ended by itself: nothing to tell at the next start
         if (esp_partition_erase_range(target_, 0, target_->erase_size) != ESP_OK) ESP_LOGE(TAG, "the refused image could not be erased");
         return reason;
     }
@@ -106,6 +127,7 @@ private:
     mbedtls_sha256_context sha_{};
     bool writing_ = false;
     std::size_t total_ = 0;
+    ota_pace::Pacer pacer_{g_hooks, CONFIG_NW_OTA_PAUSE_MS, configTICK_RATE_HZ};
 };
 
 // The HTTP client gives the headers of an answer only to its event handler: the "Location" of a redirect is caught here.
@@ -265,12 +287,32 @@ std::string activate() {
     return esp_ota_set_boot_partition(target) == ESP_OK ? "" : "ota_boot";
 }
 
-void confirm_running_image() {
+bool judge_running_image(bool needs_address, bool has_address, std::uint32_t up_s) {
     esp_ota_img_states_t state;
-    if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY) {
-        ESP_LOGI(TAG, "the new image is kept");
-        esp_ota_mark_app_valid_cancel_rollback();
+    const bool pending = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY;
+    switch (update_confirm::judge({pending, needs_address, has_address, up_s}, CONFIG_NW_OTA_CONFIRM_DEADLINE_S)) {
+        case update_confirm::Verdict::kNothing: return true;
+        case update_confirm::Verdict::kWait: return false;
+        case update_confirm::Verdict::kKeep:
+            ESP_LOGI(TAG, "the new image is kept");
+            return esp_ota_mark_app_valid_cancel_rollback() == ESP_OK;
+        case update_confirm::Verdict::kGoBack: {
+            ESP_LOGE(TAG, "no address after %u s: going back to the previous image", static_cast<unsigned>(up_s));
+            const esp_err_t error = esp_ota_mark_app_invalid_rollback_and_reboot();   // returns only when it could not
+            ESP_LOGE(TAG, "there is no previous image to go back to (%s): this one stays", esp_err_to_name(error));
+            return esp_ota_mark_app_valid_cancel_rollback() == ESP_OK;
+        }
     }
+    return false;
+}
+
+std::string take_trail() {
+    const ota_pace::Crumb crumb = g_crumb;
+    g_crumb = ota_pace::Crumb{};
+    if (esp_reset_reason() == ESP_RST_POWERON) return "";   // the memory holds nothing after a power cut
+    const std::string trail = ota_pace::describe(crumb);
+    if (!trail.empty()) ESP_LOGW(TAG, "the last update was cut by a restart: %s", trail.c_str());
+    return trail;
 }
 
 }  // namespace nexuswave::ota

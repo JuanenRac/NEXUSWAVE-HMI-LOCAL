@@ -42,6 +42,7 @@ struct State {
     std::string update_version;
     std::string update_reason;   // the short word of a refusal, shown as it is
     int update_percent = 0;
+    std::string update_trace;    // what an update that a restart cut had reached, "" when none was
     bool window_open = false;
     std::string window_code;
     std::uint32_t window_seconds = 0;

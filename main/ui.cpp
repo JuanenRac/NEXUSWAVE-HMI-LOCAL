@@ -147,6 +147,18 @@ void on_field(lv_event_t* e) {
     }
 }
 
+lv_obj_t* row(lv_obj_t* parent, int gap = 14) {
+    lv_obj_t* o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_size(o, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(o, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_column(o, gap, 0);
+    lv_obj_set_style_pad_row(o, gap, 0);
+    return o;
+}
+
+constexpr int kEyeWidth = 52;
+
 // A label and under it a one-line field.
 void field(lv_obj_t* parent, T name, const std::string& value, int width, bool secret, std::uint32_t max, std::function<void(const char*)> changed) {
     lv_obj_t* holder = lv_obj_create(parent);
@@ -167,16 +179,22 @@ void field(lv_obj_t* parent, T name, const std::string& value, int width, bool s
     lv_obj_set_style_border_color(area, color(theme().border), 0);
     Field* stored = new Field{std::move(changed)};
     lv_obj_add_event_cb(area, on_field, LV_EVENT_ALL, stored);
-}
-
-lv_obj_t* row(lv_obj_t* parent, int gap = 14) {
-    lv_obj_t* o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(o, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_column(o, gap, 0);
-    lv_obj_set_style_pad_row(o, gap, 0);
-    return o;
+    if (!secret) return;
+    // a button that shows what is typed, and hides it again
+    lv_obj_set_width(area, width - kEyeWidth - 6);
+    lv_obj_update_layout(area);
+    lv_obj_t* line = row(holder, 6);
+    lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+    lv_obj_set_parent(area, line);
+    lv_obj_t* eye = button(line, LV_SYMBOL_EYE_OPEN, false, [area] {
+        const bool hidden = !lv_textarea_get_password_mode(area);
+        lv_textarea_set_password_mode(area, hidden);
+    }, kSmall);
+    lv_obj_set_size(eye, kEyeWidth, lv_obj_get_height(area));
+    lv_obj_set_style_pad_all(eye, 0, 0);
+    lv_obj_t* symbol = lv_obj_get_child(eye, 0);
+    lv_obj_set_style_text_font(symbol, &lv_font_montserrat_24, 0);
+    lv_obj_center(symbol);
 }
 
 void column(lv_obj_t* o, int padding, int gap) {
@@ -663,7 +681,7 @@ void network_page(lv_obj_t* panel) {
         if (g_state.networks.empty()) label(found, text(T::kNoNetworks), kSmall, theme().muted);
         for (std::size_t i = 0; i < g_state.networks.size() && i < 6; ++i) {
             const std::string name = g_state.networks[i].name;
-            button(found, name, name == g_draft.wifi_ssid, [name] {
+            button(found, name + "  " + std::to_string(g_state.networks[i].rssi) + " dBm", name == g_draft.wifi_ssid, [name] {
                 g_draft.wifi_ssid = name;
                 redraw_later();
             }, kSmall);
@@ -756,6 +774,8 @@ void updates_page(lv_obj_t* panel) {
             }, kSmall);
         }
     }
+
+    if (!g_state.update_trace.empty()) wrapped(panel, std::string(text(T::kUpdateCut)) + " (" + g_state.update_trace + ")", kSmall, theme().warning, 720);
 
     switch (g_state.update) {
         case Update::kIdle: break;
@@ -948,7 +968,7 @@ std::string fingerprint() {
         case Page::kServer:
         case Page::kAbout: add(g_state.server_version); break;
         case Page::kUpdates:
-            add(g_state.cable_address + g_state.wifi_address + g_state.update_version + g_state.update_reason + g_state.window_code);
+            add(g_state.cable_address + g_state.wifi_address + g_state.update_version + g_state.update_reason + g_state.update_trace + g_state.window_code);
             number(static_cast<int>(g_state.update));
             number(g_state.update_percent);
             number(g_state.window_open);

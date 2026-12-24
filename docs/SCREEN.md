@@ -17,7 +17,9 @@ A menu on the left, one page at a time:
 | Network | Wi-Fi and fixed addresses of the screen | |
 | System | The screen, the server and, for an administrator or technician, the figures of the server machine | restart the screen |
 | Updates | Updates of the screen (below) | install |
-| Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; the main one is white, silver and blue) and brightness, server, operator, about | |
+| Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; the main one is white, silver and blue) and brightness, server, operator, about |
+
+Password and token fields have a button that shows what is typed. The networks found by a search are listed with their signal strength. |
 
 Figures come from `GET /api/v1/chain`, `info`, `nodes`, `alarms`, and with a signed in operator `commands` and `system`, with the read token when one is set. An answer that does not follow the contract shows as no data. Simulated values are marked as such. Long lists are cut to what fits (32 active alarms, 30 history entries, 64 nodes, 8 orders) and the page says how many more there are.
 
@@ -35,7 +37,9 @@ An operator account may do everything on these pages but restart a node, which i
 
 ## Updates
 
-Both ways are **off** until they are switched on on the Updates page. Only an image with a valid `.sig.json` is installed: Ed25519 over the component (which names the board), the version and the SHA-256, with the public key in `core/update_trust.hpp`. The image must be this program, for this board and newer than the one that runs. Installing needs two touches. A new image is kept after one minute of running; if it restarts before that, the previous one comes back.
+Both ways are **off** until they are switched on on the Updates page. Only an image with a valid `.sig.json` is installed: Ed25519 over the component (which names the board), the version and the SHA-256, with the public key in `core/update_trust.hpp`. The image must be this program, for this board and newer than the one that runs. Installing needs two touches. A new image is kept after one minute of running and, when a network or a server is set up, once the cable or Wi-Fi has an address; with none after 5 minutes (a build option), or if it restarts before being kept, the previous one comes back.
+
+While an image is written the screen pauses after every block (a build option, 20 ms) so that the radio and the drawing keep running. If a restart cuts an update, the Updates page says at which step and byte it stopped, until the next restart.
 
 * **From GitHub:** "Check now" asks for the latest release of this repository and downloads `nexuswave-hmi-local-X.Y.Z-<board>.bin` and its `.sig.json`.
 * **From a package sent to the screen:** "Receive a package" opens a web page on the screen for five minutes, protected by a six-digit code shown on the glass. Send the `.bin` and its `.sig.json` there, then confirm on the screen. The page is plain HTTP: the code only limits who may try, the signature decides.

@@ -245,6 +245,12 @@ int main(int argc, char** argv) {
         ui::update(state);
         ui::show(ui::Page::kUpdates);
         picture(directory, prefix + "updates-open");
+        state.update = ui::Update::kIdle;
+        state.window_open = false;
+        state.update_trace = "write, 1310720 bytes, block 320";
+        ui::update(state);
+        picture(directory, prefix + "updates-cut");
+        state.update_trace.clear();
         state.settings.update_github = state.settings.update_package = false;
         state.window_open = false;
         state.update = ui::Update::kIdle;
