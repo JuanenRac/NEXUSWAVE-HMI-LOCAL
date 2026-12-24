@@ -25,7 +25,7 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Test | 23 (`ctest`, `unittest`) |
+| Test | 24 (`ctest`, `unittest`) |
 
 ## Panoramica
 
@@ -50,6 +50,18 @@ Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. No
 </p>
 
 <p align="center"><em>Stato della catena audio. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-graph.png" alt="L'ultimo minuto del livello audio, sotto i nodi nella pagina Stato. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>L'ultimo minuto del livello audio, sotto i nodi nella pagina Stato. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-offline.png" alt="Cosa mostra lo schermo quando il server non risponde. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+</p>
+
+<p align="center"><em>Cosa mostra lo schermo quando il server non risponde. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio di ogni nodo. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
@@ -130,10 +142,10 @@ Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. No
 <p align="center"><em>Informazioni. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-light.png" alt="Stato nel tema chiaro NEXUSWAVE (lo schermo parte scuro). Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
+  <img src="docs/screenshots/screen-status-dark.png" alt="Stato nel tema scuro «Deep blue» (lo schermo parte in bianco, argento e blu). Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
 </p>
 
-<p align="center"><em>Stato nel tema chiaro NEXUSWAVE (lo schermo parte scuro). Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+<p align="center"><em>Stato nel tema scuro «Deep blue» (lo schermo parte in bianco, argento e blu). Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La pagina statica del pannello aperta in un browser. È una prima versione statica: non riceve dati e il firmware non la serve ancora." width="50%">

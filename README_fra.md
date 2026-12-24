@@ -25,7 +25,7 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 23 (`ctest`, `unittest`) |
+| Tests | 24 (`ctest`, `unittest`) |
 
 ## Vue d'ensemble
 
@@ -50,6 +50,18 @@ Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter.
 </p>
 
 <p align="center"><em>État de la chaîne audio. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-graph.png" alt="La dernière minute du niveau audio, sous les nœuds de la page État. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>La dernière minute du niveau audio, sous les nœuds de la page État. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-offline.png" alt="Ce que montre l'écran quand le serveur ne répond pas. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+</p>
+
+<p align="center"><em>Ce que montre l'écran quand le serveur ne répond pas. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio de chaque nœud. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
@@ -130,10 +142,10 @@ Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter.
 <p align="center"><em>À propos. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-light.png" alt="État dans le thème clair NEXUSWAVE (l'écran démarre en sombre). Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
+  <img src="docs/screenshots/screen-status-dark.png" alt="État dans le thème sombre « Deep blue » (l'écran démarre en blanc, argent et bleu). Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
 </p>
 
-<p align="center"><em>État dans le thème clair NEXUSWAVE (l'écran démarre en sombre). Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+<p align="center"><em>État dans le thème sombre « Deep blue » (l'écran démarre en blanc, argent et bleu). Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La page statique du panneau ouverte dans un navigateur. C'est une première version statique : aucune donnée ne lui parvient et le micrologiciel ne la sert pas encore." width="50%">

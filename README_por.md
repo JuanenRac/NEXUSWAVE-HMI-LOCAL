@@ -25,7 +25,7 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Testes | 23 (`ctest`, `unittest`) |
+| Testes | 24 (`ctest`, `unittest`) |
 
 ## Resumo
 
@@ -50,6 +50,18 @@ Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não
 </p>
 
 <p align="center"><em>Estado da cadeia de áudio. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-graph.png" alt="O último minuto do nível de áudio, por baixo dos nós na página Estado. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>O último minuto do nível de áudio, por baixo dos nós na página Estado. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-offline.png" alt="O que o ecrã mostra quando o servidor não responde. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+</p>
+
+<p align="center"><em>O que o ecrã mostra quando o servidor não responde. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Áudio de cada nó. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
@@ -130,10 +142,10 @@ Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não
 <p align="center"><em>Acerca de. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-light.png" alt="Estado no tema claro NEXUSWAVE (o ecrã começa escuro). Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
+  <img src="docs/screenshots/screen-status-dark.png" alt="Estado no tema escuro «Deep blue» (o ecrã começa no branco, prata e azul). Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
 </p>
 
-<p align="center"><em>Estado no tema claro NEXUSWAVE (o ecrã começa escuro). Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+<p align="center"><em>Estado no tema escuro «Deep blue» (o ecrã começa no branco, prata e azul). Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="A página estática do painel aberta num navegador. É uma primeira versão estática: não recebe dados e o firmware ainda não a serve." width="50%">

@@ -25,7 +25,7 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| 测试 | 23 (`ctest`, `unittest`) |
+| 测试 | 24 (`ctest`, `unittest`) |
 
 ## 概述
 
@@ -50,6 +50,18 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 </p>
 
 <p align="center"><em>音频链状态。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-graph.png" alt="状态页面节点下方的最近一分钟音频电平。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>状态页面节点下方的最近一分钟音频电平。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-offline.png" alt="服务器无响应时屏幕显示的内容。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+</p>
+
+<p align="center"><em>服务器无响应时屏幕显示的内容。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="各节点的音频。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
@@ -130,10 +142,10 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 <p align="center"><em>关于。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-light.png" alt="浅色 NEXUSWAVE 主题下的状态页面（屏幕默认深色）。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
+  <img src="docs/screenshots/screen-status-dark.png" alt="深色主题“Deep blue”下的状态页面（屏幕默认白、银、蓝配色）。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
 </p>
 
-<p align="center"><em>浅色 NEXUSWAVE 主题下的状态页面（屏幕默认深色）。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+<p align="center"><em>深色主题“Deep blue”下的状态页面（屏幕默认白、银、蓝配色）。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="在浏览器中打开的静态面板页面。它只是骨架：没有数据进入，固件也尚未提供该页面。" width="50%">
