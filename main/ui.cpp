@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <map>
 #include <utility>
 
 #include "confirm_action.hpp"
@@ -45,6 +46,60 @@ lv_obj_t* g_panel = nullptr;             // the scrolling part of the page
 Page g_panel_page = Page::kStatus;
 
 void draw();
+
+// ---- the state of the level meters; it lives apart from the widgets, which a redraw deletes ----
+constexpr std::uint32_t kMeterFrameMs = 40;
+constexpr std::uint32_t kClipHeldMs = 1500;
+constexpr std::uint32_t kSilver = 0xB9C4D4, kWell = 0x060D1C, kHoldMark = 0xF4F7FC;
+
+struct Has {
+    bool input = false, mpx = false;
+};
+
+struct MeterView {
+    lv_obj_t* bar = nullptr;
+    lv_obj_t* value = nullptr;   // the figure, or nullptr
+    std::string node;
+    Channel channel = Channel::kLeft;
+    bool vertical = true;
+    int segments = 36;
+    int lit = 0, crest = 0, held = -1;
+    Zone zone = Zone::kOk;
+};
+
+enum class Lamp { kSimulated, kSilence, kClip, kNoData };
+struct LampView {
+    lv_obj_t* obj;
+    std::string node;
+    Lamp lamp;
+};
+
+struct Movement {
+    Needle body, crest;
+    std::uint32_t at = 0;
+};
+
+MeterFeed g_feed;
+std::map<std::string, Has> g_has;   // what each node has reported since the server was set
+bool g_without_meters = false;      // the server answered and had none
+std::vector<MeterView*> g_meters;
+std::vector<LampView> g_lamps;
+std::map<std::string, Movement> g_movement;
+std::map<std::string, std::uint32_t> g_clip_until;
+std::uint32_t g_redraws = 0;
+
+Has has_of(const std::string& node) {
+    const auto found = g_has.find(node);
+    return found == g_has.end() ? Has{} : found->second;
+}
+
+void forget_meters() {
+    g_feed.clear();
+    g_has.clear();
+    g_without_meters = false;
+    g_movement.clear();
+    g_clip_until.clear();
+}
 
 const Theme& theme() { return theme_of(g_state.settings.theme); }
 int language() { return g_state.settings.language; }
@@ -442,6 +497,246 @@ void level_bar(lv_obj_t* parent, double dbfs) {
     lv_obj_set_style_bg_color(bar, color(dbfs > -3.0 ? theme().warning : theme().accent), LV_PART_INDICATOR);
 }
 
+// ---- level meters ----
+std::uint32_t zone_color(Zone zone) { return zone == Zone::kOk ? 0x35D07F : zone == Zone::kWarn ? 0xFFC043 : 0xFF4D5E; }
+
+// One bar, drawn in segments: the unlit ones faint, the solid level, the peak above it at half strength and the held mark.
+void paint_meter(lv_event_t* e) {
+    const MeterView& view = *static_cast<const MeterView*>(lv_event_get_user_data(e));
+    lv_layer_t* layer = lv_event_get_layer(e);
+    lv_area_t at;
+    lv_obj_get_coords(view.bar, &at);
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_color = color(kWell);
+    dsc.bg_opa = LV_OPA_COVER;
+    dsc.border_color = color(kSilver);
+    dsc.border_width = 1;
+    dsc.radius = 3;
+    lv_draw_rect(layer, &dsc, &at);
+    dsc.border_width = 0;
+    dsc.radius = 0;
+    const Scale& scale = scale_of(view.channel);
+    const int length = (view.vertical ? lv_area_get_height(&at) : lv_area_get_width(&at)) - 4;
+    for (int i = 0; i < view.segments; ++i) {
+        const int from = i * length / view.segments;
+        const int to = std::max(from + 1, (i + 1) * length / view.segments - 1);
+        const double middle = scale.min + (scale.max - scale.min) * (i + 0.5) / view.segments;
+        const std::uint32_t ink = zone_color(scale.target && i < view.crest ? view.zone : zone_of(scale, middle));
+        const std::uint8_t strength = i == view.held ? 255 : i < view.lit ? 255 : i < view.crest ? 128 : 40;
+        dsc.bg_color = i == view.held ? color(kHoldMark) : lv_color_mix(color(ink), color(kWell), strength);
+        lv_area_t segment = at;
+        if (view.vertical) {
+            segment.x1 += 3;
+            segment.x2 -= 3;
+            segment.y2 = at.y2 - 2 - from;
+            segment.y1 = at.y2 - 1 - to;
+        } else {
+            segment.y1 += 2;
+            segment.y2 -= 2;
+            segment.x1 = at.x1 + 2 + from;
+            segment.x2 = at.x1 + 1 + to;
+        }
+        lv_draw_rect(layer, &dsc, &segment);
+    }
+}
+
+void meter_gone(lv_event_t* e) {
+    MeterView* view = static_cast<MeterView*>(lv_event_get_user_data(e));
+    g_meters.erase(std::remove(g_meters.begin(), g_meters.end(), view), g_meters.end());
+    delete view;
+}
+
+MeterView* meter_bar(lv_obj_t* parent, const std::string& node, Channel channel, bool vertical, int width, int height) {
+    MeterView* view = new MeterView;
+    view->bar = plain(parent);
+    view->node = node;
+    view->channel = channel;
+    view->vertical = vertical;
+    view->segments = std::min(36, std::max(8, (vertical ? height : width) / 5));
+    lv_obj_set_size(view->bar, width, height);
+    lv_obj_add_event_cb(view->bar, paint_meter, LV_EVENT_DRAW_MAIN, view);
+    lv_obj_add_event_cb(view->bar, meter_gone, LV_EVENT_DELETE, view);
+    g_meters.push_back(view);
+    return view;
+}
+
+constexpr int kColumnWidth = 92;
+constexpr int kBarHeight = 190;
+constexpr int kColumnHeight = kBarHeight + 92;
+
+// A tall meter with its scale beside it and its name, figure and unit under it.
+void meter_column(lv_obj_t* parent, const std::string& node, const std::string& name, Channel channel) {
+    lv_obj_t* o = plain(parent);
+    lv_obj_set_size(o, kColumnWidth, kColumnHeight);
+    MeterView* view = meter_bar(o, node, channel, true, 30, kBarHeight);
+    lv_obj_set_pos(view->bar, 12, 8);
+    const Scale& scale = scale_of(channel);
+    static constexpr double kAudioTicks[] = {0, -6, -12, -18, -30, -40, -50, -60};
+    static constexpr double kDeviationTicks[] = {0, 25, 50, 75, 100};
+    static constexpr double kPilotTicks[] = {0, 4, 8, 10, 12};
+    static constexpr double kRdsTicks[] = {0, 2, 4, 6, 8, 10};
+    const double* ticks = kAudioTicks;
+    int count = 8;
+    if (channel == Channel::kDeviation) ticks = kDeviationTicks, count = 5;
+    if (channel == Channel::kPilot) ticks = kPilotTicks, count = 5;
+    if (channel == Channel::kRds) ticks = kRdsTicks, count = 6;
+    for (int i = 0; i < count; ++i) {
+        lv_obj_t* tick = label(o, number("%.0f", ticks[i]), kSmall, theme().muted);
+        lv_obj_set_style_text_font(tick, &lv_font_montserrat_14, 0);
+        lv_obj_set_pos(tick, 46, 8 + static_cast<int>((1.0 - position(scale, ticks[i])) * (kBarHeight - 4)) - 6);
+    }
+    const auto line = [o](lv_obj_t* text_of, int y) {
+        lv_obj_set_width(text_of, kColumnWidth);
+        lv_obj_set_style_text_align(text_of, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(text_of, 0, y);
+    };
+    lv_obj_t* caption = clipped(o, name, kSmall, theme().text, kColumnWidth);
+    line(caption, kBarHeight + 14);
+    view->value = label(o, kDash, kMedium, theme().text);
+    line(view->value, kBarHeight + 38);
+    line(label(o, scale.unit, kSmall, theme().muted), kBarHeight + 68);
+}
+
+// A lying meter in one line: its name, the bar and the figure with its unit.
+void meter_row(lv_obj_t* parent, const std::string& node, const std::string& name, Channel channel, int width) {
+    constexpr int kName = 96, kFigure = 112;
+    lv_obj_t* o = plain(parent);
+    lv_obj_set_size(o, width, 24);
+    lv_obj_t* caption = clipped(o, name, kSmall, theme().muted, kName - 6);
+    lv_obj_align(caption, LV_ALIGN_LEFT_MID, 0, 0);
+    MeterView* view = meter_bar(o, node, channel, false, width - kName - kFigure - 6, 16);
+    lv_obj_align(view->bar, LV_ALIGN_LEFT_MID, kName, 0);
+    view->value = label(o, kDash, kSmall, theme().text);
+    lv_obj_set_width(view->value, kFigure);
+    lv_obj_set_style_text_align(view->value, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(view->value, LV_ALIGN_RIGHT_MID, 0, 0);
+}
+
+// The silver framed, blue tinted ground that the tall meters stand on.
+lv_obj_t* meter_bank(lv_obj_t* parent, int columns) {
+    lv_obj_t* o = box(parent, theme().card, true);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(o, columns * kColumnWidth + (columns - 1) * 4 + 18, kColumnHeight + 10);
+    lv_obj_set_style_bg_color(o, lv_color_mix(color(theme().accent), color(theme().card), 48), 0);
+    lv_obj_set_style_bg_grad_color(o, color(theme().card), 0);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_border_color(o, color(kSilver), 0);
+    lv_obj_set_style_radius(o, 12, 0);
+    lv_obj_set_flex_flow(o, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_all(o, 4, 0);
+    lv_obj_set_style_pad_left(o, 8, 0);
+    lv_obj_set_style_pad_column(o, 4, 0);
+    return o;
+}
+
+// Marks that come and go with the readings of a node: made up, silent, clipping, or nothing current.
+void node_lamps(lv_obj_t* head, const std::string& node) {
+    const auto add = [head, &node](Lamp lamp, T words, std::uint32_t mark) {
+        lv_obj_t* o = chip(head, text(words), mark, theme().text, theme().card);
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+        g_lamps.push_back({o, node, lamp});
+    };
+    add(Lamp::kSimulated, T::kSimulated, theme().warning);
+    add(Lamp::kSilence, T::kSilence, theme().warning);
+    add(Lamp::kClip, T::kClip, theme().bad);
+    add(Lamp::kNoData, T::kChainNoData, theme().muted);
+}
+
+// Moves every bar on the glass one step; only the bars that changed are painted again.
+void animate_meters() {
+    const std::uint32_t now = lv_tick_get();
+    const bool live = g_state.link == Link::kOk;
+    for (MeterView* view : g_meters) {
+        const NodeMeters* node = live ? g_feed.current(view->node, now) : nullptr;
+        const Reading reading = reading_of(node, view->channel);
+        const Scale& scale = scale_of(view->channel);
+        Movement& movement = g_movement[view->node + "|" + std::to_string(static_cast<int>(view->channel))];
+        if (!std::isfinite(reading.peak)) {
+            movement = Movement{};   // what is not there is not left falling on the glass
+            movement.at = now;
+        } else if (movement.at != now) {
+            const std::uint32_t elapsed = std::min<std::uint32_t>(now - movement.at, 1000u);
+            movement.at = now;
+            movement.body.shown = fall_or_rise(movement.body.shown, position(scale, reading.value), elapsed);
+            movement.crest.shown = fall_or_rise(movement.crest.shown, position(scale, reading.peak), elapsed);
+            hold(movement.crest, position(scale, reading.peak), now, elapsed);
+        }
+        const int lit = static_cast<int>(std::lround(movement.body.shown * view->segments));
+        const int crest = static_cast<int>(std::lround(movement.crest.shown * view->segments));
+        const int held = movement.crest.held > 0 ? std::max(0, static_cast<int>(std::lround(movement.crest.held * view->segments)) - 1) : -1;
+        const Zone zone = std::isfinite(reading.peak) ? zone_of(scale, reading.peak) : Zone::kOk;
+        if (lit != view->lit || crest != view->crest || held != view->held || zone != view->zone) {
+            view->lit = lit;
+            view->crest = crest;
+            view->held = held;
+            view->zone = zone;
+            lv_obj_invalidate(view->bar);
+        }
+        if (view->value == nullptr) continue;
+        std::string words = kDash;
+        if (std::isfinite(reading.peak)) {
+            words = number("%.1f", reading.peak);
+            if (!view->vertical) words += std::string(" ") + scale.unit;
+        }
+        if (words != lv_label_get_text(view->value)) {
+            lv_label_set_text(view->value, words.c_str());
+            const bool over = std::isfinite(reading.peak) && zone == Zone::kOver;
+            lv_obj_set_style_text_color(view->value, color(over ? theme().bad : theme().text), 0);
+        }
+    }
+    for (const LampView& lamp : g_lamps) {
+        const NodeMeters* node = live ? g_feed.current(lamp.node, now) : nullptr;
+        bool on = false;
+        switch (lamp.lamp) {
+            case Lamp::kSimulated: on = node != nullptr && node->simulated; break;
+            case Lamp::kSilence: on = node != nullptr && node->silence; break;
+            case Lamp::kClip: {
+                const auto until = g_clip_until.find(lamp.node);
+                on = node != nullptr && until != g_clip_until.end() && now < until->second;
+                break;
+            }
+            case Lamp::kNoData: {
+                const Has has = has_of(lamp.node);
+                on = (has.input || has.mpx) && node == nullptr;
+                break;
+            }
+        }
+        if (on == lv_obj_has_flag(lamp.obj, LV_OBJ_FLAG_HIDDEN)) {
+            if (on) lv_obj_remove_flag(lamp.obj, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(lamp.obj, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+// The small L and R of the bar on top, on every page: the first node of the chain that reports its input, named.
+void header_meter(lv_obj_t* parent) {
+    if (g_state.link != Link::kOk) return;
+    for (const Node& node : g_state.chain.nodes) {
+        if (!has_of(node.id).input) continue;
+        constexpr int kWide = 120;
+        lv_obj_t* o = plain(parent);
+        lv_obj_set_size(o, kWide, 48);
+        const bool made_up = g_state.chain.simulated;
+        clipped(o, made_up ? std::string(text(T::kSimulated)) : node.id, kSmall, made_up ? theme().warning : theme().header_text, kWide);
+        lv_obj_t* left = meter_bar(o, node.id, Channel::kLeft, false, kWide, 10)->bar;
+        lv_obj_set_pos(left, 0, 25);
+        lv_obj_t* right = meter_bar(o, node.id, Channel::kRight, false, kWide, 10)->bar;
+        lv_obj_set_pos(right, 0, 37);
+        return;
+    }
+}
+
+// The lying input and deviation meters of a node, for the cards that are not about the signal alone.
+void meter_lines(lv_obj_t* parent, const std::string& node, int width) {
+    const Has has = has_of(node);
+    if (has.input) {
+        meter_row(parent, node, "L", Channel::kLeft, width);
+        meter_row(parent, node, "R", Channel::kRight, width);
+    }
+    if (has.mpx) meter_row(parent, node, text(T::kDeviation), Channel::kDeviation, width);
+}
+
 // ---- orders ----
 // A card of its own, edged in the colour of a fault, for what must not be touched by the way.
 lv_obj_t* caution_card(lv_obj_t* panel) {
@@ -521,6 +816,8 @@ void status_page(lv_obj_t* panel) {
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
         lv_obj_t* o = node_card(grid, i, kHalf);
+        node_lamps(lv_obj_get_child(o, 0), node.id);
+        meter_lines(o, node.id, kHalfInner);
         lv_obj_t* readings = tiles(o);
         tile(readings, text(T::kLevel), level_line(node), (kHalfInner - 8) / 2, 74);
         tile(readings, text(T::kDrift), drift_line(node), (kHalfInner - 8) / 2, 74);
@@ -533,9 +830,31 @@ void status_page(lv_obj_t* panel) {
 void audio_page(lv_obj_t* panel) {
     title(panel, T::kAudio);
     if (!chain_list(panel)) return;
+    if (g_without_meters) note(panel, T::kNoMeters);
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
         lv_obj_t* o = node_card(panel, i);
+        node_lamps(lv_obj_get_child(o, 0), node.id);
+        if (has_of(node.id).input) {
+            lv_obj_t* side = row(o, 8);
+            lv_obj_set_flex_flow(side, LV_FLEX_FLOW_ROW);
+            lv_obj_t* bank = meter_bank(side, 2);
+            meter_column(bank, node.id, "L", Channel::kLeft);
+            meter_column(bank, node.id, "R", Channel::kRight);
+            lv_obj_t* figures = plain(side);
+            constexpr int kWide = kInnerWidth - 6 - (2 * kColumnWidth + 22) - 8;
+            constexpr int kHalfWide = (kWide - 8) / 2;
+            lv_obj_set_size(figures, kWide, LV_SIZE_CONTENT);
+            lv_obj_set_flex_flow(figures, LV_FLEX_FLOW_ROW_WRAP);
+            lv_obj_set_style_pad_column(figures, 8, 0);
+            lv_obj_set_style_pad_row(figures, 8, 0);
+            tile(figures, text(T::kLevel), level_line(node), kHalfWide, 74);
+            tile(figures, text(T::kDrift), drift_line(node), kHalfWide, 74);
+            tile(figures, text(T::kReceived), number("%.0f", node.received), kHalfWide, 74);
+            tile(figures, text(T::kLost), number("%.0f", node.lost), kHalfWide, 74);
+            tile(figures, text(T::kReordered), number("%.0f", node.reordered), kHalfWide, 74);
+            continue;
+        }
         level_bar(o, node.level_dbfs);
         lv_obj_t* readings = tiles(o);
         tile(readings, text(T::kLevel), level_line(node), 150, 74);
@@ -555,10 +874,28 @@ void mpx_page(lv_obj_t* panel) {
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
         lv_obj_t* o = node_card(panel, i);
+        node_lamps(lv_obj_get_child(o, 0), node.id);
+        if (has_of(node.id).mpx) {
+            lv_obj_t* side = row(o, 8);
+            lv_obj_set_flex_flow(side, LV_FLEX_FLOW_ROW);
+            lv_obj_t* bank = meter_bank(side, 3);
+            meter_column(bank, node.id, text(T::kDeviation), Channel::kDeviation);
+            meter_column(bank, node.id, text(T::kPilot), Channel::kPilot);
+            meter_column(bank, node.id, "RDS", Channel::kRds);
+            lv_obj_t* figures = plain(side);
+            constexpr int kWide = kInnerWidth - 6 - (3 * kColumnWidth + 26) - 8;
+            lv_obj_set_size(figures, kWide, LV_SIZE_CONTENT);
+            lv_obj_set_flex_flow(figures, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_style_pad_row(figures, 8, 0);
+            tile(figures, text(T::kLevel), level_line(node), kWide, 74);
+            tile(figures, text(T::kMpxPower), kDash, kWide, 74);
+            limiter_line(figures, node);
+            continue;
+        }
         level_bar(o, node.level_dbfs);
         lv_obj_t* readings = tiles(o);
         tile(readings, text(T::kLevel), level_line(node), kTile, 74);
-        // the server publishes none of these: they stay a dash, never a made-up figure
+        // without meter readings these are not published: they stay a dash, never a made-up figure
         for (const T name : {T::kPilot, T::kDeviation, T::kMpxPower}) tile(readings, text(name), kDash, kTile, 74);
         limiter_line(o, node);
     }
@@ -575,6 +912,10 @@ void rds_page(lv_obj_t* panel) {
         lv_obj_t* readings = tiles(o);
         tile(readings, "PI", node.rds_pi, 200, 86, kLarge);
         tile(readings, "PS", node.rds_ps, kInnerWidth - 6 - 208, 86, kLarge);
+        if (has_of(node.id).mpx) {
+            node_lamps(lv_obj_get_child(o, 0), node.id);
+            meter_row(o, node.id, "RDS", Channel::kRds, kInnerWidth - 6);
+        }
     }
     more_nodes(panel);
 }
@@ -614,6 +955,8 @@ void transmitter_page(lv_obj_t* panel) {
             label(head, chosen->id, kMedium, theme().text);
             chip(head, text(chosen->online ? T::kOnline : T::kOffline), chosen->online ? theme().good : theme().muted, theme().text, theme().card);
             card_line(o, std::string(text(T::kLastMessage)) + "  " + utc(chosen->last_seen_ms), theme().muted);
+            node_lamps(head, chosen->id);
+            meter_lines(o, chosen->id, kInnerWidth - 6);
             if (open) {
                 lv_obj_t* first = row(o, 12);
                 order_button(first, T::kIdentify, {OrderKind::kIdentify, chosen->id, ""});
@@ -754,6 +1097,7 @@ void header(lv_obj_t* screen) {
     lv_obj_set_flex_align(right, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(right, 10, 0);
     lv_obj_align(right, LV_ALIGN_RIGHT_MID, -12, 0);
+    header_meter(right);
     if (live && g_state.alarms.ok && g_state.alarms.active_total > 0) {
         const std::uint32_t mark = severity_color(g_state.alarms.active.empty() ? Severity::kInfo : g_state.alarms.active.front().severity);
         chip(right, std::string(text(T::kAlarms)) + ": " + std::to_string(g_state.alarms.active_total), mark, theme().text, theme().card);
@@ -884,6 +1228,7 @@ void server_page(lv_obj_t* panel) {
     field(first, T::kPort, std::to_string(g_draft.server_port), 130, false, 5, [](const char* v) { g_draft.server_port = std::atoi(v); });
     field(first, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
     field(form, T::kReadToken, g_draft.read_token, 720, true, 128, [](const char* v) { g_draft.read_token = v; });
+    field(form, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
     button(form, text(T::kSave), true, save_draft);
     if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
 }
@@ -1104,6 +1449,8 @@ std::string fingerprint() {
     add(g_state.operator_name + g_state.operator_role);
     number(static_cast<int>(g_state.notice));
     add(g_state.notice_reason);
+    number(g_without_meters);
+    for (const auto& entry : g_has) add(entry.first + std::to_string(entry.second.input * 2 + entry.second.mpx));
     number(g_state.alarms.ok);
     number(static_cast<double>(g_state.alarms.active_total));
     number(static_cast<int>(g_state.overall));
@@ -1179,6 +1526,8 @@ void draw() {
     const std::string now = fingerprint();
     if (now == g_drawn) return;
     g_drawn = now;
+    ++g_redraws;
+    g_lamps.clear();   // their objects go with the page
     lv_obj_t* screen = lv_screen_active();
     hide_keyboard();
     // a long list stays where the person left it when only its values change
@@ -1253,6 +1602,11 @@ void create(const State& state, Actions actions) {
     g_pending.clear();
     g_node.clear();
     forget_typing();
+    forget_meters();
+    g_meters.clear();
+    g_lamps.clear();
+    static lv_timer_t* animation = nullptr;
+    if (animation == nullptr) animation = lv_timer_create([](lv_timer_t*) { animate_meters(); }, kMeterFrameMs, nullptr);
     lv_obj_t* screen = lv_screen_active();
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     g_keyboard = lv_keyboard_create(screen);
@@ -1272,6 +1626,7 @@ void create(const State& state, Actions actions) {
 void update(const State& state) {
     const bool saved_changed = settings_to_json(state.settings) != settings_to_json(g_state.settings);
     if (state.session == Session::kSignedIn && g_state.session != Session::kSignedIn) forget_typing();
+    if (server_url(state.settings, "") != server_url(g_state.settings, "")) forget_meters();
     g_state = state;
     // An operator who walked away is signed out; reading stays open and an order needs a new sign in.
     if (state.session == Session::kSignedIn && operator_idle_expired(lv_display_get_inactive_time(nullptr), state.settings.operator_idle_minutes) && g_actions.sign_out) {
@@ -1283,5 +1638,24 @@ void update(const State& state) {
     // while somebody types, the page stays as it is
     if (!keyboard_open() || saved_changed) draw();
 }
+
+void meters(const MeterFrame& frame) {
+    const std::uint32_t now = lv_tick_get();
+    g_feed.take(frame, now);
+    if (frame.missing) g_without_meters = true;
+    if (frame.ok) {
+        g_without_meters = !frame.any() && !frame.nodes.empty();
+        for (const NodeMeters& node : frame.nodes) {
+            if (node.clipped) g_clip_until[node.id] = now + kClipHeldMs;
+            if (!node.has_input && !node.has_mpx) continue;
+            Has& has = g_has[node.id];
+            has.input = has.input || node.has_input;
+            has.mpx = has.mpx || node.has_mpx;
+        }
+    }
+    if (!keyboard_open()) draw();
+}
+
+std::uint32_t redraws() { return g_redraws; }
 
 }  // namespace nexuswave::ui

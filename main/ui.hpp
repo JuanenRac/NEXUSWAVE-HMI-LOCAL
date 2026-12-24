@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "lvgl.h"
+#include "meters.hpp"
 #include "operator_api.hpp"
 #include "server_api.hpp"
 #include "settings.hpp"
@@ -82,6 +83,10 @@ enum class Page { kStatus, kAudio, kMpx, kRds, kTransmitter, kAlarms, kNetwork, 
 
 void create(const State& state, Actions actions);
 void update(const State& state);
+// The last answer about the level meters. The bars move by themselves; the page is drawn again only when what it holds changes.
+void meters(const MeterFrame& frame);
+// How many times a page has been drawn: the simulator checks that the meters do not draw it again.
+std::uint32_t redraws();
 // For the simulator and the pictures.
 void show(Page page);
 // The node the transmitter page acts on, as a touch on its button does it.
