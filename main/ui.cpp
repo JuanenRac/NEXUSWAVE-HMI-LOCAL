@@ -718,7 +718,7 @@ void header_meter(lv_obj_t* parent) {
         lv_obj_t* o = plain(parent);
         lv_obj_set_size(o, kWide, 48);
         const bool made_up = g_state.chain.simulated;
-        clipped(o, made_up ? std::string(text(T::kSimulated)) : node.id, kSmall, made_up ? theme().warning : theme().header_text, kWide);
+        clipped(o, made_up ? std::string(text(T::kSimulatedShort)) : node.id, kSmall, made_up ? theme().warning : theme().header_text, kWide);
         lv_obj_t* left = meter_bar(o, node.id, Channel::kLeft, false, kWide, 10)->bar;
         lv_obj_set_pos(left, 0, 25);
         lv_obj_t* right = meter_bar(o, node.id, Channel::kRight, false, kWide, 10)->bar;

@@ -33,7 +33,7 @@ enum class T : std::size_t {
     kIdleMinutes,
     kUpdateCut,
     kAreaMonitor, kAreaSignal, kAreaDevice, kCaution, kPilot, kDeviation, kMpxPower,
-    kSilence, kClip, kNoMeters, kMeterRefresh,
+    kSilence, kClip, kNoMeters, kMeterRefresh, kSimulatedShort,
     kCount
 };
 
@@ -194,6 +194,7 @@ inline constexpr Row kTexts[] = {
     {"Clipping", "Saturación", "Übersteuerung", "Saturation", "Saturazione", "クリップ", "削波", "Saturação"},
     {"The server or the node publishes no meter readings.", "El servidor o el nodo no publica lecturas de vúmetro.", "Der Server oder der Knoten liefert keine Pegelwerte.", "Le serveur ou le nœud ne publie pas de mesures de vumètre.", "Il server o il nodo non pubblica letture dei VU meter.", "サーバーかノードがメーター値を公開していません。", "服务器或节点未提供电平表读数。", "O servidor ou o nó não publica leituras dos vúmetros."},
     {"Milliseconds between meter readings", "Milisegundos entre lecturas de vúmetro", "Millisekunden zwischen Pegelabfragen", "Millisecondes entre mesures de vumètre", "Millisecondi tra letture dei VU meter", "メーター読み取り間隔（ミリ秒）", "电平表读取间隔（毫秒）", "Milissegundos entre leituras dos vúmetros"},
+    {"SIMULATED", "SIMULADO", "SIMULIERT", "SIMULÉ", "SIMULATO", "シミュレーション", "模拟", "SIMULADO"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 
