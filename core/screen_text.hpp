@@ -32,6 +32,7 @@ enum class T : std::size_t {
     kWrongLogin, kNeedCode, kRoleCannot, kPlainHttp, kActionsNote,
     kIdleMinutes,
     kUpdateCut,
+    kAreaMonitor, kAreaSignal, kAreaDevice, kCaution, kPilot, kDeviation, kMpxPower,
     kCount
 };
 
@@ -181,6 +182,13 @@ inline constexpr Row kTexts[] = {
     {"Every order needs two touches.", "Toda orden pide dos toques.", "Jeder Befehl braucht zwei Berührungen.", "Chaque ordre demande deux pressions.", "Ogni comando richiede due tocchi.", "すべての命令は2回のタッチが必要です。", "每条指令都需要触摸两次。", "Cada ordem pede dois toques."},
     {"Sign out after minutes idle (0: never)", "Cerrar sesión tras minutos sin uso (0: nunca)", "Abmelden nach Minuten ohne Eingabe (0: nie)", "Déconnexion après minutes d'inactivité (0 : jamais)", "Esci dopo minuti di inattività (0: mai)", "無操作でサインアウトするまでの分数（0：なし）", "无操作自动退出的分钟数（0：从不）", "Terminar sessão após minutos sem uso (0: nunca)"},
     {"A restart cut the last update", "Un reinicio cortó la última actualización", "Ein Neustart brach das letzte Update ab", "Un redémarrage a coupé la dernière mise à jour", "Un riavvio ha interrotto l'ultimo aggiornamento", "再起動で前回の更新が中断されました", "重启中断了上次更新", "Um reinício interrompeu a última atualização"},
+    {"Monitoring", "Supervisión", "Überwachung", "Supervision", "Monitoraggio", "監視", "监控", "Supervisão"},
+    {"Signal", "Señal", "Signal", "Signal", "Segnale", "信号", "信号", "Sinal"},
+    {"Equipment", "Equipo", "Gerät", "Équipement", "Apparato", "機器", "设备", "Equipamento"},
+    {"Caution", "Precaución", "Vorsicht", "Attention", "Attenzione", "注意", "注意", "Atenção"},
+    {"Pilot", "Piloto", "Pilotton", "Pilote", "Pilota", "パイロット", "导频", "Piloto"},
+    {"Deviation", "Desviación", "Hub", "Excursion", "Deviazione", "偏移", "频偏", "Desvio"},
+    {"MPX power", "Potencia MPX", "MPX-Leistung", "Puissance MPX", "Potenza MPX", "MPX電力", "MPX 功率", "Potência MPX"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 
