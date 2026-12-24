@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- Password and token fields of the screen have a button that shows what is typed, and the Wi-Fi networks found by a search are listed with their signal strength. Screen simulator only, not run on a board.
+- If a restart cuts an update, the Updates page says at which step and byte it stopped. Host tests and simulator pictures only.
+
+### Fixed
+
+- An update no longer writes the flash block after block with only a one tick pause, which can leave the chip reset by its watchdog in the middle of a download: it now pauses (20 ms by default) and feeds the watchdog after every block. Host tests against a simulated watchdog; not run on a board.
+- A new image is no longer kept when it cannot reach the network it is set up for: with no address after 5 minutes the screen goes back to the previous one. Host tests only, not run on a board.
+
+### Other
+
 - CodeQL workflow: newer pinned version of the CodeQL action.
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes NEXUSWAVE-IOS.
 

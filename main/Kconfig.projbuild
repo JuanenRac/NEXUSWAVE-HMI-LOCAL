@@ -100,4 +100,18 @@ menu "NEXUSWAVE screen: board"
         bool "Start the cable network (IP101)"
         default y
 
+    config NW_OTA_PAUSE_MS
+        int "Milliseconds of pause after each block of an update written to the flash"
+        range 0 200
+        default 20
+        help
+            Blocks written back to back with the Wi-Fi link to the ESP32-C6 and the drawing of the screen left a board of the same kind reset by its watchdog during a download. The pause hands the processor to the other tasks. 0: one tick only.
+
+    config NW_OTA_CONFIRM_DEADLINE_S
+        int "Seconds an update has to get an address before it is rolled back"
+        range 90 1800
+        default 300
+        help
+            An installed image is kept after one minute of running and, when a network or a server is set up, an address from the cable or Wi-Fi. Without that within this time the screen goes back to the previous image. Leave room for a router that is starting too.
+
 endmenu

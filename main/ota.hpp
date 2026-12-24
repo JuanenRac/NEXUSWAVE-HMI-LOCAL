@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -36,7 +37,11 @@ private:
 
 std::string activate();   // the verified image of the last package starts at the next restart
 
-// An image installed over the network starts on trial: this keeps it. Without this call before the next restart the chip goes back to the previous one.
-void confirm_running_image();
+// An image installed over the network starts on trial (core/update_confirm.hpp): this keeps it, or goes back to the previous one when no address came in time. A restart
+// before it is kept goes back too. True once there is nothing left to decide.
+bool judge_running_image(bool needs_address, bool has_address, std::uint32_t up_s);
+
+// What an install that a restart cut had reached, "" otherwise. Read once at the start.
+std::string take_trail();
 
 }  // namespace nexuswave::ota

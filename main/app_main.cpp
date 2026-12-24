@@ -4,6 +4,7 @@
 // The screen reads the server. It gives an order only when the operator actions are switched on, an account that may give orders has signed in and the order was
 // touched twice; nothing here switches RF on by itself. Operator actions and both ways of updating start off.
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -39,7 +40,7 @@ using namespace nexuswave;
 constexpr const char* TAG = "nexuswave";
 constexpr const char* kNamespace = "nexuswave";
 constexpr const char* kKey = "settings";
-constexpr std::uint64_t kConfirmImageAfterMs = 60000;
+constexpr std::uint64_t kJudgeImageEveryMs = 5000;
 
 std::mutex g_lock;        // over g_state, g_window and g_release
 ui::State g_state;
@@ -502,10 +503,18 @@ void refresh(lv_timer_t*) {
     char cable[20], radio[20];
     board_ethernet_address(cable, sizeof cable);
     nexus_wifi_address(radio, sizeof radio);
-    static bool confirmed = false;
-    if (!confirmed && now_ms() > kConfirmImageAfterMs) {
-        confirmed = true;
-        post([] { ota::confirm_running_image(); });
+    // a new image is kept once it has run a while and has the network it is set up for (only the drawing task and then the work task touch these)
+    static std::atomic<bool> settled{false};
+    static std::uint64_t judged_at = 0;
+    if (!settled && now_ms() - judged_at >= kJudgeImageEveryMs) {
+        judged_at = now_ms();
+        const bool has_address = cable[0] != '\0' || radio[0] != '\0';
+        bool needs_address = false;
+        change([&](ui::State& s) { needs_address = !s.settings.wifi_ssid.empty() || s.settings.cable_address.fixed || !s.settings.server_host.empty(); });
+        const std::uint32_t up_s = static_cast<std::uint32_t>(now_ms() / 1000u);
+        post([needs_address, has_address, up_s] {
+            if (ota::judge_running_image(needs_address, has_address, up_s)) settled = true;
+        });
     }
     ui::State copy;
     bool expired = false;
@@ -535,6 +544,7 @@ extern "C" void app_main(void) {
     g_state.settings = stored ? load_settings() : Settings{};
     g_state.version = app->version;
     g_state.board = ota::board();
+    g_state.update_trace = ota::take_trail();
 
     g_work = xQueueCreate(8, sizeof(std::function<void()>*));
     // the task writes the flash: its stack stays in the internal memory
