@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Level meters on the screen, in eight languages: segmented bars with peak hold for the input L and R, the composite deviation, the pilot and the RDS level, with marks for silence, clipping, simulated values and no data. A small L and R stays in the top bar of every page. They are read apart from the other readings (500 ms by default, a new setting on the Server page) and move without drawing the page again. With a server or node that has no meter readings the pages stay as before. Screen simulator and host tests only, not run on a board.
+
+### Other
+
 - README (eight languages): the number of automated tests is the one the CI of main runs.
 
 ## [0.0.5] - New screen design and safer updates

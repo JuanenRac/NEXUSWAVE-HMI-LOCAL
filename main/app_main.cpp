@@ -21,6 +21,7 @@
 #include "esp_random.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "meters.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -317,6 +318,33 @@ void server_task(void*) {
     }
 }
 
+// The level meters have a task and a pace of their own, apart from the readings that redraw the pages.
+void meter_task(void*) {
+    for (;;) {
+        Settings settings;
+        bool linked = false;
+        change([&](ui::State& s) {
+            settings = s.settings;
+            linked = s.link == ui::Link::kOk;
+        });
+        std::uint32_t wait = 500;
+        const std::string url = server_url(settings, kMetersPath);
+        if (linked && !url.empty()) {
+            const Answer answer = get(url, authorization(settings));
+            MeterFrame frame = answer.status == 200 ? parse_meters(answer.body) : MeterFrame{};
+            frame.missing = answer.status == 404;
+            wait = meter_wait_ms(answer.status, frame.any(), settings);
+            bool same = false;   // the server may have been changed while this one answered
+            change([&](ui::State& s) { same = server_url(s.settings, kMetersPath) == url; });
+            if (same && lvgl_port_lock(0)) {
+                ui::meters(frame);
+                lvgl_port_unlock();
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(wait));
+    }
+}
+
 // ---- the operator ----
 void sign_in(const std::string& name, const std::string& password, const std::string& code) {
     Settings settings;
@@ -579,4 +607,5 @@ extern "C" void app_main(void) {
         lvgl_port_unlock();
     }
     xTaskCreate(server_task, "server", 8192, nullptr, 3, nullptr);
+    xTaskCreate(meter_task, "meters", 8192, nullptr, 3, nullptr);
 }

@@ -9,15 +9,21 @@ A bar on top with the server, the chain, the alarms and the signed in account, a
 | Page | What it shows | Orders |
 |---|---|---|
 | Status | The chain, the active alarms, the nodes online and one card per node of the chain | |
-| Audio | Level, clock drift, packets received, lost and reordered, peak limiter | |
-| MPX | Level and peak limiter. The server publishes no pilot, deviation or MPX power, and the page says so | |
-| RDS | PI and PS. The server publishes nothing else of the RDS | |
+| Audio | Input meters L and R, level, clock drift, packets received, lost and reordered | |
+| MPX | Meters of deviation, pilot and RDS, level and peak limiter. The server publishes no MPX power | |
+| RDS | PI, PS and the RDS level meter | |
 | Transmitter | The nodes of the server, the last orders | identify, restart, start and stop the transmission |
 | Alarms | Active alarms and history | acknowledge |
 | Network | Wi-Fi and fixed addresses of the screen | |
 | System | The screen, the server and, for an administrator or technician, the figures of the server machine | restart the screen |
 | Updates | Updates of the screen (below) | install |
 | Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; a new screen starts dark, and the light white, silver and blue one is among them) and brightness, server, operator, about |
+
+## Level meters
+
+Segmented bars with peak hold: input L and R in dBFS (solid RMS, faint peak; green up to -18, amber up to -6, red above), composite deviation in kHz (red above 75), pilot and RDS in percent. A small L and R of the first node that reports its input stays in the top bar of every page; the Status, Audio, MPX, RDS and Transmitter pages show more. Marks say silence, clipping, simulated values and no data.
+
+The readings come from `GET /api/v1/chain?detail=meters`, asked every 500 ms (Settings, Server: 250 to 2000 ms; 1000 ms at least when the other readings are asked every second, because the server limits the requests of one address). Only the bars are painted again, not the page. A figure the server does not send shows as a dash, and readings that stop changing for 4 seconds are removed. A server or node without meters leaves the pages as they were, with a note on the Audio page; a server that answers 404 is asked again every 30 s.
 
 Password and token fields have a button that shows what is typed. The networks found by a search are listed with their signal strength. |
 

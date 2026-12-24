@@ -33,6 +33,7 @@ enum class T : std::size_t {
     kIdleMinutes,
     kUpdateCut,
     kAreaMonitor, kAreaSignal, kAreaDevice, kCaution, kPilot, kDeviation, kMpxPower,
+    kSilence, kClip, kNoMeters, kMeterRefresh, kSimulatedShort,
     kCount
 };
 
@@ -123,7 +124,7 @@ inline constexpr Row kTexts[] = {
     {"System", "Sistema", "System", "Système", "Sistema", "システム", "系统", "Sistema"},
     {"Operator", "Operador", "Bediener", "Opérateur", "Operatore", "操作者", "操作员", "Operador"},
     {"Reordered", "Desordenados", "Umsortiert", "Désordonnés", "Riordinati", "順序違い", "乱序", "Reordenados"},
-    {"The server publishes no pilot, deviation or MPX power figures.", "El servidor no publica datos de piloto, desviación ni potencia MPX.", "Der Server liefert keine Werte zu Pilotton, Hub oder MPX-Leistung.", "Le serveur ne publie ni pilote, ni excursion, ni puissance MPX.", "Il server non pubblica pilota, deviazione né potenza MPX.", "サーバーはパイロット、偏移、MPX電力を公開していません。", "服务器不提供导频、频偏或 MPX 功率数据。", "O servidor não publica piloto, desvio nem potência MPX."},
+    {"Pilot, deviation and RDS show when the node publishes them; MPX power is not published.", "Piloto, desviación y RDS aparecen si el nodo los publica; la potencia MPX no se publica.", "Pilotton, Hub und RDS erscheinen, wenn der Knoten sie liefert; die MPX-Leistung wird nicht geliefert.", "Pilote, excursion et RDS s'affichent si le nœud les publie ; la puissance MPX n'est pas publiée.", "Pilota, deviazione e RDS compaiono se il nodo li pubblica; la potenza MPX non è pubblicata.", "パイロット、偏移、RDSはノードが公開する場合に表示します。MPX電力は公開されていません。", "导频、频偏和 RDS 在节点提供时显示；不提供 MPX 功率。", "Piloto, desvio e RDS aparecem se o nó os publicar; a potência MPX não é publicada."},
     {"Of the RDS, the server publishes only PI and PS.", "Del RDS, el servidor solo publica PI y PS.", "Vom RDS liefert der Server nur PI und PS.", "Du RDS, le serveur ne publie que PI et PS.", "Dell'RDS il server pubblica solo PI e PS.", "RDSはPIとPSのみ公開されます。", "服务器仅提供 RDS 的 PI 和 PS。", "Do RDS, o servidor só publica PI e PS."},
     {"The server does not report whether RF is on.", "El servidor no informa de si la RF está encendida.", "Der Server meldet nicht, ob die HF eingeschaltet ist.", "Le serveur n'indique pas si la RF est active.", "Il server non indica se la RF è accesa.", "RFがオンかどうかはサーバーから分かりません。", "服务器不报告射频是否开启。", "O servidor não informa se a RF está ligada."},
     {"Nodes", "Nodos", "Knoten", "Nœuds", "Nodi", "ノード", "节点", "Nós"},
@@ -189,6 +190,11 @@ inline constexpr Row kTexts[] = {
     {"Pilot", "Piloto", "Pilotton", "Pilote", "Pilota", "パイロット", "导频", "Piloto"},
     {"Deviation", "Desviación", "Hub", "Excursion", "Deviazione", "偏移", "频偏", "Desvio"},
     {"MPX power", "Potencia MPX", "MPX-Leistung", "Puissance MPX", "Potenza MPX", "MPX電力", "MPX 功率", "Potência MPX"},
+    {"Silence", "Silencio", "Stille", "Silence", "Silenzio", "無音", "静音", "Silêncio"},
+    {"Clipping", "Saturación", "Übersteuerung", "Saturation", "Saturazione", "クリップ", "削波", "Saturação"},
+    {"The server or the node publishes no meter readings.", "El servidor o el nodo no publica lecturas de vúmetro.", "Der Server oder der Knoten liefert keine Pegelwerte.", "Le serveur ou le nœud ne publie pas de mesures de vumètre.", "Il server o il nodo non pubblica letture dei VU meter.", "サーバーかノードがメーター値を公開していません。", "服务器或节点未提供电平表读数。", "O servidor ou o nó não publica leituras dos vúmetros."},
+    {"Milliseconds between meter readings", "Milisegundos entre lecturas de vúmetro", "Millisekunden zwischen Pegelabfragen", "Millisecondes entre mesures de vumètre", "Millisecondi tra letture dei VU meter", "メーター読み取り間隔（ミリ秒）", "电平表读取间隔（毫秒）", "Milissegundos entre leituras dos vúmetros"},
+    {"SIMULATED", "SIMULADO", "SIMULIERT", "SIMULÉ", "SIMULATO", "シミュレーション", "模拟", "SIMULADO"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 

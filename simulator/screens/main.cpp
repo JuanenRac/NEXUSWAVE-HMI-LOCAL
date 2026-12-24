@@ -30,6 +30,9 @@ void run() {
 
 void wait_ms(std::uint32_t ms) { g_ticks += ms; lv_timer_handler(); }
 
+bool g_feed_meters = false;   // the pictures show the meters with a reading that just arrived
+void feed_meters();
+
 void expect(bool condition, const char* what) {
     if (condition) return;
     std::printf("CHECK FAILED: %s\n", what);
@@ -38,6 +41,10 @@ void expect(bool condition, const char* what) {
 
 void picture(const std::string& directory, const std::string& name) {
     run();
+    if (g_feed_meters) {
+        feed_meters();
+        run();
+    }
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(nullptr);
     const std::string path = directory + "/" + name + ".ppm";
@@ -87,6 +94,44 @@ ui::State made_up() {
                         {"audio-dsp-sim", "silence", Severity::kCritical, Change::kCleared, 1699998000000.0}};
     s.alarms.history_total = 3;
     return s;
+}
+
+// Made-up meter readings of the two simulated nodes; `moment` is what the node says its time is.
+MeterFrame made_up_meters(double moment) {
+    return parse_meters("{\"simulated\":true,\"nodes\":["
+                        "{\"node_id\":\"audio-dsp-sim\",\"simulated\":true,\"updated_ms\":" + std::to_string(moment) +
+                        ",\"meters\":{\"window_ms\":500,\"input\":{\"left\":{\"peak_dbfs\":-8.4,\"rms_dbfs\":-17.2},\"right\":{\"peak_dbfs\":-10.1,\"rms_dbfs\":-19.5},"
+                        "\"silence\":false,\"clipped_samples\":0}}},"
+                        "{\"node_id\":\"ip-mpx-sim\",\"simulated\":true,\"updated_ms\":" + std::to_string(moment) +
+                        ",\"meters\":{\"window_ms\":500,\"input\":{\"left\":{\"peak_dbfs\":-1.8,\"rms_dbfs\":-11.5},\"right\":{\"peak_dbfs\":-3.0,\"rms_dbfs\":-13.0},"
+                        "\"silence\":false,\"clipped_samples\":3},\"mpx\":{\"deviation_khz\":72.0,\"pilot_percent\":9.0,\"rds_percent\":2.6,\"clipped_samples\":0}}}]}");
+}
+
+// Feeds the meters as a person would see them settled.
+void feed_meters() {
+    static double moment = 1700000000000.0;
+    ui::meters(made_up_meters(moment += 500));
+    wait_ms(40);
+    wait_ms(40);
+}
+
+// The meters move without drawing the page again, show nothing against a server without them and drop readings that stop.
+void check_meters() {
+    ui::create(made_up(), {});
+    ui::show(ui::Page::kAudio);
+    run();
+    MeterFrame without;
+    without.missing = true;
+    ui::meters(without);
+    run();
+    feed_meters();
+    run();
+    const std::uint32_t drawn = ui::redraws();
+    for (int i = 0; i < 20; ++i) feed_meters();
+    expect(ui::redraws() == drawn, "a meter reading drew the page again");
+    wait_ms(kMeterStaleMs + 1000);
+    run();
+    expect(ui::redraws() == drawn, "stale meter readings drew the page again");
 }
 
 // The same, with the operator actions on and an operator signed in.
@@ -203,8 +248,11 @@ int main(int argc, char** argv) {
     lv_obj_clean(lv_screen_active());
     check_idle();
     lv_obj_clean(lv_screen_active());
+    check_meters();
+    lv_obj_clean(lv_screen_active());
     ui::State state = made_up();
     ui::create(state, {});
+    g_feed_meters = true;
     const struct { ui::Page page; const char* name; } pages[] = {
         {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
         {ui::Page::kAlarms, "alarms"}, {ui::Page::kNetwork, "network"}, {ui::Page::kSystem, "system"}, {ui::Page::kUpdates, "updates"},
@@ -263,6 +311,23 @@ int main(int argc, char** argv) {
         ui::show(ui::Page::kStatus);
         picture(directory, "en_status-theme" + std::to_string(t));
     }
+    // readings that stopped coming: empty bars that say so
+    ui::show(ui::Page::kAudio);
+    picture(directory, "en_audio-meters");
+    g_feed_meters = false;
+    wait_ms(kMeterStaleMs + 1000);
+    picture(directory, "en_audio-meters-stale");
+    // a server without meters (404): the page as before, saying so
+    lv_obj_clean(lv_screen_active());
+    state.settings.theme = kDefaultTheme;
+    ui::create(state, {});
+    MeterFrame missing;
+    missing.missing = true;
+    ui::meters(missing);
+    ui::show(ui::Page::kAudio);
+    picture(directory, "en_audio-no-meters");
+    ui::show(ui::Page::kMpx);
+    picture(directory, "en_mpx-no-meters");
     std::printf("SCREENS=%s languages=%d themes=%d\n", g_failures == 0 ? "PASS" : "FAIL", kLanguageCount, kThemeCount);
     return g_failures == 0 ? 0 : 1;
 }

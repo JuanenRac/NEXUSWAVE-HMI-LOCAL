@@ -35,6 +35,7 @@ struct Settings {
     std::string read_token;
     int poll_seconds = 2;
     int stale_after_ms = 5000;
+    int meter_refresh_ms = 500;      // between two readings of the level meters
     bool update_github = false;
     bool update_package = false;
     bool operator_actions = false;   // orders to the equipment: off until switched on, and they still need a signed in account and two touches
@@ -106,6 +107,7 @@ inline std::string settings_to_json(const Settings& s) {
     address("cable_address", s.cable_address);
     w.field("server_host", s.server_host).field("server_port", s.server_port).field("read_token", s.read_token);
     w.field("poll_seconds", s.poll_seconds).field("stale_after_ms", s.stale_after_ms);
+    w.field("meter_refresh_ms", s.meter_refresh_ms);
     w.field("update_github", s.update_github).field("update_package", s.update_package);
     w.field("operator_actions", s.operator_actions);
     w.field("operator_idle_minutes", s.operator_idle_minutes);
@@ -150,6 +152,7 @@ inline Settings settings_from_json(std::string_view text) {
     if (valid_token(token)) s.read_token = token;
     s.poll_seconds = whole("poll_seconds", s.poll_seconds, 1, 60);
     s.stale_after_ms = whole("stale_after_ms", s.stale_after_ms, 1000, 60000);
+    s.meter_refresh_ms = whole("meter_refresh_ms", s.meter_refresh_ms, 250, 2000);
     // Only a real `true` switches an update way or the orders on: a damaged record leaves them off.
     s.update_github = root.bool_or("update_github", false);
     s.update_package = root.bool_or("update_package", false);
