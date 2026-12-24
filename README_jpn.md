@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| テスト | 23 (`ctest`, `unittest`) |
+| テスト | 24 (`ctest`, `unittest`) |
 
 ## 概要
 
@@ -50,6 +50,18 @@ NEXUSWAVEは、アナログFM放送を生成、処理、配信、監視、制御
 </p>
 
 <p align="center"><em>オーディオチェーンの状態。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-graph.png" alt="状態ページのノードの下にある、直近1分の音声レベル。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>状態ページのノードの下にある、直近1分の音声レベル。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-offline.png" alt="サーバーが応答しないときの画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+</p>
+
+<p align="center"><em>サーバーが応答しないときの画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="各ノードのオーディオ。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
@@ -130,10 +142,10 @@ NEXUSWAVEは、アナログFM放送を生成、処理、配信、監視、制御
 <p align="center"><em>このアプリについて。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-light.png" alt="ライトテーマ NEXUSWAVE の状態画面（画面の初期設定はダーク）。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
+  <img src="docs/screenshots/screen-status-dark.png" alt="ダークテーマ「Deep blue」の状態画面（画面の初期設定は白・銀・青）。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
 </p>
 
-<p align="center"><em>ライトテーマ NEXUSWAVE の状態画面（画面の初期設定はダーク）。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+<p align="center"><em>ダークテーマ「Deep blue」の状態画面（画面の初期設定は白・銀・青）。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="ブラウザーで開いた静的なパネルページ。骨組みだけで、データは届かず、ファームウェアもまだ配信しません。" width="50%">

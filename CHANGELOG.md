@@ -4,11 +4,20 @@
 
 ### Added
 
+- Graphs of the last minute, in eight languages: the audio level on the Status and Audio pages and the composite deviation on the MPX page. One point a second from the meter readings; a second without a reading stays empty.
+- Pages with nothing to show now say why and what to do (no network, no server set, no answer, refused token, answer not understood, no node), with a button to the page where it is put right.
+- A large panel on the Status page filled with the colour of the state of the chain, and a line that says there is no alarm when there is none.
+- Screen simulator: every picture is checked for texts that spill out of their box or lie on each other, and the empty and offline pages are drawn in the eight languages.
 - Level meters on the screen, in eight languages: segmented bars with peak hold for the input L and R, the composite deviation, the pilot and the RDS level, with marks for silence, clipping, simulated values and no data. A small L and R stays in the top bar of every page. They are read apart from the other readings (500 ms by default, a new setting on the Server page) and move without drawing the page again. With a server or node that has no meter readings the pages stay as before. Screen simulator and host tests only, not run on a board.
+
+### Changed
+
+- New look in white, silver and blue: a gradient bar on top with the brand sign, a blue side menu, cards with a silver edge and a soft sheen, and a band with the name of each node. A new screen now starts with this light theme; the dark themes stay and a saved choice is kept.
+- The alarm mark of the bar on top is a bell with the count, and menu and meter words that were cut with dots now fit.
 
 ### Other
 
-- README (eight languages): the number of automated tests is the one the CI of main runs.
+- README (eight languages): the number of automated tests is the one the CI of main runs, and new pictures from the screen simulator.
 
 ## [0.0.5] - New screen design and safer updates
 

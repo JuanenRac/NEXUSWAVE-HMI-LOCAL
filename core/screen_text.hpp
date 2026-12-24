@@ -34,6 +34,7 @@ enum class T : std::size_t {
     kUpdateCut,
     kAreaMonitor, kAreaSignal, kAreaDevice, kCaution, kPilot, kDeviation, kMpxPower,
     kSilence, kClip, kNoMeters, kMeterRefresh, kSimulatedShort,
+    kHintNoNetwork, kHintSetServer, kHintNoAnswer, kHintRefused, kHintBad, kHintNoNodes, kLevelMinute, kDeviationMinute,
     kCount
 };
 
@@ -195,6 +196,14 @@ inline constexpr Row kTexts[] = {
     {"The server or the node publishes no meter readings.", "El servidor o el nodo no publica lecturas de vúmetro.", "Der Server oder der Knoten liefert keine Pegelwerte.", "Le serveur ou le nœud ne publie pas de mesures de vumètre.", "Il server o il nodo non pubblica letture dei VU meter.", "サーバーかノードがメーター値を公開していません。", "服务器或节点未提供电平表读数。", "O servidor ou o nó não publica leituras dos vúmetros."},
     {"Milliseconds between meter readings", "Milisegundos entre lecturas de vúmetro", "Millisekunden zwischen Pegelabfragen", "Millisecondes entre mesures de vumètre", "Millisecondi tra letture dei VU meter", "メーター読み取り間隔（ミリ秒）", "电平表读取间隔（毫秒）", "Milissegundos entre leituras dos vúmetros"},
     {"SIMULATED", "SIMULADO", "SIMULIERT", "SIMULÉ", "SIMULATO", "シミュ", "模拟", "SIMULADO"},
+    {"The screen has no network. Plug in the cable or set up Wi-Fi.", "La pantalla no tiene red. Conecta el cable o configura la Wi-Fi.", "Der Bildschirm hat kein Netz. Kabel anschließen oder WLAN einrichten.", "L’écran n’a pas de réseau. Branchez le câble ou réglez le Wi-Fi.", "Lo schermo non ha rete. Collega il cavo o configura il Wi-Fi.", "画面がネットワークにつながっていません。ケーブルを接続するかWi-Fiを設定してください。", "屏幕没有网络。请插入网线或设置 Wi-Fi。", "O ecrã não tem rede. Ligue o cabo ou configure o Wi-Fi."},
+    {"Enter the address of your NEXUSWAVE server to start.", "Escribe la dirección de tu servidor NEXUSWAVE para empezar.", "Zum Starten die Adresse des NEXUSWAVE-Servers eingeben.", "Saisissez l’adresse de votre serveur NEXUSWAVE pour commencer.", "Inserisci l’indirizzo del server NEXUSWAVE per iniziare.", "NEXUSWAVEサーバーのアドレスを入力してください。", "请输入 NEXUSWAVE 服务器地址以开始使用。", "Introduza o endereço do servidor NEXUSWAVE para começar."},
+    {"Check that the server is on and reachable on this network.", "Comprueba que el servidor está encendido y accesible en esta red.", "Prüfen, ob der Server läuft und in diesem Netz erreichbar ist.", "Vérifiez que le serveur est allumé et joignable sur ce réseau.", "Controlla che il server sia acceso e raggiungibile in questa rete.", "サーバーが起動し、このネットワークから接続できるか確認してください。", "请确认服务器已开启且可在此网络访问。", "Verifique se o servidor está ligado e acessível nesta rede."},
+    {"Check the read token in the server settings.", "Revisa el token de lectura en los ajustes del servidor.", "Das Lese-Token in den Servereinstellungen prüfen.", "Vérifiez le jeton de lecture dans les réglages du serveur.", "Controlla il token di lettura nelle impostazioni del server.", "サーバー設定の読み取りトークンを確認してください。", "请检查服务器设置中的读取令牌。", "Verifique o token de leitura nas definições do servidor."},
+    {"Check that the address and port belong to a NEXUSWAVE server.", "Comprueba que la dirección y el puerto son de un servidor NEXUSWAVE.", "Prüfen, ob Adresse und Port zu einem NEXUSWAVE-Server gehören.", "Vérifiez que l’adresse et le port sont ceux d’un serveur NEXUSWAVE.", "Controlla che indirizzo e porta siano di un server NEXUSWAVE.", "アドレスとポートがNEXUSWAVEサーバーのものか確認してください。", "请确认地址和端口属于 NEXUSWAVE 服务器。", "Verifique se o endereço e a porta são de um servidor NEXUSWAVE."},
+    {"Nodes appear here when they report to the server.", "Los nodos aparecen aquí cuando informan al servidor.", "Knoten erscheinen hier, sobald sie sich beim Server melden.", "Les nœuds apparaissent ici dès qu’ils se signalent au serveur.", "I nodi compaiono qui quando si segnalano al server.", "ノードがサーバーに報告すると、ここに表示されます。", "节点向服务器上报后会显示在这里。", "Os nós aparecem aqui quando comunicam com o servidor."},
+    {"Level, last minute (dBFS)", "Nivel, último minuto (dBFS)", "Pegel, letzte Minute (dBFS)", "Niveau, dernière minute (dBFS)", "Livello, ultimo minuto (dBFS)", "レベル、直近1分（dBFS）", "电平，最近一分钟（dBFS）", "Nível, último minuto (dBFS)"},
+    {"Deviation, last minute (kHz)", "Desviación, último minuto (kHz)", "Hub, letzte Minute (kHz)", "Excursion, dernière minute (kHz)", "Deviazione, ultimo minuto (kHz)", "偏移、直近1分（kHz）", "频偏，最近一分钟（kHz）", "Desvio, último minuto (kHz)"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 

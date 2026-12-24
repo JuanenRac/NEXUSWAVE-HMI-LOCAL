@@ -12,8 +12,8 @@ namespace nexuswave {
 
 constexpr int kLanguageCount = 8;
 constexpr int kThemeCount = 5;
-// The dark set ("Deep blue") is the one a new screen starts with, and the one a damaged record falls back to.
-constexpr int kDefaultTheme = 1;
+// The white, silver and blue set ("NEXUSWAVE") is the one a new screen starts with, and the one a damaged record falls back to.
+constexpr int kDefaultTheme = 0;
 constexpr int kDefaultServerPort = 18190;   // NEXUSWAVE_PORT of the server
 constexpr std::size_t kMinReadToken = 24;   // the server refuses a shorter one
 
