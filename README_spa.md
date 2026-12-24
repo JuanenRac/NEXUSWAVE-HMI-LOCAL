@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Pruebas | 25 (`ctest`, `unittest`) |
+| Pruebas | 26 (`ctest`, `unittest`) |
 
 ## Resumen
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No es un controlador crítico. Tiene un primer firmware para una placa ESP32-P4 de 7 pulgadas: páginas del estado de la cadena de audio, audio, MPX, RDS, transmisor, alarmas e historial, y sistema; ajustes (ocho idiomas, temas, Wi-Fi y cable, servidor); y actualizaciones firmadas desde GitHub o desde un paquete enviado a la pantalla, las dos apagadas por defecto. Las acciones del operador (iniciar sesión, reconocer una alarma, identificar o reiniciar un nodo, arrancar o parar una emisión, cada una con dos toques) están apagadas hasta activarlas; sin ellas la pantalla solo lee. Se prueba con pruebas en PC, un simulador de pantalla y compilación; no se ha ejecutado en la placa ni contra un transmisor real.
+Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No es un controlador crítico. Tiene un primer firmware para una placa ESP32-P4 de 7 pulgadas: páginas del estado de la cadena de audio, audio, MPX, RDS, transmisor, alarmas e historial, y sistema; ajustes (ocho idiomas, temas, Wi-Fi y cable, servidor); y actualizaciones firmadas desde GitHub o desde un paquete enviado a la pantalla, las dos apagadas por defecto. Las acciones del operador (iniciar sesión, reconocer una alarma, identificar o reiniciar un nodo, arrancar o parar una emisión, cada una con dos toques) están apagadas hasta activarlas; sin ellas la pantalla solo lee. Se prueba con pruebas en PC, un simulador de pantalla y compilación; no se ha ejecutado en la placa ni contra un transmisor real. La pantalla puede además cambiar los textos en directo del RDS de un nodo y el horario de potencia de un transmisor; cada editor tiene su propio interruptor, apagado de fábrica, y necesita las acciones del operador y una cuenta de administrador o técnico. El horario es una simulación, como en NEXUSWAVE-SERVER, y nada llega a un nodo; probado en un PC con el simulador de pantalla y pruebas, no en la placa.
 
 ## Capturas de pantalla
 

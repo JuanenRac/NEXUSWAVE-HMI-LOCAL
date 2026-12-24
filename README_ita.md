@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Test | 25 (`ctest`, `unittest`) |
+| Test | 26 (`ctest`, `unittest`) |
 
 ## Panoramica
 
 NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per generare, elaborare, distribuire, sorvegliare e controllare la radiodiffusione FM analogica. Lavora con MPX in banda base; non genera né amplifica RF.
 
-Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. Non è un controllore critico. Ha un primo firmware per una scheda ESP32-P4 da 7 pollici: pagine dello stato della catena audio, audio, MPX, RDS, trasmettitore, allarmi e cronologia, e sistema; impostazioni (otto lingue, temi, Wi-Fi e cavo, server); e aggiornamenti firmati da GitHub o da un pacchetto inviato allo schermo, entrambi disattivati per impostazione predefinita. Le azioni dell'operatore (accedere, riconoscere un allarme, identificare o riavviare un nodo, avviare o fermare una trasmissione, ciascuna con due tocchi) restano disattivate finché non si attivano; senza di esse lo schermo legge soltanto. È provato con test su PC, un simulatore di schermo e la compilazione; non è stato eseguito sulla scheda né contro un trasmettitore reale.
+Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. Non è un controllore critico. Ha un primo firmware per una scheda ESP32-P4 da 7 pollici: pagine dello stato della catena audio, audio, MPX, RDS, trasmettitore, allarmi e cronologia, e sistema; impostazioni (otto lingue, temi, Wi-Fi e cavo, server); e aggiornamenti firmati da GitHub o da un pacchetto inviato allo schermo, entrambi disattivati per impostazione predefinita. Le azioni dell'operatore (accedere, riconoscere un allarme, identificare o riavviare un nodo, avviare o fermare una trasmissione, ciascuna con due tocchi) restano disattivate finché non si attivano; senza di esse lo schermo legge soltanto. È provato con test su PC, un simulatore di schermo e la compilazione; non è stato eseguito sulla scheda né contro un trasmettitore reale. Lo schermo può anche modificare i testi in diretta dell'RDS di un nodo e l'orario di potenza di un trasmettitore; ogni editor ha il proprio interruttore, spento alla consegna, e richiede le azioni dell'operatore e un account di amministratore o tecnico. L'orario è una simulazione, come in NEXUSWAVE-SERVER, e nulla raggiunge un nodo; provato su PC con il simulatore di schermo e test, non sulla scheda.
 
 ## Schermate
 

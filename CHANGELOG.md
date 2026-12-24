@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- README (eight languages): the live RDS and power timetable editors of the screen, and the number of automated tests.
 - README (eight languages): the number of automated tests is up to date.
 - CI: a push starts the workflows only on `main`, so a pull request is no longer checked twice.
 

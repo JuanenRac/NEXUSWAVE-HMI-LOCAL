@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 25 (`ctest`, `unittest`) |
+| Tests | 26 (`ctest`, `unittest`) |
 
 ## Vue d'ensemble
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter. Ce n'est pas un contrôleur critique. Il a un premier micrologiciel pour une carte ESP32-P4 de 7 pouces : pages d'état de la chaîne audio, audio, MPX, RDS, émetteur, alarmes et historique, et système ; réglages (huit langues, thèmes, Wi-Fi et câble, serveur) ; et mises à jour signées depuis GitHub ou depuis un paquet envoyé à l'écran, les deux désactivées par défaut. Les actions de l'opérateur (se connecter, acquitter une alarme, identifier ou redémarrer un nœud, démarrer ou arrêter une émission, chacune en deux touchers) sont désactivées tant qu'on ne les active pas ; sans elles, l'écran ne fait que lire. Il est essayé avec des tests sur PC, un simulateur d'écran et la compilation ; il n'a tourné ni sur la carte ni contre un émetteur réel.
+Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter. Ce n'est pas un contrôleur critique. Il a un premier micrologiciel pour une carte ESP32-P4 de 7 pouces : pages d'état de la chaîne audio, audio, MPX, RDS, émetteur, alarmes et historique, et système ; réglages (huit langues, thèmes, Wi-Fi et câble, serveur) ; et mises à jour signées depuis GitHub ou depuis un paquet envoyé à l'écran, les deux désactivées par défaut. Les actions de l'opérateur (se connecter, acquitter une alarme, identifier ou redémarrer un nœud, démarrer ou arrêter une émission, chacune en deux touchers) sont désactivées tant qu'on ne les active pas ; sans elles, l'écran ne fait que lire. Il est essayé avec des tests sur PC, un simulateur d'écran et la compilation ; il n'a tourné ni sur la carte ni contre un émetteur réel. L'écran peut aussi modifier les textes en direct du RDS d'un nœud et l'horaire de puissance d'un émetteur ; chaque éditeur a son propre interrupteur, désactivé à la livraison, et exige les actions de l'opérateur et un compte administrateur ou technicien. L'horaire est une simulation, comme dans NEXUSWAVE-SERVER, et rien n'atteint un nœud ; essayé sur PC avec le simulateur d'écran et des tests, pas sur la carte.
 
 ## Captures d'écran
 
