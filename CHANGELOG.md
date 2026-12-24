@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- README (eight languages): the number of automated tests is up to date.
+- CI: a push starts the workflows only on `main`, so a pull request is no longer checked twice.
+
 ## [0.0.6] - New light look, level meters and graphs on the screen
 
 ### Added
