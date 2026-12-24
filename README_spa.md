@@ -25,17 +25,17 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Dónde está:** versión 0.0.5. Por ahora hay unas primeras piezas que funcionan, probadas solo con pruebas automáticas en un PC; el resto de las funciones de abajo están previstas. Nada se ha probado en hardware real.
+**Dónde está:** versión 0.0.6. Por ahora hay unas primeras piezas que funcionan, probadas solo con pruebas automáticas en un PC; el resto de las funciones de abajo están previstas. Nada se ha probado en hardware real.
 
 | | |
 |---|---|
-| Pruebas | 24 (`ctest`, `unittest`) |
+| Pruebas | 23 (`ctest`, `unittest`) |
 
 ## Resumen
 
@@ -50,18 +50,6 @@ Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No 
 </p>
 
 <p align="center"><em>Estado de la cadena de audio. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-status-graph.png" alt="El último minuto del nivel de audio, debajo de los nodos en la página Estado. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
-</p>
-
-<p align="center"><em>El último minuto del nivel de audio, debajo de los nodos en la página Estado. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="Lo que muestra la pantalla cuando el servidor no responde. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
-</p>
-
-<p align="center"><em>Lo que muestra la pantalla cuando el servidor no responde. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio de cada nodo. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
@@ -142,10 +130,10 @@ Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No 
 <p align="center"><em>Acerca de. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-dark.png" alt="Estado con el tema oscuro «Deep blue» (la pantalla empieza en el blanco, plata y azul). Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="Estado con el tema claro NEXUSWAVE (la pantalla empieza en oscuro). Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
 </p>
 
-<p align="center"><em>Estado con el tema oscuro «Deep blue» (la pantalla empieza en el blanco, plata y azul). Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+<p align="center"><em>Estado con el tema claro NEXUSWAVE (la pantalla empieza en oscuro). Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="La página estática del panel abierta en un navegador. Es una primera versión estática: no le llegan datos y el firmware todavía no la sirve." width="50%">

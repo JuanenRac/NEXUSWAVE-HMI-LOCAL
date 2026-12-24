@@ -25,17 +25,17 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Stand:** Version 0.0.5. Bisher gibt es erste funktionierende Teile, nur mit automatischen Tests am PC erprobt; die übrigen unten beschriebenen Funktionen sind geplant. Nichts wurde auf echter Hardware erprobt.
+**Stand:** Version 0.0.6. Bisher gibt es erste funktionierende Teile, nur mit automatischen Tests am PC erprobt; die übrigen unten beschriebenen Funktionen sind geplant. Nichts wurde auf echter Hardware erprobt.
 
 | | |
 |---|---|
-| Tests | 24 (`ctest`, `unittest`) |
+| Tests | 23 (`ctest`, `unittest`) |
 
 ## Überblick
 
@@ -50,18 +50,6 @@ Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedi
 </p>
 
 <p align="center"><em>Status der Audiokette. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-status-graph.png" alt="Die letzte Minute des Audiopegels, unter den Knoten auf der Statusseite. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
-</p>
-
-<p align="center"><em>Die letzte Minute des Audiopegels, unter den Knoten auf der Statusseite. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="Was der Bildschirm zeigt, wenn der Server nicht antwortet. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
-</p>
-
-<p align="center"><em>Was der Bildschirm zeigt, wenn der Server nicht antwortet. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio jedes Knotens. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
@@ -142,10 +130,10 @@ Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedi
 <p align="center"><em>Info. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-dark.png" alt="Status im dunklen Design „Deep blue“ (der Bildschirm startet in Weiß, Silber und Blau). Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="Status im hellen Design NEXUSWAVE (der Bildschirm startet dunkel). Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
 </p>
 
-<p align="center"><em>Status im dunklen Design „Deep blue“ (der Bildschirm startet in Weiß, Silber und Blau). Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+<p align="center"><em>Status im hellen Design NEXUSWAVE (der Bildschirm startet dunkel). Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="Die statische Panel-Seite in einem Browser. Sie ist ein Grundgerüst: Sie erhält keine Daten und die Firmware liefert sie noch nicht aus." width="50%">

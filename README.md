@@ -25,17 +25,17 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Where it stands:** version 0.0.5. So far there are first working pieces, tried only with automated tests on a PC; the rest of the features below are planned. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.6. So far there are first working pieces, tried only with automated tests on a PC; the rest of the features below are planned. Nothing has been tried on real hardware.
 
 | | |
 |---|---|
-| Tests | 24 (`ctest`, `unittest`) |
+| Tests | 23 (`ctest`, `unittest`) |
 
 ## Overview
 
@@ -50,18 +50,6 @@ A small touch screen next to the equipment to see the state and operate it. It i
 </p>
 
 <p align="center"><em>Status of the audio chain. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-status-graph.png" alt="The last minute of the audio level, below the nodes on the Status page. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
-</p>
-
-<p align="center"><em>The last minute of the audio level, below the nodes on the Status page. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="What the screen shows when the server does not answer. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
-</p>
-
-<p align="center"><em>What the screen shows when the server does not answer. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio of each node. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
@@ -142,10 +130,10 @@ A small touch screen next to the equipment to see the state and operate it. It i
 <p align="center"><em>About. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-status-dark.png" alt="Status in the dark theme "Deep blue" (the screen starts in the white, silver and blue one). Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
+  <img src="docs/screenshots/screen-status-light.png" alt="Status in the light NEXUSWAVE theme (the screen starts dark). Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
 </p>
 
-<p align="center"><em>Status in the dark theme "Deep blue" (the screen starts in the white, silver and blue one). Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+<p align="center"><em>Status in the light NEXUSWAVE theme (the screen starts dark). Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/hmi-panel.png" alt="The static panel page opened in a browser. It is a first static version: no data reaches it and the firmware does not serve it yet." width="50%">

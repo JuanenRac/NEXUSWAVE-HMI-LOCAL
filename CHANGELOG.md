@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.6] - New light look, level meters and graphs on the screen
+
 ### Added
 
 - Graphs of the last minute, in eight languages: the audio level on the Status and Audio pages and the composite deviation on the MPX page. One point a second from the meter readings; a second without a reading stays empty.
