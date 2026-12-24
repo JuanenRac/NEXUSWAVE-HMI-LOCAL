@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Testes | 25 (`ctest`, `unittest`) |
+| Testes | 26 (`ctest`, `unittest`) |
 
 ## Resumo
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não é um controlador crítico. Tem um primeiro firmware para uma placa ESP32-P4 de 7 polegadas: páginas do estado da cadeia de áudio, áudio, MPX, RDS, emissor, alarmes e histórico, e sistema; definições (oito idiomas, temas, Wi-Fi e cabo, servidor); e atualizações assinadas do GitHub ou de um pacote enviado para o ecrã, ambas desligadas por predefinição. As ações do operador (iniciar sessão, confirmar um alarme, identificar ou reiniciar um nó, arrancar ou parar uma emissão, cada uma com dois toques) estão desligadas até serem ativadas; sem elas o ecrã só lê. É experimentado com testes num PC, um simulador de ecrã e compilação; não foi executado na placa nem contra um emissor real.
+Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não é um controlador crítico. Tem um primeiro firmware para uma placa ESP32-P4 de 7 polegadas: páginas do estado da cadeia de áudio, áudio, MPX, RDS, emissor, alarmes e histórico, e sistema; definições (oito idiomas, temas, Wi-Fi e cabo, servidor); e atualizações assinadas do GitHub ou de um pacote enviado para o ecrã, ambas desligadas por predefinição. As ações do operador (iniciar sessão, confirmar um alarme, identificar ou reiniciar um nó, arrancar ou parar uma emissão, cada uma com dois toques) estão desligadas até serem ativadas; sem elas o ecrã só lê. É experimentado com testes num PC, um simulador de ecrã e compilação; não foi executado na placa nem contra um emissor real. O ecrã pode também alterar os textos em direto do RDS de um nó e o horário de potência de um emissor; cada editor tem o seu próprio interruptor, desligado de origem, e precisa das ações do operador e de uma conta de administrador ou técnico. O horário é uma simulação, como no NEXUSWAVE-SERVER, e nada chega a um nó; experimentado num PC com o simulador de ecrã e testes, não na placa.
 
 ## Capturas de ecrã
 
