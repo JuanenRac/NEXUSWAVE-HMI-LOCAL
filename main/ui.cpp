@@ -714,7 +714,7 @@ void header_meter(lv_obj_t* parent) {
     if (g_state.link != Link::kOk) return;
     for (const Node& node : g_state.chain.nodes) {
         if (!has_of(node.id).input) continue;
-        constexpr int kWide = 120;
+        constexpr int kWide = 140;  // the longest short mark (Japanese) fits whole
         lv_obj_t* o = plain(parent);
         lv_obj_set_size(o, kWide, 48);
         const bool made_up = g_state.chain.simulated;
