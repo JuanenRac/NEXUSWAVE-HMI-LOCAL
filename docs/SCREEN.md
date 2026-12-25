@@ -21,7 +21,7 @@ A bar on top with the server, the chain, the alarms and the signed in account, a
 
 ## Changing the RDS texts and the power timetable
 
-Two pages change something: **Edit live texts** (from the RDS page) and **Power timetable** (from the Transmitter page). Both are **off** until switched on under Settings, Operator ("Change RDS from this screen", "Change the power timetable from this screen"), and need the operator actions on and an account with the role administrator or technician signed in.
+Two pages change something: **Edit live texts** (from the RDS page) and **Power timetable** (from the Transmitter page). Both switches are **on** from the factory and can be turned off under Settings, Operator ("Change RDS from this screen", "Change the power timetable from this screen"). Editing still needs the operator actions on (off from the factory) and an account with the role administrator or technician signed in.
 
 * A change is made on a copy of what the server said; nothing leaves the screen until "Send changes" is touched twice. Leaving the page drops what was not sent.
 * The server is read again just before writing: if it was changed elsewhere meanwhile, nothing is written over it.

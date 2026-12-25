@@ -92,15 +92,18 @@ void paths_roles_numbers_and_time() {
     CHECK(edit::http_date_ms("yesterday") == 0);
 }
 
-void editing_is_off_from_the_factory() {
+void the_editors_are_on_from_the_factory_and_the_orders_stay_off() {
     const Settings fresh;
-    CHECK(!fresh.edit_rds);
-    CHECK(!fresh.edit_power);
-    Settings on = fresh;
-    on.edit_rds = true;
-    const Settings back = settings_from_json(settings_to_json(on));
-    CHECK(back.edit_rds);
-    CHECK(!back.edit_power);
+    CHECK(fresh.edit_rds);
+    CHECK(fresh.edit_power);
+    CHECK(!fresh.operator_actions);
+    // Settings saved without the two switches take the factory value; a switch turned off stays off.
+    CHECK(settings_from_json("{}").edit_rds && settings_from_json("{}").edit_power);
+    Settings off = fresh;
+    off.edit_rds = false;
+    const Settings back = settings_from_json(settings_to_json(off));
+    CHECK(!back.edit_rds);
+    CHECK(back.edit_power);
 }
 }  // namespace
 
@@ -109,7 +112,7 @@ int main() {
     changes();
     power_never_over_the_maximum();
     paths_roles_numbers_and_time();
-    editing_is_off_from_the_factory();
+    the_editors_are_on_from_the_factory_and_the_orders_stay_off();
     std::printf(g_failed == 0 ? "edit_api: all passed\n" : "edit_api: %d failed\n", g_failed);
     return g_failed == 0 ? 0 : 1;
 }

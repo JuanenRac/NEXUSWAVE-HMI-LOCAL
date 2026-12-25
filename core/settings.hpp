@@ -40,8 +40,8 @@ struct Settings {
     bool update_package = false;
     bool operator_actions = false;   // orders to the equipment: off until switched on, and they still need a signed in account and two touches
     int operator_idle_minutes = 15;  // the operator is signed out after this long without a touch; 0: never
-    bool edit_rds = false;           // changing the live texts of the RDS from the screen; still needs an administrator or technician
-    bool edit_power = false;         // the same for the power timetable
+    bool edit_rds = true;            // changing the live texts of the RDS from the screen; still needs the operator actions and an administrator or technician
+    bool edit_power = true;          // the same for the power timetable
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -161,8 +161,8 @@ inline Settings settings_from_json(std::string_view text) {
     s.update_package = root.bool_or("update_package", false);
     s.operator_actions = root.bool_or("operator_actions", false);
     s.operator_idle_minutes = whole("operator_idle_minutes", s.operator_idle_minutes, 0, 240);
-    s.edit_rds = root.bool_or("edit_rds", false);
-    s.edit_power = root.bool_or("edit_power", false);
+    s.edit_rds = root.bool_or("edit_rds", true);
+    s.edit_power = root.bool_or("edit_power", true);
     return s;
 }
 
