@@ -58,12 +58,6 @@ A small touch screen next to the equipment to see the state and operate it. It i
 <p align="center"><em>The last minute of the audio level, below the nodes on the Status page. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="What the screen shows when the server does not answer. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
-</p>
-
-<p align="center"><em>What the screen shows when the server does not answer. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio of each node. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
 </p>
 
@@ -80,6 +74,18 @@ A small touch screen next to the equipment to see the state and operate it. It i
 </p>
 
 <p align="center"><em>RDS of each node. Drawn by the screen simulator with made-up data; not a photograph of the board.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="Editing the live RDS texts from the screen, with made-up data." width="60%">
+</p>
+
+<p align="center"><em>Editing the live RDS texts from the screen, with made-up data.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="An emergency warning on the screen, with its switches. Made-up data; no receiver has been tried." width="60%">
+</p>
+
+<p align="center"><em>An emergency warning on the screen, with its switches. Made-up data; no receiver has been tried.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Transmitter orders, with operator actions switched on. Drawn by the screen simulator with made-up data; not a photograph of the board." width="60%">
