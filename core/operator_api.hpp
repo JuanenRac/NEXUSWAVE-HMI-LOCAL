@@ -202,14 +202,20 @@ inline Alarms parse_alarms(std::string_view text) {
 }
 
 // ---- orders ----
-enum class OrderKind { kAcknowledge, kIdentify, kRestartNode, kStartRf, kStopRf };
+enum class OrderKind { kAcknowledge, kIdentify, kRestartNode, kStartRf, kStopRf, kEndWarning, kSwitchEws, kSwitchTmc, kSwitchOperatorStart };
 
 struct Order {
     OrderKind kind = OrderKind::kIdentify;
-    std::string node_id, code;   // `code` only for kAcknowledge
+    std::string node_id, code;   // `code`: the alarm of kAcknowledge, or "on" / "off" for a switch of the server, which has no node
 };
 
+inline bool is_switch(OrderKind kind) { return kind == OrderKind::kSwitchEws || kind == OrderKind::kSwitchTmc || kind == OrderKind::kSwitchOperatorStart; }
+
+// The switches of the server are changed with PUT; every other order with POST.
+inline bool order_uses_put(OrderKind kind) { return is_switch(kind); }
+
 inline bool valid_order(const Order& o) {
+    if (is_switch(o.kind)) return o.node_id.empty() && (o.code == "on" || o.code == "off");
     return valid_node_id(o.node_id) && (o.kind != OrderKind::kAcknowledge || valid_alarm_code(o.code));
 }
 
@@ -222,7 +228,11 @@ inline const char* command_name(OrderKind kind) {
         case OrderKind::kRestartNode: return "restart";
         case OrderKind::kStartRf: return "transmitter.start";
         case OrderKind::kStopRf: return "transmitter.stop";
-        case OrderKind::kAcknowledge: break;
+        case OrderKind::kAcknowledge:
+        case OrderKind::kEndWarning:
+        case OrderKind::kSwitchEws:
+        case OrderKind::kSwitchTmc:
+        case OrderKind::kSwitchOperatorStart: break;
     }
     return "";
 }
@@ -231,6 +241,8 @@ inline const char* command_name(OrderKind kind) {
 inline std::string order_path(const Order& o) {
     if (!valid_order(o)) return "";
     if (o.kind == OrderKind::kAcknowledge) return "/api/v1/alarms/acknowledge";
+    if (is_switch(o.kind)) return "/api/v1/rds-alerts";
+    if (o.kind == OrderKind::kEndWarning) return "/api/v1/nodes/" + o.node_id + "/rds-warning/end";
     return "/api/v1/nodes/" + o.node_id + "/commands";
 }
 
@@ -240,7 +252,9 @@ inline std::string order_body(const Order& o) {
     w.begin_object();
     if (o.kind == OrderKind::kAcknowledge) {
         w.field("node_id", o.node_id).field("code", o.code);
-    } else {
+    } else if (is_switch(o.kind)) {
+        w.field(o.kind == OrderKind::kSwitchEws ? "ews" : o.kind == OrderKind::kSwitchTmc ? "tmc" : "operator_start", o.code == "on");
+    } else if (o.kind != OrderKind::kEndWarning) {
         w.field("name", command_name(o.kind));
         if (o.kind == OrderKind::kStartRf) w.field("confirm", true);
     }
@@ -288,8 +302,9 @@ struct Login {
 };
 
 inline bool role_may_order(std::string_view role) { return role == "admin" || role == "technician" || role == "operator"; }
-// Restarting a node is left to administrators and technicians; the server refuses it to an operator.
+// Restarting a node is left to administrators and technicians and the switches of warnings to administrators; the server refuses them to the others.
 inline bool role_may_send(std::string_view role, OrderKind kind) {
+    if (is_switch(kind)) return role == "admin";
     return role_may_order(role) && (kind != OrderKind::kRestartNode || role != "operator");
 }
 inline bool role_may_see_system(std::string_view role) { return role == "admin" || role == "technician"; }

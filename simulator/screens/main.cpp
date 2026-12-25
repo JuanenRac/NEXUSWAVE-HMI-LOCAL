@@ -282,6 +282,49 @@ void check_orders() {
     run();
 }
 
+// Made-up warnings: one alarm and one test that are on.
+ui::State warned(ui::State s) {
+    s.alerts.ok = true;
+    s.alerts.ews = true;
+    s.alerts.has_operator_start = true;
+    s.alerts.active = {{"rds-sim", false, 1700000000000.0, 1800, true, true}, {"rds-sim-2", true, 1699999000000.0, 0, false, true}};
+    s.alerts.total = 2;
+    return s;
+}
+
+// A warning is ended and a switch of the server changed only with two touches and by who may.
+void check_warnings() {
+    static int given = 0;
+    ui::Actions actions;
+    actions.order = [](const Order&) { ++given; };
+    const Order end{OrderKind::kEndWarning, "rds-sim", ""};
+    const Order ews{OrderKind::kSwitchEws, "", "off"};
+    const auto twice = [](const Order& order) {
+        ui::touch_order(order);
+        wait_ms(600);
+        ui::touch_order(order);
+        wait_ms(6000);
+    };
+    ui::create(warned(made_up()), actions);
+    run();
+    twice(end);
+    expect(given == 0, "a warning was ended without permission");
+    ui::State operating = warned(signed_in(made_up()));
+    operating.operator_role = "operator";
+    ui::update(operating);
+    twice(ews);
+    expect(given == 0, "an operator changed a switch of the server");
+    ui::touch_order(end);
+    expect(given == 0, "one touch ended a warning");
+    wait_ms(600);
+    ui::touch_order(end);
+    expect(given == 1, "two touches did not end the warning");
+    ui::update(warned(signed_in(made_up())));
+    twice(ews);
+    expect(given == 2, "the administrator could not change a switch of the server");
+    run();
+}
+
 // A signed in operator who does not touch the screen is signed out after the time of the settings.
 void check_idle() {
     static int signed_out = 0;
@@ -380,6 +423,8 @@ int main(int argc, char** argv) {
     lv_obj_clean(lv_screen_active());
     check_idle();
     lv_obj_clean(lv_screen_active());
+    check_warnings();
+    lv_obj_clean(lv_screen_active());
     check_meters();
     lv_obj_clean(lv_screen_active());
     ui::State state = made_up();
@@ -419,6 +464,23 @@ int main(int argc, char** argv) {
         picture(directory, prefix + "transmitter-node");
         ui::touch_order({OrderKind::kStartRf, "tx-control-sim", ""});
         picture(directory, prefix + "transmitter-confirm");
+        // a warning that is on: the banner above the pages, the switches of the server and the longest refusal
+        ui::update(warned(state));
+        ui::show(ui::Page::kStatus);
+        picture(directory, prefix + "warning-status");
+        ui::show(ui::Page::kAlarms);
+        picture(directory, prefix + "warning-alarms");
+        ui::update(warned(signed_in(state)));
+        picture(directory, prefix + "warning-alarms-admin");
+        ui::show(ui::Page::kRds);
+        picture(directory, prefix + "warning-rds-admin");
+        ui::show(ui::Page::kAlarms);
+        ui::touch_order({OrderKind::kEndWarning, "rds-sim", ""});
+        picture(directory, prefix + "warning-end-confirm");
+        ui::State hidden = warned(state);
+        hidden.settings.show_warnings = false;
+        ui::update(hidden);
+        picture(directory, prefix + "warning-banner-off");
         ui::update(state);
         draw_editing(directory, prefix, state);
         // the reception of a package, open, with one received

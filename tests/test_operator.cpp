@@ -1,5 +1,6 @@
 // NEXUSWAVE-HMI-LOCAL - host tests of the orders, their two touches and the lists read from the server.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
+#include "../core/alerts_api.hpp"
 #include "../core/operator_action.hpp"
 #include "../core/operator_api.hpp"
 #include "../core/settings.hpp"
@@ -113,6 +114,37 @@ int main() {
                                          "\"health\":{\"storage\":\"on\",\"mqtt\":\"off\",\"updates\":\"off\"}}");
     CHECK(f.ok && f.load < 0 && std::isnan(f.temperature_c) && f.broker == "off");
     CHECK(!parse_system("{}").ok);
+
+    // emergency warnings: what the server says of its switches and of the warnings that are on
+    const Alerts alerts = parse_alerts("{\"tmc\":false,\"ews\":true,\"operator_start\":false,\"kept\":true,\"active\":[{\"sequence\":2,\"node_id\":\"rds-1\",\"state\":\"test\","
+                                       "\"start_ms\":1700000000000,\"max_s\":1800,\"by\":\"admin\",\"answered\":true,\"simulated\":true},{\"sequence\":1,\"node_id\":\"rds-2\","
+                                       "\"state\":\"alarm\",\"start_ms\":1,\"max_s\":0,\"by\":\"admin\",\"answered\":false,\"simulated\":false}]}");
+    CHECK(alerts.ok && alerts.ews && !alerts.tmc && alerts.has_operator_start && !alerts.operator_start && alerts.total == 2 && alerts.active.size() == 2);
+    CHECK(alerts.active[0].test && alerts.active[0].max_s == 1800 && alerts.active[0].answered && alerts.active[0].simulated);
+    CHECK(!alerts.active[1].test && alerts.active[1].max_s == 0 && !alerts.active[1].answered);
+    CHECK(parse_alerts("{\"tmc\":false,\"ews\":false,\"active\":[]}").ok && !parse_alerts("{\"tmc\":false,\"ews\":false,\"active\":[]}").has_operator_start);
+    CHECK(!parse_alerts("{\"tmc\":0,\"ews\":false,\"active\":[]}").ok && !parse_alerts("{\"tmc\":false,\"ews\":false}").ok && !parse_alerts("[]").ok);
+    CHECK(!parse_alerts("{\"tmc\":false,\"ews\":true,\"active\":[{\"node_id\":\"../x\",\"state\":\"alarm\",\"start_ms\":1,\"max_s\":0,\"answered\":true,\"simulated\":false}]}").ok);
+    CHECK(!parse_alerts("{\"tmc\":false,\"ews\":true,\"active\":[{\"node_id\":\"a\",\"state\":\"off\",\"start_ms\":1,\"max_s\":0,\"answered\":true,\"simulated\":false}]}").ok);
+
+    // ending a warning is any ordering account; the switches are the administrator's, and go with PUT
+    const Order end{OrderKind::kEndWarning, "rds-1", ""};
+    CHECK(order_path(end) == "/api/v1/nodes/rds-1/rds-warning/end" && order_body(end) == "{}" && !order_uses_put(end.kind));
+    CHECK(role_may_send("operator", OrderKind::kEndWarning) && !role_may_send("observer", OrderKind::kEndWarning));
+    const Order ews_on{OrderKind::kSwitchEws, "", "on"};
+    CHECK(order_path(ews_on) == "/api/v1/rds-alerts" && order_body(ews_on) == "{\"ews\":true}" && order_uses_put(ews_on.kind));
+    CHECK(order_body({OrderKind::kSwitchTmc, "", "off"}) == "{\"tmc\":false}");
+    CHECK(order_body({OrderKind::kSwitchOperatorStart, "", "on"}) == "{\"operator_start\":true}");
+    for (const OrderKind kind : {OrderKind::kSwitchEws, OrderKind::kSwitchTmc, OrderKind::kSwitchOperatorStart}) {
+        CHECK(role_may_send("admin", kind) && !role_may_send("technician", kind) && !role_may_send("operator", kind));
+    }
+    CHECK(!valid_order({OrderKind::kSwitchEws, "rds-1", "on"}) && !valid_order({OrderKind::kSwitchEws, "", "yes"}) && !valid_order({OrderKind::kEndWarning, "", ""}));
+
+    // the banner of a warning is shown from the factory and can be switched off
+    CHECK(Settings{}.show_warnings && settings_from_json("{}").show_warnings);
+    Settings quiet;
+    quiet.show_warnings = false;
+    CHECK(!settings_from_json(settings_to_json(quiet)).show_warnings);
 
     // orders start off, and only a real `true` switches them on
     CHECK(!Settings{}.operator_actions);

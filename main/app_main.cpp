@@ -350,6 +350,7 @@ void server_task(void*) {
     Chain last;
     std::string asked;   // the server the readings above belong to
     std::string server_version;
+    Alerts alerts;       // kept over an answer that fails: a warning that is on does not blink away
     for (;;) {
         Settings settings;
         change([&](ui::State& s) { settings = s.settings; });
@@ -359,6 +360,7 @@ void server_task(void*) {
             last = Chain{};
             status = ChainStatus(0, {});
             server_version.clear();
+            alerts = Alerts{};
         }
         ui::Link link = ui::Link::kNotSet;
         if (!url.empty()) {
@@ -399,6 +401,9 @@ void server_task(void*) {
             if (node_answer.status == 200) nodes = parse_nodes(node_answer.body);
             const Answer alarm_answer = get(server_url(settings, "/api/v1/alarms"), reader, kMaxListBytes);
             if (alarm_answer.status == 200) alarms = parse_alarms(alarm_answer.body);
+            const Answer alert_answer = get(server_url(settings, "/api/v1/rds-alerts"), reader, kMaxListBytes);
+            if (alert_answer.status == 200) alerts = parse_alerts(alert_answer.body);
+            if (alert_answer.status == 404) alerts = Alerts{};   // a server without these functions
             if (!token.empty() && role_may_order(role)) {
                 const Answer order_answer = get(server_url(settings, "/api/v1/commands"), "Bearer " + token, kMaxListBytes);
                 if (order_answer.status == 200) orders = parse_orders(order_answer.body);
@@ -419,6 +424,7 @@ void server_task(void*) {
             s.link = link;
             s.nodes = nodes;
             s.alarms = alarms;
+            s.alerts = link == ui::Link::kOk ? alerts : Alerts{};
             // a session that ended while these were being read gets none of them back
             const bool same = !token.empty() && g_token == token;
             s.orders = same ? orders : Orders{};
@@ -525,7 +531,9 @@ void give_order(const Order& order) {
             server = g_token_server;
         });
         if (!still || now_ms() - touched > kOrderTooOldMs) return notice(ui::Notice::kRefused, "not_sent");
-        const Answer answer = post_json(server + order_path(order), "Bearer " + token, order_body(order));
+        const std::string sent_body = order_body(order);
+        const Answer answer = request(server + order_path(order), "Bearer " + token, &sent_body, json::kMaxText,
+                                      order_uses_put(order.kind) ? HTTP_METHOD_PUT : HTTP_METHOD_POST);
         if (answer.status == 200 || answer.status == 202) return notice(ui::Notice::kSent, "");
         if (answer.status == 401) {
             change([&](ui::State& s) {
