@@ -58,12 +58,6 @@ Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter.
 <p align="center"><em>La dernière minute du niveau audio, sous les nœuds de la page État. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="Ce que montre l'écran quand le serveur ne répond pas. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
-</p>
-
-<p align="center"><em>Ce que montre l'écran quand le serveur ne répond pas. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio de chaque nœud. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">
 </p>
 
@@ -80,6 +74,18 @@ Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter.
 </p>
 
 <p align="center"><em>RDS de chaque nœud. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="Modification des textes RDS en direct depuis l'écran, avec des données inventées." width="60%">
+</p>
+
+<p align="center"><em>Modification des textes RDS en direct depuis l'écran, avec des données inventées.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="Une alerte d'urgence à l'écran, avec ses interrupteurs. Données inventées ; aucun récepteur n'a été essayé." width="60%">
+</p>
+
+<p align="center"><em>Une alerte d'urgence à l'écran, avec ses interrupteurs. Données inventées ; aucun récepteur n'a été essayé.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Ordres à l'émetteur, actions de l'opérateur activées. Dessinée par le simulateur d'écran avec des données inventées ; ce n'est pas une photo de la carte." width="60%">

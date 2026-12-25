@@ -58,12 +58,6 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 <p align="center"><em>状态页面节点下方的最近一分钟音频电平。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="服务器无响应时屏幕显示的内容。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
-</p>
-
-<p align="center"><em>服务器无响应时屏幕显示的内容。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="各节点的音频。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">
 </p>
 
@@ -80,6 +74,18 @@ NEXUSWAVE 是用于生成、处理、分发、监测和控制模拟调频广播�
 </p>
 
 <p align="center"><em>各节点的 RDS。由屏幕模拟器用虚构数据绘制，并非电路板照片。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="在屏幕上编辑实时 RDS 文本（虚构数据）。" width="60%">
+</p>
+
+<p align="center"><em>在屏幕上编辑实时 RDS 文本（虚构数据）。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="屏幕上的紧急警报及其开关。数据为虚构，尚未用任何接收机测试。" width="60%">
+</p>
+
+<p align="center"><em>屏幕上的紧急警报及其开关。数据为虚构，尚未用任何接收机测试。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="启用操作员操作后的发射机命令。由屏幕模拟器用虚构数据绘制，并非电路板照片。" width="60%">

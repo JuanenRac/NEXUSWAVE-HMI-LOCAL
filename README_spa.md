@@ -58,12 +58,6 @@ Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No 
 <p align="center"><em>El último minuto del nivel de audio, debajo de los nodos en la página Estado. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="Lo que muestra la pantalla cuando el servidor no responde. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
-</p>
-
-<p align="center"><em>Lo que muestra la pantalla cuando el servidor no responde. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio de cada nodo. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">
 </p>
 
@@ -80,6 +74,18 @@ Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No 
 </p>
 
 <p align="center"><em>RDS de cada nodo. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="Edición de los textos RDS en directo desde la pantalla, con datos inventados." width="60%">
+</p>
+
+<p align="center"><em>Edición de los textos RDS en directo desde la pantalla, con datos inventados.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="Un aviso de emergencia en la pantalla, con sus interruptores. Datos inventados; no se ha probado con ningún receptor." width="60%">
+</p>
+
+<p align="center"><em>Un aviso de emergencia en la pantalla, con sus interruptores. Datos inventados; no se ha probado con ningún receptor.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Órdenes al transmisor, con las acciones del operador activadas. Dibujada por el simulador de pantalla con datos inventados; no es una foto de la placa." width="60%">

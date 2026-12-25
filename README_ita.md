@@ -58,12 +58,6 @@ Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. No
 <p align="center"><em>L'ultimo minuto del livello audio, sotto i nodi nella pagina Stato. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="Cosa mostra lo schermo quando il server non risponde. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
-</p>
-
-<p align="center"><em>Cosa mostra lo schermo quando il server non risponde. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio di ogni nodo. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">
 </p>
 
@@ -80,6 +74,18 @@ Un piccolo schermo tattile accanto all'apparato per vedere lo stato e usarlo. No
 </p>
 
 <p align="center"><em>RDS di ogni nodo. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="Modifica dei testi RDS in diretta dallo schermo, con dati inventati." width="60%">
+</p>
+
+<p align="center"><em>Modifica dei testi RDS in diretta dallo schermo, con dati inventati.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="Un avviso di emergenza sullo schermo, con i suoi interruttori. Dati inventati; nessun ricevitore è stato provato." width="60%">
+</p>
+
+<p align="center"><em>Un avviso di emergenza sullo schermo, con i suoi interruttori. Dati inventati; nessun ricevitore è stato provato.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Comandi al trasmettitore, con le azioni dell'operatore attivate. Disegnata dal simulatore di schermo con dati inventati; non è una foto della scheda." width="60%">

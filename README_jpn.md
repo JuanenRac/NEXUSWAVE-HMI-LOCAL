@@ -58,12 +58,6 @@ NEXUSWAVEは、アナログFM放送を生成、処理、配信、監視、制御
 <p align="center"><em>状態ページのノードの下にある、直近1分の音声レベル。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="サーバーが応答しないときの画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
-</p>
-
-<p align="center"><em>サーバーが応答しないときの画面。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="各ノードのオーディオ。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">
 </p>
 
@@ -80,6 +74,18 @@ NEXUSWAVEは、アナログFM放送を生成、処理、配信、監視、制御
 </p>
 
 <p align="center"><em>各ノードの RDS。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="画面から RDS の即時テキストを編集（作成したデータ）。" width="60%">
+</p>
+
+<p align="center"><em>画面から RDS の即時テキストを編集（作成したデータ）。</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="画面の緊急警報とそのスイッチ。データは作成したもので、受信機では未確認。" width="60%">
+</p>
+
+<p align="center"><em>画面の緊急警報とそのスイッチ。データは作成したもので、受信機では未確認。</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="操作者の操作を有効にした送信機の命令。画面シミュレーターが作成データで描いたもので、基板の写真ではありません。" width="60%">

@@ -58,12 +58,6 @@ Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedi
 <p align="center"><em>Die letzte Minute des Audiopegels, unter den Knoten auf der Statusseite. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="Was der Bildschirm zeigt, wenn der Server nicht antwortet. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
-</p>
-
-<p align="center"><em>Was der Bildschirm zeigt, wenn der Server nicht antwortet. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Audio jedes Knotens. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">
 </p>
 
@@ -80,6 +74,18 @@ Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedi
 </p>
 
 <p align="center"><em>RDS jedes Knotens. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="Bearbeiten der Live-RDS-Texte am Bildschirm, mit erfundenen Daten." width="60%">
+</p>
+
+<p align="center"><em>Bearbeiten der Live-RDS-Texte am Bildschirm, mit erfundenen Daten.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="Eine Notfallwarnung auf dem Bildschirm mit ihren Schaltern. Erfundene Daten; kein Empfänger wurde getestet." width="60%">
+</p>
+
+<p align="center"><em>Eine Notfallwarnung auf dem Bildschirm mit ihren Schaltern. Erfundene Daten; kein Empfänger wurde getestet.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Senderbefehle bei eingeschalteten Bedieneraktionen. Vom Bildschirmsimulator mit erfundenen Daten gezeichnet; kein Foto der Platine." width="60%">

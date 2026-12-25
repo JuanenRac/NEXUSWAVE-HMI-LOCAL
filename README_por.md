@@ -58,12 +58,6 @@ Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não
 <p align="center"><em>O último minuto do nível de áudio, por baixo dos nós na página Estado. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-offline.png" alt="O que o ecrã mostra quando o servidor não responde. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
-</p>
-
-<p align="center"><em>O que o ecrã mostra quando o servidor não responde. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
-
-<p align="center">
   <img src="docs/screenshots/screen-audio.png" alt="Áudio de cada nó. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
 </p>
 
@@ -80,6 +74,18 @@ Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não
 </p>
 
 <p align="center"><em>RDS de cada nó. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-edit.png" alt="Edição dos textos RDS em direto no ecrã, com dados inventados." width="60%">
+</p>
+
+<p align="center"><em>Edição dos textos RDS em direto no ecrã, com dados inventados.</em></p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-warnings.png" alt="Um aviso de emergência no ecrã, com os seus interruptores. Dados inventados; nenhum recetor foi testado." width="60%">
+</p>
+
+<p align="center"><em>Um aviso de emergência no ecrã, com os seus interruptores. Dados inventados; nenhum recetor foi testado.</em></p>
 
 <p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Ordens ao emissor, com as ações do operador ativadas. Desenhada pelo simulador de ecrã com dados inventados; não é uma fotografia da placa." width="60%">
