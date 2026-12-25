@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.7] - New light look, level meters and graphs on the screen
+
 - The two editor switches of the screen (live RDS texts and power timetable) are on from the factory. Editing still needs the operator actions, off from the factory, and an administrator or technician account; a saved choice is kept.
 - README (eight languages): the live RDS and power timetable editors of the screen, and the number of automated tests.
 - README (eight languages): the number of automated tests is up to date.
