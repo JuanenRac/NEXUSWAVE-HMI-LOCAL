@@ -13,7 +13,7 @@ A bar on top with the server, the chain, the alarms and the signed in account, a
 | MPX | Meters of deviation, pilot and RDS, level, peak limiter and the last minute of the deviation. The server publishes no MPX power | |
 | RDS | PI, PS and the RDS level meter | |
 | Transmitter | The nodes of the server, the last orders | identify, restart, start and stop the transmission |
-| Alarms | Active alarms and history | acknowledge |
+| Alarms | Active alarms and history; the switches of the emergency warnings and traffic messages | acknowledge, end a warning, the switches |
 | Network | Wi-Fi and fixed addresses of the screen | |
 | System | The screen, the server and, for an administrator or technician, the figures of the server machine | restart the screen |
 | Updates | Updates of the screen (below) | install |
@@ -32,6 +32,16 @@ Two pages change something: **Edit live texts** (from the RDS page) and **Power 
 * Sources and messages can only be switched on and off; they are added and set up in Studio. A programme too large for the screen is left to Studio.
 
 Routes: `GET` and `PUT /api/v1/nodes/{node_id}/rds-live` and `.../power-schedule`.
+
+## Emergency warnings (EWS) and traffic messages (TMC)
+
+While a warning is on, a strip on top of every page says so: red for an alarm, amber for a test, with the node, when it began, its time limit, how many more there are and a mark when it is simulated. The strip can be switched off for this screen (on from the factory).
+
+The Alarms page has three switches of the server: warnings (EWS), traffic messages (TMC) and whether an operator account may start an alarm. They are read by everyone and changed by an administrator only, with two touches. "End warning" on the strip is offered to an administrator, technician or operator, also with two touches.
+
+A warning is not started from the screen: that needs the whole RDS settings of the node and is done from Studio. It ends by itself after 30 minutes unless those settings give another limit (0: none). No receiver has been tried, and a server without these functions leaves the screen as it was.
+
+Routes: `GET` and `PUT /api/v1/rds-alerts`, `POST /api/v1/nodes/{node_id}/rds-warning/end`.
 
 ## Graphs and empty pages
 

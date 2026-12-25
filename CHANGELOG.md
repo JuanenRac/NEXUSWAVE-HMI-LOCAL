@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Emergency warnings (EWS) on the screen, in eight languages: a strip on every page while one is on (alarm or test, node, start, time limit, simulated mark), with "End warning" for an administrator, technician or operator. The strip can be switched off for this screen.
+- Alarms page: switches of the server for warnings (EWS), traffic messages (TMC) and whether operators may start an alarm, changed by an administrator with two touches. A warning is not started from the screen. Screen simulator and host tests only, not run on a board.
+
 ## [0.0.7] - New light look, level meters and graphs on the screen
 
 - The two editor switches of the screen (live RDS texts and power timetable) are on from the factory. Editing still needs the operator actions, off from the factory, and an administrator or technician account; a saved choice is kept.

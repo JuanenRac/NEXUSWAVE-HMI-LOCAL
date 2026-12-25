@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "alerts_api.hpp"
 #include "edit_api.hpp"
 #include "lvgl.h"
 #include "meters.hpp"
@@ -63,6 +64,7 @@ struct State {
     // read from the server; each one says `ok` only when its last answer was understood
     NodeList nodes;
     Alarms alarms;
+    Alerts alerts;       // the emergency warnings and the switches of the server
     Orders orders;
     SystemFigures system;
     // the operator account: only its name and role reach the screen, never the password or the token

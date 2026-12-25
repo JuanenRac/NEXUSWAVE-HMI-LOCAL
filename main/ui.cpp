@@ -47,6 +47,7 @@ lv_obj_t* g_panel = nullptr;             // the scrolling part of the page
 Page g_panel_page = Page::kStatus;
 
 void draw();
+void switch_setting(lv_obj_t* parent, T name, bool Settings::*what);
 
 // ---- the state of the level meters; it lives apart from the widgets, which a redraw deletes ----
 constexpr std::uint32_t kMeterFrameMs = 40;
@@ -1212,16 +1213,87 @@ void transmitter_page(lv_obj_t* panel) {
     }
 }
 
+// ---- emergency warnings and traffic messages ----
+constexpr int kBannerHeight = 70;
+
+bool banner_shown() { return g_state.settings.show_warnings && g_state.link == Link::kOk && g_state.alerts.ok && !g_state.alerts.active.empty(); }
+
+std::string warning_line(const Warning& warning) {
+    std::string out = std::string(text(T::kWarnSince)) + " " + utc(warning.start_ms) + "   ";
+    out += warning.max_s > 0 ? std::string(text(T::kWarnLimit)) + " " + number("%.0f", warning.max_s / 60.0) + " min" : std::string(text(T::kWarnNoLimit));
+    if (!warning.answered) out += std::string("   ") + text(T::kWarnUnconfirmed);
+    return out;
+}
+
+// The warning that is on, above every page: the newest one, how many more there are and the button that ends it.
+void warning_banner(lv_obj_t* screen) {
+    const Warning& warning = g_state.alerts.active.front();
+    const std::uint32_t fill = warning.test ? 0xB45309 : 0xB91C1C;   // dark enough for white words in every theme
+    lv_obj_t* bar = box(screen, fill, false);
+    lv_obj_set_size(bar, kPageWidth, kBannerHeight);
+    lv_obj_set_pos(bar, kMenuWidth, kHeaderHeight);
+    lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+    const bool may_end = can_order(g_state) && role_may_send(g_state.operator_role, OrderKind::kEndWarning);
+    const int width = kPageWidth - 24 - (may_end ? 232 : 0);
+    std::string head = std::string(text(warning.test ? T::kWarnTest : T::kWarnAlarm)) + "   " + warning.node_id;
+    if (g_state.alerts.total > 1) head += "   +" + std::to_string(g_state.alerts.total - 1);
+    if (warning.simulated) head += std::string("   ") + text(T::kSimulatedShort);
+    lv_obj_t* first = clipped(bar, head, kMedium, 0xFFFFFF, width);
+    lv_obj_set_pos(first, 12, 8);
+    const bool refused = g_state.notice == Notice::kRefused;
+    lv_obj_t* second = clipped(bar, refused ? std::string(text(T::kOrderRefused)) + ": " + g_state.notice_reason : warning_line(warning), kSmall, 0xFFFFFF, width);
+    lv_obj_set_pos(second, 12, 41);
+    if (!may_end) return;
+    const Order end{OrderKind::kEndWarning, warning.node_id, ""};
+    const bool armed = g_pending.armed(order_key(end), lv_tick_get());
+    lv_obj_t* stop = button(bar, text(armed ? T::kTouchAgain : T::kEndWarning), armed, [end] { touch_order(end); }, kSmall);
+    lv_obj_set_width(stop, 220);
+    lv_obj_align(stop, LV_ALIGN_RIGHT_MID, -10, 0);
+    lv_obj_t* words = lv_obj_get_child(stop, 0);
+    lv_obj_set_width(words, 196);   // a long confirmation text takes a second line instead of being cut
+    lv_label_set_long_mode(words, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
+}
+
+// The three switches of the server, the banner of this screen and what is true about the time limit.
+void warning_card(lv_obj_t* panel) {
+    const Alerts& alerts = g_state.alerts;
+    if (!alerts.ok) return;   // a server without these functions, or no answer yet
+    lv_obj_t* o = card(panel, alerts.active.empty() ? theme().border : theme().bad);
+    card_line(o, text(T::kWarnCard), theme().text, kMedium);
+    const bool admin = can_order(g_state) && role_may_send(g_state.operator_role, OrderKind::kSwitchEws);
+    lv_obj_t* switches = row(o, 8);
+    const struct { T name; OrderKind kind; bool on, known; } list[] = {{T::kEwsSwitch, OrderKind::kSwitchEws, alerts.ews, true},
+                                                                       {T::kTmcSwitch, OrderKind::kSwitchTmc, alerts.tmc, true},
+                                                                       {T::kOperatorStart, OrderKind::kSwitchOperatorStart, alerts.operator_start, alerts.has_operator_start}};
+    for (const auto& s : list) {
+        if (!s.known) continue;
+        const std::string words = std::string(text(s.name)) + ": " + text(s.on ? T::kOn : T::kOff);
+        if (!admin) {
+            chip(switches, words, s.on ? theme().warning : theme().muted, theme().text, theme().card);
+            continue;
+        }
+        const Order order{s.kind, "", s.on ? "off" : "on"};
+        const bool armed = g_pending.armed(order_key(order), lv_tick_get());
+        button(switches, armed ? std::string(text(T::kTouchAgain)) : words, armed || s.on, [order] { touch_order(order); }, kSmall);
+    }
+    if (!admin) card_line(o, text(T::kWarnAdmin), theme().muted);
+    lv_obj_t* local = row(o, 8);
+    switch_setting(local, T::kBannerSwitch, &Settings::show_warnings);
+    card_line(o, text(T::kWarnNote), theme().muted);
+}
+
 // ---- alarms and history ----
 void alarms_page(lv_obj_t* panel) {
     title(panel, T::kAlarms);
     if (!connected(panel)) return;
+    const bool open = orders_open(panel);
+    notice_line(panel);
+    warning_card(panel);
     if (!g_state.alarms.ok) {
         note(panel, T::kBadAnswer);
         return;
     }
-    const bool open = orders_open(panel);
-    notice_line(panel);
     label(panel, std::string(text(T::kActiveAlarms)) + "  (" + std::to_string(g_state.alarms.active_total) + ")", kMedium, theme().text);
     if (g_state.alarms.active.empty()) {
         lv_obj_t* quiet = card(panel, theme().good);
@@ -1739,6 +1811,10 @@ std::string fingerprint() {
     number(static_cast<int>(g_state.notice));
     add(g_state.notice_reason);
     number(g_without_meters);
+    number(banner_shown());
+    number(g_state.alerts.ok * 16 + g_state.alerts.ews * 8 + g_state.alerts.tmc * 4 + g_state.alerts.has_operator_start * 2 + g_state.alerts.operator_start);
+    number(static_cast<double>(g_state.alerts.total));
+    for (const Warning& w : g_state.alerts.active) add(w.node_id + utc(w.start_ms) + std::to_string(w.test * 4 + w.answered * 2 + w.simulated) + std::to_string(w.max_s));
     add(g_state.cable_address.empty() && g_state.wifi_address.empty() ? "off" : "net");
     for (const auto& entry : g_has) add(entry.first + std::to_string(entry.second.input * 2 + entry.second.mpx));
     number(g_state.alarms.ok);
@@ -1838,10 +1914,12 @@ void draw() {
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     header(g_area);
     menu(g_area);
-    g_panel = box(g_area, theme().background, false);
+    const int below = banner_shown() ? kBannerHeight : 0;
+    if (below > 0) warning_banner(g_area);
+    g_panel = box(g_area, theme().background, false);   // the last child: the page
     g_panel_page = g_page;
-    lv_obj_set_size(g_panel, kPageWidth, kHeight - kHeaderHeight);
-    lv_obj_set_pos(g_panel, kMenuWidth, kHeaderHeight);
+    lv_obj_set_size(g_panel, kPageWidth, kHeight - kHeaderHeight - below);
+    lv_obj_set_pos(g_panel, kMenuWidth, kHeaderHeight + below);
     column(g_panel, 16, 10);
     lv_obj_add_flag(g_panel, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(g_panel, LV_DIR_VER);
