@@ -160,7 +160,7 @@ The speaker (3 W, 4 ohm) is driven by the ES8311 codec of the board and its ampl
 
 ## Clock
 
-The time stands in the top right corner. The screen reads `GET /api/v1/time` of the server every 30 s and counts on in between. When the server has no time it can trust, or has not answered for 150 s, a sign stands there instead: no time is made up.
+The time stands in the top right corner. The screen reads `GET /api/v1/time` of the server every 30 s and counts on in between. The source is chosen: internet (NTP), or the time of the computer as it is, which works with no internet. A time of the computer that it has not synchronised is shown with a small warning sign. When the server gives no time, or has not answered for 150 s, a sign stands there instead: no time is made up.
 
-Touching it opens the time zone (the region, then the place; the first choice is the zone of the computer), the internet time of the server and its time server (`PUT /api/v1/time`), for a signed in administrator or technician. The server keeps the settings. It does not set the clock of the computer.
+Touching it opens the time zone (the region, then the place; the first choice is the zone of the computer), the source of the time and the time server (`PUT /api/v1/time`), for a signed in administrator or technician. The server keeps the settings. It does not set the clock of the computer.
 

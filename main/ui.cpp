@@ -40,6 +40,7 @@ constexpr std::uint32_t kSplashShortestMs = 3000;
 State g_state;
 Actions g_actions;
 lv_obj_t* g_clock_label = nullptr;   // the time in the corner, written again in place
+lv_obj_t* g_clock_mark = nullptr;    // over it, when the computer has not synchronised that time
 Settings g_draft;          // what the forms hold until Save
 Page g_page = Page::kStatus;
 lv_obj_t* g_keyboard = nullptr;
@@ -1893,6 +1894,9 @@ void show_clock() {
     lv_obj_set_style_text_font(g_clock_label, now.empty() ? &lv_font_montserrat_24 : font(kMedium), 0);
     lv_obj_set_style_text_color(g_clock_label, color(now.empty() ? theme().warning : theme().text), 0);
     lv_obj_center(g_clock_label);
+    if (g_clock_mark == nullptr) return;
+    if (!now.empty() && !g_state.clock.synced) lv_obj_remove_flag(g_clock_mark, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(g_clock_mark, LV_OBJ_FLAG_HIDDEN);
 }
 
 // The sign of the brand: a silver tile with the bars of a wave.
@@ -2028,6 +2032,11 @@ void header(lv_obj_t* screen) {
     lv_obj_set_size(time, 78, kHeaderHeight - 20);
     lv_obj_set_style_pad_all(time, 0, 0);
     g_clock_label = lv_obj_get_child(time, 0);
+    g_clock_mark = lv_label_create(time);
+    lv_label_set_text(g_clock_mark, LV_SYMBOL_WARNING);
+    lv_obj_set_style_text_font(g_clock_mark, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(g_clock_mark, color(theme().warning), 0);
+    lv_obj_align(g_clock_mark, LV_ALIGN_TOP_RIGHT, -2, 1);
     show_clock();
 }
 

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Clock: the source of the time is chosen, internet (NTP) or the time of the computer, which is shown with a small sign when the computer has not synchronised it.
 - Listening works with the USB cable as data source: the screen link program sends the sound (16 kHz, one channel) and the speaker of the board plays it, with the same switches, account and volume limit. Host tests only; not tried on a board.
 - Clock in the top right corner, in the time zone chosen on the screen (IANA zones, summer time followed; the zone of the computer as shipped), with internet time on or off and its time server. The server gives the time; with no time that can be trusted the screen shows a sign instead of a time.
 - Simulator: the Save and Check now buttons show their words again when held.

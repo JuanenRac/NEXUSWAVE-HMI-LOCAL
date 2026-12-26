@@ -73,9 +73,8 @@ void clock_page(lv_obj_t* panel) {
     if (!c.ok) return note(panel, T::kClockUnsynced), void();
     if (g_state.clock_minute >= 0) {
         wrapped(panel, clock::words(g_state.clock_minute) + "  " + c.zone, kMedium, theme().text, kContentWidth);
-    } else {
-        wrapped(panel, text(T::kClockUnsynced), kMedium, theme().warning, kContentWidth);
     }
+    if (g_state.clock_minute < 0 || !c.synced) wrapped(panel, text(T::kClockUnsynced), kSmall, theme().warning, kContentWidth);
     const bool may = g_state.session == Session::kSignedIn && edit::role_may_edit(g_state.operator_role);
     if (!may) wrapped(panel, text(g_state.session == Session::kSignedIn ? T::kRoleCannot : T::kSignInFirst), kSmall, theme().warning, kContentWidth);
     if (g_state.notice == Notice::kRefused) wrapped(panel, text(T::kClockRefused), kSmall, theme().bad, kContentWidth);
@@ -115,9 +114,14 @@ void clock_page(lv_obj_t* panel) {
         }, LV_EVENT_ALL, new ClockChoices{places});
     }
 
-    lv_obj_t* internet = icon_button(panel, c.internet ? LV_SYMBOL_OK : LV_SYMBOL_CLOSE, text(T::kClockInternet), c.internet,
-                                     [on = c.internet] { send_clock(on ? "{\"internet\":false}" : "{\"internet\":true}"); }, kMedium);
-    if (!may) lv_obj_add_state(internet, LV_STATE_DISABLED);
+    // where the time comes from: the one in use is filled
+    note(panel, T::kClockSource);
+    lv_obj_t* sources = row(panel);
+    for (const bool internet : {true, false}) {
+        lv_obj_t* source = icon_button(sources, internet ? LV_SYMBOL_WIFI : LV_SYMBOL_DRIVE, text(internet ? T::kClockInternet : T::kClockComputer), c.internet == internet,
+                                       [internet] { send_clock(internet ? "{\"internet\":true}" : "{\"internet\":false}"); }, kMedium);
+        if (!may) lv_obj_add_state(source, LV_STATE_DISABLED);
+    }
     if (!c.internet) return;
     g_clock_server = c.ntp_server;
     lv_obj_t* server = row(panel);

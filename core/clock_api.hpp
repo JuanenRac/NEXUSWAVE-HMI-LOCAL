@@ -1,5 +1,7 @@
 // NEXUSWAVE-HMI-LOCAL - the clock of the screen. The server gives the time, the time zone and where the time comes from (GET /api/v1/time); the screen only counts
-// on from the last answer. With no time that can be trusted, or once the answer is old, no time is shown.
+// on from the last answer. The source is the internet
+// time or the clock of the computer as it is; a time of the computer that is not synchronised is shown with a mark. With no time at all, or once the answer is old,
+// none is shown.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #pragma once
 
@@ -37,8 +39,9 @@ inline State parse(std::string_view text, std::uint64_t read_ms) {
     State s;
     s.ok = true;
     const double utc = root.number_or("utc_ms", 0);
-    s.synced = root.bool_or("synced", false) && utc > 0 && utc < 1e14;
-    s.utc_ms = s.synced ? static_cast<std::int64_t>(utc) : 0;
+    const bool given = utc > 0 && utc < 1e14;
+    s.synced = given && root.bool_or("synced", false);
+    s.utc_ms = given ? static_cast<std::int64_t>(utc) : 0;
     s.offset_minutes = static_cast<int>(root.integer_or("offset_minutes", 0, -1440, 1440));
     s.zone = root.string_or("zone", "");
     s.zone_chosen = root.string_or("zone_chosen", "");
@@ -51,7 +54,7 @@ inline State parse(std::string_view text, std::uint64_t read_ms) {
 
 // Minutes since midnight in the zone, or -1 when there is no time to show.
 inline int minute(const State& s, std::uint64_t now_ms) {
-    if (!s.ok || !s.synced || now_ms < s.read_ms || now_ms - s.read_ms > kOldMs) return -1;
+    if (!s.ok || s.utc_ms <= 0 || now_ms < s.read_ms || now_ms - s.read_ms > kOldMs) return -1;
     const std::int64_t local = s.utc_ms + static_cast<std::int64_t>(now_ms - s.read_ms) + s.offset_minutes * 60000LL;
     return static_cast<int>((local / 60000) % 1440);
 }

@@ -33,6 +33,8 @@ int main() {
     const clock::State lost = clock::parse("{\"synced\":false,\"utc_ms\":null,\"offset_minutes\":0}", 0);
     check(lost.ok && !lost.synced && clock::minute(lost, 0) == -1, "no time is made up");
     check(!clock::parse("", 0).ok && !clock::parse("{\"error\":\"x\"}", 0).ok, "a server without a clock");
+    const clock::State own = clock::parse("{\"synced\":false,\"utc_ms\":1780309800000,\"offset_minutes\":0,\"internet\":false}", 0);
+    check(!own.synced && !own.internet && clock::words(clock::minute(own, 0)) == "10:30", "the time of the computer is shown and said not to be synchronised");
     check(clock::words(-1).empty(), "nothing is written without a time");
 
     const auto zones = clock::parse_zones("{\"zones\":[\"UTC\",\"Europe/Madrid\",\"Europe/Paris\",\"America/Argentina/Salta\",4]}");
