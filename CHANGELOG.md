@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The firmware build reads the built program and fails when the stack a task needs comes close to the stack it has.
+
 ## [0.0.8] - Network figures, main and reserve card and clearer alarms on the screen
 
 - Alarms page: every alarm of the system is named in the language of the screen, active and in the history, and each active one says what to do.
