@@ -549,7 +549,7 @@ void empty_state(lv_obj_t* panel, const char* sign, const std::string& words, co
     lv_obj_set_style_text_align(head, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_t* under = wrapped(o, hint, kSmall, theme().muted, kWords);
     lv_obj_set_style_text_align(under, LV_TEXT_ALIGN_CENTER, 0);
-    if (!action.empty()) button(o, action, true, [to] { show(to); });
+    if (!action.empty()) goes_to(button(o, action, true, [to] { show(to); }), to);
 }
 
 // What is wrong with the server and what to do about it.
@@ -1048,7 +1048,7 @@ void header_meter(lv_obj_t* parent) {
     if (g_state.link != Link::kOk) return;
     for (const Node& node : g_state.chain.nodes) {
         if (!has_of(node.id).input) continue;
-        constexpr int kWide = 140;  // the longest short mark (Japanese) fits whole
+        constexpr int kWide = 100;   // a long node name ends in dots
         lv_obj_t* o = plain(parent);
         lv_obj_set_size(o, kWide, 48);
         clipped(o, node.id, kSmall, theme().header_text, kWide);
@@ -1413,7 +1413,7 @@ void mpx_page(lv_obj_t* panel) {
 void rds_page(lv_obj_t* panel) {
     title(panel, T::kRds);
     note(panel, T::kRdsNote);
-    button(panel, text(T::kEditLive), false, [] { show(Page::kRdsEdit); }, kSmall);
+    goes_to(icon_button(panel, LV_SYMBOL_EDIT, text(T::kEditLive), false, [] { show(Page::kRdsEdit); }), Page::kRdsEdit);
     if (!chain_list(panel)) return;
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
@@ -1442,7 +1442,7 @@ T order_status_text(const std::string& status) {
 void transmitter_page(lv_obj_t* panel) {
     title(panel, T::kTransmitter);
     note(panel, T::kRfUnknown);
-    button(panel, text(T::kPowerPlan), false, [] { show(Page::kPowerEdit); }, kSmall);
+    goes_to(icon_button(panel, LV_SYMBOL_EDIT, text(T::kPowerPlan), false, [] { show(Page::kPowerEdit); }), Page::kPowerEdit);
     if (!connected(panel)) return;
     const bool open = orders_open(panel);
     notice_line(panel);
@@ -1574,7 +1574,7 @@ void severity_counts(lv_obj_t* parent) {
         lv_obj_t* sign = label(head, severity == Severity::kCritical ? LV_SYMBOL_WARNING : severity == Severity::kWarning ? LV_SYMBOL_BELL : LV_SYMBOL_LIST, kSmall, mark);
         lv_obj_set_style_text_font(sign, &lv_font_montserrat_48, 0);
         label(head, std::to_string(found) + (more ? "+" : ""), kLarge, mark);
-        card_line(o, text(severity_text(severity)), theme().muted);
+        clipped(o, text(severity_text(severity)), kSmall, theme().muted, (kContentWidth - 2 * 8) / 3 - 2 * kCardPad - 8);
     }
 }
 

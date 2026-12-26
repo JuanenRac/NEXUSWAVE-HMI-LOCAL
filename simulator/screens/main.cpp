@@ -358,6 +358,16 @@ std::set<int> walk() {
     return seen;
 }
 
+// Says which pages the walk did not reach.
+std::set<int> all_reached(std::set<int> seen) {
+    if (seen.size() != static_cast<std::size_t>(ui::kPageCount)) {
+        for (int page = 0; page < ui::kPageCount; ++page) {
+            if (seen.count(page) == 0) std::printf("NOT REACHED: page %d\n", page);
+        }
+    }
+    return seen;
+}
+
 // An equipment that reports only the audio input of one node and no station name.
 MeterFrame audio_only_meters(double moment) {
     return parse_meters("{\"nodes\":[{\"node_id\":\"audio-dsp-sim\",\"simulated\":true,\"updated_ms\":" + std::to_string(moment) +
@@ -382,11 +392,11 @@ void check_menu() {
     held = made_up();
     ui::create(held, actions);
     feed_meters();
-    expect(walk().size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached with everything at work");
+    expect(all_reached(walk()).size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached with everything at work");
     lv_obj_clean(lv_screen_active());
     held = made_up();
     ui::create(held, actions);
-    expect(walk().size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached while the equipment is unknown");
+    expect(all_reached(walk()).size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached while the equipment is unknown");
     lv_obj_clean(lv_screen_active());
     held = audio_only(made_up());
     ui::create(held, actions);
@@ -404,7 +414,7 @@ void check_menu() {
     ui::update(held);
     run();
     expect(touched && held.settings.show_all_menu, "show all was not offered or not kept");
-    expect(walk().size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached after show all");
+    expect(all_reached(walk()).size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached after show all");
 }
 
 // With simulated data every page carries the mark, once; with measured data none does.
