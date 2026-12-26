@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- The firmware build reads the built program and fails when the stack a task needs comes close to the stack it has.
+- The tasks that read the server, move the level meters and receive an update package have larger stacks: what they need came close to what they had.
+- A start screen with the animated logo of the brand: the waves flow, the arcs of the radio wave leave the emblem, the nodes and the glow breathe, a shine passes over the name, the FM stereo arcs pulse and the RDS arrows turn, each with the time of the drawing. A progress bar under the logo follows what is really being started.
+- Menu: shorter side column (status, alarms, signal stages, one group for the screen itself), with only what the equipment has at work listed and "Show all", which is kept. A page of large tiles with a sign for each page, opened from the column or from the brand. Nothing was taken away.
+- Status page: the signal chain as blocks with live meters that open their page when touched.
+- Needle level meters on the Audio page, ring gauges on the MPX and System pages, large figures for the alarms and signs on the order buttons.
+- About page with the version, contract, board, server, author and source.
+- Simulated data are marked once, in the top right corner of every page, instead of on every card.
+
 ## [0.0.8] - Network figures, main and reserve card and clearer alarms on the screen
 
 - Alarms page: every alarm of the system is named in the language of the screen, active and in the history, and each active one says what to do.

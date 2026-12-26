@@ -16,7 +16,12 @@ FetchContent_MakeAvailable(lvgl)
 
 set(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 file(GLOB FONTS "${ROOT}/main/fonts/*.c")
-add_executable(nexuswave_screens main.cpp "${ROOT}/main/ui.cpp" ${FONTS})
+# the pictures of the start screen, written as C from main/splash/*.png
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(ART "${CMAKE_CURRENT_BINARY_DIR}/splash_art.c")
+execute_process(COMMAND ${Python3_EXECUTABLE} "${ROOT}/tools/embed_splash.py" "${ART}" COMMAND_ERROR_IS_FATAL ANY)
+add_executable(nexuswave_screens main.cpp "${ROOT}/main/ui.cpp" ${FONTS} "${ART}")
+target_include_directories(nexuswave_screens PRIVATE "${ROOT}/main/splash")
 target_include_directories(nexuswave_screens PRIVATE "${ROOT}/main" "${ROOT}/core" "${ROOT}/core/base")
 target_compile_options(nexuswave_screens PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Werror>)
 target_compile_definitions(nexuswave_screens PRIVATE LV_CONF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h")

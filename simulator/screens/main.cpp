@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cmath>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -100,6 +101,23 @@ void scroll_to_end() {
     lv_obj_scroll_to_y(panel, lv_obj_get_scroll_y(panel) + lv_obj_get_scroll_bottom(panel), LV_ANIM_OFF);
 }
 
+// How many visible texts on the glass say that the data are simulated.
+int simulated_marks(const lv_obj_t* o) {
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return 0;
+    int found = 0;
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        const std::string words = lv_label_get_text(o);
+        for (int l = 0; l < kLanguageCount; ++l) {
+            if (words == tr(T::kSimulated, l) || words == tr(T::kSimulatedShort, l)) {
+                ++found;
+                break;
+            }
+        }
+    }
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) found += simulated_marks(lv_obj_get_child(o, static_cast<std::int32_t>(i)));
+    return found;
+}
+
 void picture(const std::string& directory, const std::string& name) {
     run();
     if (g_feed_meters) {
@@ -109,6 +127,10 @@ void picture(const std::string& directory, const std::string& name) {
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(nullptr);
     check_layout(lv_screen_active(), name);
+    if (simulated_marks(lv_screen_active()) > 1) {
+        std::printf("MARK %s: the mark of simulated data is repeated\n", name.c_str());
+        ++g_failures;
+    }
     const std::string path = directory + "/" + name + ".ppm";
     std::FILE* file = std::fopen(path.c_str(), "wb");
     if (file == nullptr) {
@@ -127,6 +149,7 @@ void picture(const std::string& directory, const std::string& name) {
 ui::State made_up() {
     ui::State s;
     s.version = "0.0.0";
+    s.contract = "0.0.0";
     s.board = "hmi-local-jc1060-rev3-newpanel";
     s.cable_address = "192.0.2.20";
     s.link = ui::Link::kOk;
@@ -296,6 +319,159 @@ ui::State warned(ui::State s) {
     return s;
 }
 
+// The buttons on the glass that go somewhere, by what they carry.
+void targets(lv_obj_t* o, std::vector<std::pair<std::uintptr_t, lv_obj_t*>>& found) {
+    const auto tag = reinterpret_cast<std::uintptr_t>(lv_obj_get_user_data(o));
+    if (tag != 0 && lv_obj_check_type(o, &lv_button_class) && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) found.emplace_back(tag, o);
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) targets(lv_obj_get_child(o, static_cast<std::int32_t>(i)), found);
+}
+
+std::vector<std::pair<std::uintptr_t, lv_obj_t*>> targets_of(ui::Page page) {
+    ui::show(page);
+    run();
+    std::vector<std::pair<std::uintptr_t, lv_obj_t*>> found;
+    targets(lv_screen_active(), found);
+    return found;
+}
+
+// The pages that can be reached from the status page by touching buttons, each touch checked to arrive where it says.
+std::set<int> walk() {
+    std::vector<int> queue{static_cast<int>(ui::Page::kStatus)};
+    std::set<int> seen{queue.front()};
+    for (std::size_t next = 0; next < queue.size(); ++next) {
+        const auto from = static_cast<ui::Page>(queue[next]);
+        for (const auto& target : targets_of(from)) {
+            if (target.first == ui::kShowAllTag) continue;
+            const int to = static_cast<int>(target.first) - 1;
+            if (seen.count(to) != 0) continue;
+            for (const auto& again : targets_of(from)) {
+                if (again.first != target.first) continue;
+                lv_obj_send_event(again.second, LV_EVENT_CLICKED, nullptr);
+                break;
+            }
+            run();
+            expect(static_cast<int>(ui::current_page()) == to, "a button did not go where it says");
+            seen.insert(to);
+            queue.push_back(to);
+        }
+    }
+    return seen;
+}
+
+// Says which pages the walk did not reach.
+std::set<int> all_reached(std::set<int> seen) {
+    if (seen.size() != static_cast<std::size_t>(ui::kPageCount)) {
+        for (int page = 0; page < ui::kPageCount; ++page) {
+            if (seen.count(page) == 0) std::printf("NOT REACHED: page %d\n", page);
+        }
+    }
+    return seen;
+}
+
+// An equipment that reports only the audio input of one node and no station name.
+MeterFrame audio_only_meters(double moment) {
+    return parse_meters("{\"nodes\":[{\"node_id\":\"audio-dsp-sim\",\"simulated\":true,\"updated_ms\":" + std::to_string(moment) +
+                        ",\"meters\":{\"window_ms\":500,\"input\":{\"left\":{\"peak_dbfs\":-8.4,\"rms_dbfs\":-17.2},\"right\":{\"peak_dbfs\":-10.1,\"rms_dbfs\":-19.5},"
+                        "\"silence\":false,\"clipped_samples\":0}}}]}");
+}
+
+ui::State audio_only(ui::State s) {
+    s.chain.nodes.resize(1);
+    s.chain.nodes[0].rds_ps.clear();
+    s.chain.total = 1;
+    return s;
+}
+
+// No page is ever out of reach: with everything at work, with the equipment unknown and, after "show all", with part of it at work.
+void check_menu() {
+    static ui::State held;
+    ui::Actions actions;
+    actions.save = [](const Settings& next) {
+        held.settings = next;   // drawn after the touch, as the drawing task of the screen does
+    };
+    held = made_up();
+    ui::create(held, actions);
+    feed_meters();
+    expect(all_reached(walk()).size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached with everything at work");
+    lv_obj_clean(lv_screen_active());
+    held = made_up();
+    ui::create(held, actions);
+    expect(all_reached(walk()).size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached while the equipment is unknown");
+    lv_obj_clean(lv_screen_active());
+    held = audio_only(made_up());
+    ui::create(held, actions);
+    ui::meters(audio_only_meters(1800000000000.0));
+    run();
+    const std::set<int> narrow = walk();
+    expect(narrow.count(static_cast<int>(ui::Page::kMpx)) == 0 && narrow.count(static_cast<int>(ui::Page::kRds)) == 0, "a page of something that is not there is listed");
+    expect(narrow.count(static_cast<int>(ui::Page::kAlarms)) == 1 && narrow.count(static_cast<int>(ui::Page::kAudio)) == 1, "alarms or audio are not listed");
+    bool touched = false;
+    for (const auto& target : targets_of(ui::Page::kStatus)) {
+        if (target.first != ui::kShowAllTag || touched) continue;
+        touched = true;
+        lv_obj_send_event(target.second, LV_EVENT_CLICKED, nullptr);
+    }
+    ui::update(held);
+    run();
+    expect(touched && held.settings.show_all_menu, "show all was not offered or not kept");
+    expect(all_reached(walk()).size() == static_cast<std::size_t>(ui::kPageCount), "a page cannot be reached after show all");
+}
+
+// With simulated data every page carries the mark, once; with measured data none does.
+void check_simulated_mark() {
+    ui::create(warned(signed_in(made_up())), {});
+    feed_meters();
+    for (int page = 0; page < ui::kPageCount; ++page) {
+        ui::show(static_cast<ui::Page>(page));
+        run();
+        expect(simulated_marks(lv_screen_active()) == 1, "a page does not carry exactly one mark of simulated data");
+    }
+    lv_obj_clean(lv_screen_active());
+    ui::State measured = made_up();
+    measured.chain.simulated = false;
+    measured.redundancy.simulated = false;
+    measured.alarms = Alarms{};
+    ui::create(measured, {});
+    for (int page = 0; page < ui::kPageCount; ++page) {
+        ui::show(static_cast<ui::Page>(page));
+        run();
+        expect(simulated_marks(lv_screen_active()) == 0, "measured data are marked as simulated");
+    }
+}
+
+// The start screen at each of its stages, gone when the start ends.
+void draw_splash(const std::string& directory, const std::string& prefix, int language) {
+    ui::splash(language, "0.0.0");
+    expect(ui::splash_layers() == 15, "a picture of the start screen could not be unpacked");
+    ui::boot_step(ui::Boot::kPages);
+    wait_ms(1000);
+    picture(directory, prefix + "splash");
+    if (language == 0) {   // the movement, at three more moments
+        for (int frame = 1; frame <= 3; ++frame) {
+            wait_ms(700);
+            picture(directory, prefix + "splash-frame" + std::to_string(frame));
+        }
+    }
+    ui::boot_step(ui::Boot::kReady);
+    for (int i = 0; i < 80; ++i) wait_ms(20);
+    expect(!ui::splash_shown(), "the start screen stayed");
+}
+
+// The menu with part of the equipment at work, and with everything listed.
+void draw_menu(const std::string& directory, const std::string& prefix, const ui::State& state) {
+    lv_obj_clean(lv_screen_active());
+    ui::State part = audio_only(state);
+    ui::create(part, {});
+    ui::meters(audio_only_meters(1900000000000.0));
+    run();
+    picture(directory, prefix + "menu-active-only");
+    part.settings.show_all_menu = true;
+    ui::update(part);
+    picture(directory, prefix + "menu-show-all");
+    ui::show(ui::Page::kSystem);
+    picture(directory, prefix + "menu-equipment");
+}
+
 // A warning is ended and a switch of the server changed only with two touches and by who may.
 void check_warnings() {
     static int given = 0;
@@ -431,6 +607,10 @@ int main(int argc, char** argv) {
     lv_obj_clean(lv_screen_active());
     check_meters();
     lv_obj_clean(lv_screen_active());
+    check_menu();
+    lv_obj_clean(lv_screen_active());
+    check_simulated_mark();
+    lv_obj_clean(lv_screen_active());
     ui::State state = made_up();
     ui::create(state, {});
     g_feed_meters = true;
@@ -439,7 +619,7 @@ int main(int argc, char** argv) {
         {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
         {ui::Page::kAlarms, "alarms"}, {ui::Page::kNetwork, "network"}, {ui::Page::kSystem, "system"}, {ui::Page::kUpdates, "updates"},
         {ui::Page::kLanguage, "language"}, {ui::Page::kScreen, "theme"}, {ui::Page::kServer, "server"}, {ui::Page::kOperator, "operator"},
-        {ui::Page::kAbout, "about"}};
+        {ui::Page::kAbout, "about"}, {ui::Page::kMenu, "menu-tiles"}};
     for (int l = 0; l < kLanguageCount; ++l) {
         const std::string prefix = std::string(kLanguages[static_cast<std::size_t>(l)]) + "_";
         state.settings.language = l;
@@ -554,6 +734,13 @@ int main(int argc, char** argv) {
         picture(directory, prefix + "empty-nodes");
         ui::show(ui::Page::kAlarms);
         picture(directory, prefix + "empty-alarms");
+    }
+    for (int l = 0; l < kLanguageCount; ++l) {
+        const std::string prefix = std::string(kLanguages[static_cast<std::size_t>(l)]) + "_";
+        ui::State shown = made_up();
+        shown.settings.language = l;
+        draw_menu(directory, prefix, shown);
+        draw_splash(directory, prefix, l);
     }
     state.settings.language = 0;
     // a server without meters (404): the page as before, saying so

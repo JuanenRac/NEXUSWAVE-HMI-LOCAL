@@ -17,4 +17,8 @@ out="$PWD/out/nexuswave-hmi-local-$version-$name"
 (cd "$build" && python -m esptool --chip esp32p4 merge_bin -o "$out-complete.bin" @flash_args)
 cp "$build/nexuswave_hmi.bin" "$out.bin"
 (cd out && sha256sum ./*.bin > SHA256SUMS)
+cp "$build/nexuswave_hmi.elf" "out/$name.elf"
+cp "$build/sdkconfig" "out/$name.sdkconfig"
+# no task may come close to its stack: a screen whose main task overflows restarts over and over, and no host test sees it
+python tools/check_task_stacks.py riscv32-esp-elf-objdump "$build/nexuswave_hmi.elf" "$build/sdkconfig"
 echo "FIRMWARE=BUILT $name"

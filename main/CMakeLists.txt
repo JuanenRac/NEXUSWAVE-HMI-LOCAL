@@ -5,3 +5,15 @@ idf_component_register(SRCS "app_main.cpp" "board.c" "ota.cpp" "ui.cpp" "upload_
                        INCLUDE_DIRS "." "../core" "../core/base")
 # LVGL calls these of board.c (CONFIG_LV_USE_CUSTOM_MALLOC): the linker has to take them before it looks for them
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-u lv_mem_init")
+
+# the pictures of the start screen, written as C from main/splash/*.png
+idf_build_get_property(python PYTHON)
+set(NW_ART "${CMAKE_CURRENT_BINARY_DIR}/splash_art.c")
+file(GLOB NW_PICTURES "${CMAKE_CURRENT_LIST_DIR}/splash/*.png")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NW_PICTURES})
+execute_process(COMMAND ${python} "${CMAKE_CURRENT_LIST_DIR}/../tools/embed_splash.py" "${NW_ART}" RESULT_VARIABLE made)
+if(NOT made EQUAL 0)
+    message(FATAL_ERROR "tools/embed_splash.py failed")
+endif()
+target_sources(${COMPONENT_LIB} PRIVATE "${NW_ART}")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/splash")

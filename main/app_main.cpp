@@ -695,6 +695,15 @@ void refresh(lv_timer_t*) {
     ui::update(copy);
 }
 
+// Says on the start screen what is being done now, and gives the drawing task the time to draw it.
+void boot(ui::Boot stage) {
+    if (lvgl_port_lock(0)) {
+        ui::boot_step(stage);
+        lvgl_port_unlock();
+    }
+    vTaskDelay(pdMS_TO_TICKS(40));
+}
+
 }  // namespace
 
 extern "C" void app_main(void) {
@@ -704,6 +713,7 @@ extern "C" void app_main(void) {
     g_state.settings = stored ? load_settings() : Settings{};
     g_state.version = app->version;
     g_state.board = ota::board();
+    g_state.contract = nexuswave::kContractVersion;
     g_state.update_trace = ota::take_trail();
 
     g_work = xQueueCreate(8, sizeof(std::function<void()>*));
@@ -715,8 +725,16 @@ extern "C" void app_main(void) {
     int touch = 0;
     ESP_ERROR_CHECK(board_display_start());
     ESP_ERROR_CHECK(board_lvgl_start(&display));
+    if (lvgl_port_lock(0)) {
+        ui::splash(g_state.settings.language, g_state.version);
+        ui::boot_step(ui::Boot::kScreen);
+        lvgl_port_unlock();
+    }
+    board_backlight(g_state.settings.brightness);
+    boot(ui::Boot::kTouch);
     if (board_i2c_start(devices, sizeof devices) != ESP_OK || board_touch_start(display, &touch) != ESP_OK) ESP_LOGE(TAG, "the touch did not start");
 
+    boot(ui::Boot::kPages);
     if (lvgl_port_lock(0)) {
         ui::Actions actions;
         actions.save = save;
@@ -733,13 +751,16 @@ extern "C" void app_main(void) {
         ui::create(g_state, std::move(actions));
         lvgl_port_unlock();
     }
-    board_backlight(g_state.settings.brightness);
+    boot(ui::Boot::kNetwork);
     start_network(g_state.settings);
+    boot(ui::Boot::kLink);
     // the timer starts after the network layer: it asks for the addresses
     if (lvgl_port_lock(0)) {
         lv_timer_create(refresh, 200, nullptr);
         lvgl_port_unlock();
     }
-    xTaskCreate(server_task, "server", 8192, nullptr, 3, nullptr);
-    xTaskCreate(meter_task, "meters", 8192, nullptr, 3, nullptr);
+    // tools/check_task_stacks.py holds what each of these needs below their sizes: the meters task draws whole pages
+    xTaskCreate(server_task, "server", 12288, nullptr, 3, nullptr);
+    xTaskCreate(meter_task, "meters", 16384, nullptr, 3, nullptr);
+    boot(ui::Boot::kReady);
 }

@@ -44,6 +44,7 @@ struct Settings {
     bool edit_power = true;          // the same for the power timetable
     bool show_warnings = true;       // the banner of an emergency warning that is on, on every page of this screen
     bool show_redundancy = true;     // the card of the main and backup chains on the status page (read only)
+    bool show_all_menu = false;      // the menu lists every page, also those for which the equipment reports nothing at work
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -118,6 +119,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("edit_rds", s.edit_rds).field("edit_power", s.edit_power);
     w.field("show_warnings", s.show_warnings);
     w.field("show_redundancy", s.show_redundancy);
+    w.field("show_all_menu", s.show_all_menu);
     w.end_object();
     return w.str();
 }
@@ -169,6 +171,7 @@ inline Settings settings_from_json(std::string_view text) {
     s.edit_power = root.bool_or("edit_power", true);
     s.show_warnings = root.bool_or("show_warnings", true);
     s.show_redundancy = root.bool_or("show_redundancy", true);
+    s.show_all_menu = root.bool_or("show_all_menu", false);
     return s;
 }
 

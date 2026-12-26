@@ -49,5 +49,8 @@ CONFIG_EH_HOST_PORT_DMA_PREFER_SPIRAM=y
 # the symbols of the keyboard of LVGL
 CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_FONT_MONTSERRAT_24=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
+# the pictures of the start screen are kept as PNG and unpacked into PSRAM while it is shown
+CONFIG_LV_USE_LODEPNG=y
 CONFIG_LV_USE_SYSMON=n
 CONFIG_LV_USE_PERF_MONITOR=n
