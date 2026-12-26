@@ -16,6 +16,7 @@ The status page shows the signal chain as blocks with live meters that open thei
 |---|---|---|
 | Status | A panel filled with the colour of the chain state, the active alarms, the nodes online, one card per node of the chain and the last minute of the audio level | |
 | Audio | Input meters L and R, level, clock drift, packets received, lost and reordered, and the last minute of the level | |
+| Audio processor | Input and output levels, gain and reduction of each stage, loudness, composite figures, output spectrum (below) | on and off, bypass, stages, presets |
 | MPX | Meters of deviation, pilot and RDS, level, peak limiter and the last minute of the deviation. The server publishes no MPX power | |
 | RDS | PI, PS and the RDS level meter | |
 | Transmitter | The nodes of the server, the last orders | identify, restart, start and stop the transmission |
@@ -28,6 +29,13 @@ The status page shows the signal chain as blocks with live meters that open thei
 ## Over the USB cable
 
 As shipped the data travel over the USB cable to the computer of the server, with no server address and no token on the screen ([USB_PROTOCOL.md](USB_PROTOCOL.md)). Every page works over it: readings, level meters, alarms, sign in, orders and the changes of the RDS texts and the power timetable, with the same confirmations and permissions, which the server decides. A session ends when the cable or the computer is gone. Settings, Server chooses between the cable and the network; a screen that already had a server set keeps the network. About shows the data source, the server, its version and health, the nodes and the time the screen has been on; what cannot be shown says why.
+## Audio processor
+
+The page shows the audio processor of the server: whether it is off, bypassed or processing, the preset in use, input and output levels (RMS bar and peak mark), the gain of the automatic gain, what each band and the limiter take away, loudness, composite figures and the spectrum of the output. A stage that does not process says why and shows no figure. The entry is listed while the server has a processor.
+
+A signed in administrator or technician, with the operator actions on, can switch the processor on and off, bypass it, switch the automatic gain, multiband, limiter and true peak, and pick a preset, each with two touches. It is off from the factory of the server. Presets are saved and deleted, and the figures of each stage are set, in Studio. The server keeps these settings and no node applies them yet; its readings are simulated.
+
+Routes: `GET` and `PUT /api/v1/processor`.
 
 ## Changing the RDS texts and the power timetable
 

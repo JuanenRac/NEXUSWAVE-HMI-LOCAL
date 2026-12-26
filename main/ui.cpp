@@ -15,6 +15,7 @@
 #include "history.hpp"
 #include "menu_model.hpp"
 #include "operator_action.hpp"
+#include "processor_text.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
 #include "fonts/fonts.h"
@@ -446,7 +447,8 @@ lv_obj_t* chip(lv_obj_t* parent, const std::string& words, std::uint32_t mark, s
 // Whether anything of what the server says is simulated. It is said once, in the top right corner of every page.
 bool made_up_data() {
     if (g_state.link != Link::kOk) return false;
-    bool made_up = g_made_up_meters || (g_state.chain.ok && g_state.chain.simulated) || (g_state.redundancy.ok && g_state.redundancy.simulated);
+    bool made_up = g_made_up_meters || (g_state.chain.ok && g_state.chain.simulated) || (g_state.redundancy.ok && g_state.redundancy.simulated) ||
+                   (g_state.processor.ok && g_state.processor.simulated);
     for (const NetworkNode& node : g_state.network.nodes) made_up = made_up || node.simulated;
     for (const Warning& warning : g_state.alerts.active) made_up = made_up || warning.simulated;
     for (const Alarm& alarm : g_state.alarms.active) {
@@ -1196,6 +1198,7 @@ Activity activity() {
     }
     for (const Node& node : g_state.chain.nodes) a.rds = a.rds || !node.rds_ps.empty();
     a.nodes = !g_state.nodes.ok || !g_state.nodes.nodes.empty();
+    a.processor = g_state.processor.ok && g_state.processor.available;
     return a;
 }
 
@@ -1528,6 +1531,8 @@ void transmitter_page(lv_obj_t* panel) {
 
 // ---- emergency warnings and traffic messages ----
 constexpr int kBannerHeight = 70;
+
+#include "ui_processor.inc"
 
 bool banner_shown() { return g_state.settings.show_warnings && g_state.link == Link::kOk && g_state.alerts.ok && !g_state.alerts.active.empty(); }
 
@@ -2205,18 +2210,19 @@ Page page_of_entry(Menu entry) {
         case Menu::kMpx: return Page::kMpx;
         case Menu::kRds: return Page::kRds;
         case Menu::kTransmitter: return Page::kTransmitter;
+        case Menu::kProcessor: return Page::kProcessor;
         case Menu::kEquipment: break;
     }
     return g_equipment;
 }
 
 T name_of_entry(Menu entry) {
-    static constexpr T kNames[] = {T::kStatus, T::kAlarms, T::kAudio, T::kMpx, T::kRds, T::kTransmitter, T::kEquipment};
+    static constexpr T kNames[] = {T::kStatus, T::kAlarms, T::kAudio, T::kCount, T::kMpx, T::kRds, T::kTransmitter, T::kEquipment};
     return kNames[static_cast<std::size_t>(entry)];
 }
 
 const char* sign_of_entry(Menu entry) {
-    static constexpr const char* kSigns[] = {LV_SYMBOL_HOME, LV_SYMBOL_BELL, LV_SYMBOL_AUDIO, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LIST, LV_SYMBOL_POWER, LV_SYMBOL_SETTINGS};
+    static constexpr const char* kSigns[] = {LV_SYMBOL_HOME, LV_SYMBOL_BELL, LV_SYMBOL_AUDIO, LV_SYMBOL_VOLUME_MAX, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LIST, LV_SYMBOL_POWER, LV_SYMBOL_SETTINGS};
     return kSigns[static_cast<std::size_t>(entry)];
 }
 
@@ -2226,7 +2232,7 @@ void toggle_show_all() {
     save_draft();
 }
 
-constexpr int kItemHeight = 52;
+constexpr int kItemHeight = 46;
 
 lv_obj_t* side_button(lv_obj_t* side, const char* sign, const std::string& words, bool here, Handler handler, int height = kItemHeight) {
     lv_obj_t* b = button(side, "", here, std::move(handler), kSmall);
@@ -2275,7 +2281,7 @@ void menu(lv_obj_t* screen) {
         const bool here = entry == Menu::kEquipment ? equipment_page(g_page)
                           : g_page == page || (page == Page::kRds && g_page == Page::kRdsEdit) || (page == Page::kTransmitter && g_page == Page::kPowerEdit);
         if (!shown(entry) && !here) continue;
-        std::string words = text(name_of_entry(entry));
+        std::string words = entry == Menu::kProcessor ? ptext(P::kMenu) : text(name_of_entry(entry));
         if (entry == Menu::kAlarms && g_state.link == Link::kOk && g_state.alarms.ok && g_state.alarms.active_total > 0) {
             words += "  (" + std::to_string(g_state.alarms.active_total) + ")";
         }
@@ -2293,7 +2299,7 @@ void menu(lv_obj_t* screen) {
 constexpr int kLaunchWide = (kWidth - 2 * 16 - 3 * 12) / 4;
 constexpr int kLaunchHigh = 156;
 
-lv_obj_t* launch_tile(lv_obj_t* grid, const char* sign, T name, const std::string& figure, std::uint32_t edge, Handler handler) {
+lv_obj_t* launch_tile(lv_obj_t* grid, const char* sign, const char* name, const std::string& figure, std::uint32_t edge, Handler handler) {
     lv_obj_t* b = button(grid, "", false, std::move(handler), kSmall);
     lv_obj_set_size(b, kLaunchWide, kLaunchHigh);
     lv_obj_set_style_pad_all(b, 0, 0);
@@ -2303,7 +2309,7 @@ lv_obj_t* launch_tile(lv_obj_t* grid, const char* sign, T name, const std::strin
     lv_obj_t* icon = label(b, sign, kSmall, theme().accent);
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_48, 0);
     lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 14);
-    lv_obj_t* words = clipped(b, text(name), kMedium, theme().text, kLaunchWide - 16);
+    lv_obj_t* words = clipped(b, name, kMedium, theme().text, kLaunchWide - 16);
     lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(words, 6, 74);
     lv_obj_t* small = clipped(b, figure, kSmall, theme().muted, kLaunchWide - 16);
@@ -2320,6 +2326,7 @@ void menu_page(lv_obj_t* panel) {
     static constexpr Tile kTiles[] = {{Page::kStatus, Menu::kStatus, T::kStatus, LV_SYMBOL_HOME},
                                       {Page::kAlarms, Menu::kAlarms, T::kAlarms, LV_SYMBOL_BELL},
                                       {Page::kAudio, Menu::kAudio, T::kAudio, LV_SYMBOL_AUDIO},
+                                      {Page::kProcessor, Menu::kProcessor, T::kCount, LV_SYMBOL_VOLUME_MAX},
                                       {Page::kMpx, Menu::kMpx, T::kMpx, LV_SYMBOL_SHUFFLE},
                                       {Page::kRds, Menu::kRds, T::kRds, LV_SYMBOL_LIST},
                                       {Page::kTransmitter, Menu::kTransmitter, T::kTransmitter, LV_SYMBOL_POWER},
@@ -2340,11 +2347,11 @@ void menu_page(lv_obj_t* panel) {
         }
         if (page == Page::kNetwork) figure = !g_state.cable_address.empty() ? g_state.cable_address : g_state.wifi_address;
         if (page == Page::kUpdates || page == Page::kAbout) figure = g_state.version;
-        goes_to(launch_tile(grid, t.sign, t.name, figure, edge, [page] { show(page); }), page);
+        goes_to(launch_tile(grid, t.sign, page == Page::kProcessor ? ptext(P::kMenu) : text(t.name), figure, edge, [page] { show(page); }), page);
     }
     if (g_state.settings.show_all_menu || hides_something(activity())) {
         const bool all = g_state.settings.show_all_menu;
-        lv_obj_t* b = launch_tile(grid, all ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN, all ? T::kActiveOnly : T::kShowAll, "", theme().accent, toggle_show_all);
+        lv_obj_t* b = launch_tile(grid, all ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN, text(all ? T::kActiveOnly : T::kShowAll), "", theme().accent, toggle_show_all);
         lv_obj_set_user_data(b, reinterpret_cast<void*>(kShowAllTag + 0u));
     }
 }
@@ -2368,6 +2375,7 @@ void page_of(lv_obj_t* panel) {
         case Page::kServer: server_page(panel); break;
         case Page::kOperator: operator_page(panel); break;
         case Page::kAbout: about_page(panel); break;
+        case Page::kProcessor: processor_page(panel); break;
         case Page::kMenu: menu_page(panel); break;
     }
 }
@@ -2383,7 +2391,7 @@ std::string fingerprint() {
     number(static_cast<int>(g_page));
     number(made_up_data());
     const Activity at_work = activity();
-    number(at_work.known * 16 + at_work.input * 8 + at_work.mpx * 4 + at_work.rds * 2 + at_work.nodes);
+    number(at_work.processor * 32 + at_work.known * 16 + at_work.input * 8 + at_work.mpx * 4 + at_work.rds * 2 + at_work.nodes);
     number(static_cast<int>(g_state.link));
     number(g_state.usb_up * 2 + g_state.server_healthy);
     number(g_confirm.armed());
@@ -2473,6 +2481,7 @@ std::string fingerprint() {
             add(std::isnan(s.temperature_c) ? std::string() : std::to_string(s.temperature_c));
             break;
         }
+        case Page::kProcessor: add(processor_print()); break;
         case Page::kServer: add(g_state.server_version); break;
         case Page::kAbout:
             add(g_state.server_version);
@@ -2501,6 +2510,7 @@ void draw() {
     g_drawn = now;
     ++g_redraws;
     g_lamps.clear();   // their objects go with the page
+    g_proc = ProcessorWidgets{};
     lv_obj_t* screen = lv_screen_active();
     hide_keyboard();
     // a long list stays where the person left it when only its values change
@@ -2558,6 +2568,7 @@ void show(Page page) {
         if (equipment_page(page)) g_equipment = page;
         watch_page();
         take_document();
+        if (g_actions.watch_processor) g_actions.watch_processor(page == Page::kProcessor);
     }
     g_page = page;
     hide_keyboard();
@@ -2645,6 +2656,12 @@ void touch_order(const Order& order) {
     redraw_later();
 }
 
+void touch_processor(const std::string& body) {
+    if (!can_change_processor(g_state) || body.empty()) return;
+    if (g_pending.touch("processor:" + body, lv_tick_get()) && g_actions.change_processor) g_actions.change_processor(body);
+    redraw_later();
+}
+
 void create(const State& state, Actions actions) {
     g_state = state;
     g_draft = state.settings;
@@ -2691,9 +2708,10 @@ void update(const State& state) {
     }
     if (saved_changed) g_draft = state.settings;
     if (!keyboard_open()) take_document();
-    if (!can_order(g_state)) g_pending.clear();
+    if (!can_order(g_state) && !can_change_processor(g_state)) g_pending.clear();
     // while somebody types, the page stays as it is
     if (!keyboard_open() || saved_changed) draw();
+    processor_refresh();
 }
 
 void meters(const MeterFrame& frame) {
