@@ -115,6 +115,12 @@ public:
         return ready_ && sound_offered_;
     }
 
+    // Whether the program on the computer lets the screen change things without signing in.
+    bool offers_open() const {
+        const std::lock_guard<std::mutex> hold(lock_);
+        return ready_ && open_offered_;
+    }
+
     // Asks for the sound of a point ("stream", "processor", "coder") with the authorization of the signed in account; "" stops. One at a time.
     bool listen(const std::string& point, const std::string& authorization) {
         std::uint32_t id = 0;
@@ -238,6 +244,7 @@ private:
             if (root.integer_or("v", 0, 0, 1000) != 1) return;
             ready_ = true;
             sound_offered_ = root.integer_or("audio", 0, 0, 1) == 1;
+            open_offered_ = root.integer_or("open", 0, 0, 1) == 1;
             heard_ = now_ms;
         } else if (type == "pong") {
             heard_ = now_ms;
@@ -282,6 +289,7 @@ private:
     std::string line_;   // only the reading task touches these two
     bool dropping_ = false;
     bool ready_ = false;
+    bool open_offered_ = false;
     std::uint64_t heard_ = 0, said_ = 0;
     std::uint32_t last_id_ = 0;
     bool sound_offered_ = false;

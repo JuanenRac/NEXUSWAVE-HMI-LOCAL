@@ -42,6 +42,7 @@
 #include "ui.hpp"
 #include "upload_server.hpp"
 #include "upload_window.hpp"
+#include "station_api.hpp"
 #include "usb_link.hpp"
 
 namespace {
@@ -60,6 +61,8 @@ std::string g_release;    // the tag of the newer release that was found
 QueueHandle_t g_work = nullptr;
 std::string g_token;          // the session of the operator: only in memory, never stored, never drawn
 std::string g_token_server;   // the server that gave it: it is sent nowhere else
+cable::Door g_door;           // the PIN of the cable; with g_lock held
+constexpr const char* kCableToken = "cable";   // stands for "no account" in the session of the cable: it never leaves the screen
 constexpr std::uint64_t kOrderTooOldMs = 3000;   // an order that could not leave soon after its second touch is dropped, never sent later
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000u; }
@@ -179,6 +182,8 @@ Answer post_json(const std::string& url, const std::string& authorization, const
 void forget_session(ui::State& s) {
     g_token.clear();
     g_token_server.clear();
+    s.cable = false;
+    s.station = ui::StationView{};
     s.session = ui::Session::kSignedOut;
     s.operator_name.clear();
     s.operator_role.clear();
@@ -197,8 +202,10 @@ void save(const Settings& wanted) {
     std::string ended_token, ended_server;   // a session that these settings end, to sign it out where it was given
     change([&](ui::State& s) {
         const Settings& old = s.settings;
-        if (!next.operator_actions || server_url(old, "") != server_url(next, "")) {
-            ended_token = g_token;
+        const bool relocked = old.usb_lock != next.usb_lock || old.usb_pin != next.usb_pin;
+        if (relocked) g_door.close();
+        if ((!next.operator_actions && !s.cable) || (relocked && s.cable) || server_url(old, "") != server_url(next, "")) {
+            if (g_token != kCableToken) ended_token = g_token;
             ended_server = g_token_server;
             forget_session(s);
         }
@@ -377,7 +384,9 @@ Answer request(const std::string& url, const std::string& authorization, const s
     Answer answer;
     if (url.compare(0, kUsbScheme.size(), kUsbScheme) == 0) {
         const char* verb = body == nullptr ? "GET" : method == HTTP_METHOD_PUT ? "PUT" : "POST";
-        usb::Reply reply = g_usb.request(verb, url.substr(kUsbScheme.size()), authorization, body, limit, now_ms(),
+        // the computer of the cable brings what authorizes a request of the session of the cable
+        const std::string& brought = authorization == std::string("Bearer ") + kCableToken ? std::string() : authorization;
+        usb::Reply reply = g_usb.request(verb, url.substr(kUsbScheme.size()), brought, body, limit, now_ms(),
                                          body == nullptr ? usb::kReadTimeoutMs : usb::kWriteTimeoutMs);
         answer.status = reply.status;
         answer.body = std::move(reply.body);
@@ -419,17 +428,29 @@ Answer get(const std::string& url, const std::string& authorization, std::size_t
 
 Answer post_json(const std::string& url, const std::string& authorization, const std::string& body) { return request(url, authorization, &body, json::kMaxText); }
 
+// The RDS settings of the station of a node, once for each node: what is being typed is not read over.
+void read_station(const Settings& settings, const std::string& token, const std::string& node) {
+    bool wanted = false;
+    change([&](ui::State& s) { wanted = !s.station.loaded || s.station.node != node; });
+    if (!wanted) return;
+    const Answer answer = get(server_url(settings, station::path_of(node)), "Bearer " + token, json::kMaxText);
+    std::string text;
+    if (answer.status != 200 || answer.cut || !station::parse_answer(answer.body, text)) return;
+    change([&](ui::State& s) { s.station = {node, true, text}; });
+}
+
 // What the page that changes something is about: read with the session of the operator, the only one that may see it.
 void read_edit(const Settings& settings) {
     EditWanted wanted;
     std::string token;
     change([&](ui::State& s) {
         wanted = {s.edit.target, s.edit.node};
-        const bool on = s.settings.operator_actions && (wanted.target == edit::Target::kRds ? s.settings.edit_rds : s.settings.edit_power);
+        const bool on = ui::actions_on(s) && (wanted.target == edit::Target::kRds ? s.settings.edit_rds : s.settings.edit_power);
         if (on && edit::role_may_edit(s.operator_role) && g_token_server == server_url(s.settings, "")) token = g_token;
     });
     const std::string path = edit::path_of(wanted.target, wanted.node);
     if (path.empty() || token.empty()) return;
+    if (wanted.target == edit::Target::kRds) read_station(settings, token, wanted.node);
     const Answer answer = get(server_url(settings, path), "Bearer " + token, json::kMaxText);
     const edit::Doc doc = answer.status == 200 && !answer.cut ? edit::parse_doc(answer.body, wanted.target) : edit::Doc{};
     change([&](ui::State& s) {
@@ -461,7 +482,7 @@ void save_edit(edit::Target target, const std::string& node, const std::string& 
     const std::string path = edit::path_of(target, node);
     bool allowed = false;
     change([&](ui::State& s) {
-        allowed = !path.empty() && s.settings.operator_actions && (target == edit::Target::kRds ? s.settings.edit_rds : s.settings.edit_power) &&
+        allowed = !path.empty() && ui::actions_on(s) && (target == edit::Target::kRds ? s.settings.edit_rds : s.settings.edit_power) &&
                   s.session == ui::Session::kSignedIn && edit::role_may_edit(s.operator_role) && g_token_server == server_url(s.settings, "") &&
                   s.edit.save != ui::SaveState::kSending;
         if (allowed) s.edit.save = ui::SaveState::kSending;
@@ -815,7 +836,7 @@ void listen_task(void*) {
         if (settings.use_usb) {
             const std::uint32_t now = static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
             if (asked != wanted) {
-                if (!g_usb.offers_sound() || !g_usb.listen(listen_name(wanted), "Bearer " + token)) {
+                if (!g_usb.offers_sound() || !g_usb.listen(listen_name(wanted), token == kCableToken ? std::string() : "Bearer " + token)) {
                     give_up();
                     continue;
                 }
@@ -902,11 +923,69 @@ void sign_in(const std::string& name, const std::string& password, const std::st
 void sign_out() {
     std::string token, server;
     change([&](ui::State& s) {
-        token = g_token;
+        // leaving the cable is locking it: there is no account to sign out
+        g_door.close();
+        if (!s.cable) token = g_token;
         server = g_token_server;
         forget_session(s);
     });
     if (!token.empty()) post([token, server] { post_json(server + "/api/v1/logout", "Bearer " + token, "{}"); });
+}
+
+// The session of the cable: a technician with no account, while the computer offers it and the screen is not locked. Called with g_lock held.
+void follow_cable(ui::State& s) {
+    const bool may = cable::free(s.settings.usb_lock, s.settings.use_usb, s.usb_open, g_door.open()) && s.update != ui::Update::kInstalling;
+    s.pin_refused = g_door.refused();
+    if (!may) {
+        if (s.cable) forget_session(s);
+        return;
+    }
+    if (s.session == ui::Session::kSignedIn || s.session == ui::Session::kSigningIn) return;
+    g_token = kCableToken;
+    g_token_server = server_url(s.settings, "");
+    s.cable = true;
+    s.session = ui::Session::kSignedIn;
+    s.operator_name = "USB";
+    s.operator_role = "technician";
+}
+
+void unlock(const std::string& pin) {
+    change([&](ui::State& s) {
+        g_door.try_pin(pin, s.settings.usb_pin, now_ms());
+        follow_cable(s);
+    });
+}
+
+// Called only after the two touches of the screen.
+void send_station(const std::string& node, const std::string& settings_of_station) {
+    bool allowed = false;
+    change([&](ui::State& s) {
+        allowed = ui::actions_on(s) && s.settings.edit_rds && s.session == ui::Session::kSignedIn && edit::role_may_edit(s.operator_role) &&
+                  g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling &&
+                  station::problem_of(settings_of_station) == station::Problem::kNone;
+        s.notice = ui::Notice::kNone;
+    });
+    if (!allowed) return;
+    const std::uint64_t touched = now_ms();
+    const bool queued = post([node, settings_of_station, touched] {
+        std::string token, server;
+        change([&](ui::State& s) {
+            if (g_token_server == server_url(s.settings, "")) {
+                token = g_token;
+                server = g_token_server;
+            }
+        });
+        if (token.empty() || now_ms() - touched > kOrderTooOldMs) return notice(ui::Notice::kRefused, "not_sent");
+        const std::string sent_body = station::body(settings_of_station);
+        const Answer answer = post_json(server + station::path_of(node), "Bearer " + token, sent_body);
+        if (answer.status == 202) {
+            change([&](ui::State& s) { s.station = {node, true, settings_of_station}; });
+            return notice(ui::Notice::kSent, "");
+        }
+        const std::string word = parse_error(answer.body);
+        notice(ui::Notice::kRefused, answer.status == 0 ? "no_answer" : word.empty() ? std::to_string(answer.status) : word);
+    });
+    if (!queued) notice(ui::Notice::kRefused, "not_sent");
 }
 
 void notice(ui::Notice what, const std::string& reason) {
@@ -953,7 +1032,7 @@ void give_order(const Order& order) {
 // Called only after the two touches of the screen.
 void change_processor(const std::string& body) {
     const auto may = [](const ui::State& s) {
-        return s.settings.operator_actions && s.session == ui::Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == ui::Link::kOk &&
+        return ui::actions_on(s) && s.session == ui::Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == ui::Link::kOk &&
                s.processor.available && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
     };
     bool allowed = false;
@@ -1118,8 +1197,10 @@ void refresh(lv_timer_t*) {
         g_state.wifi_address = radio;
         g_state.usb_up = g_usb.up(now_ms());
         g_state.usb_sound = g_usb.offers_sound();
+        g_state.usb_open = g_state.usb_up && g_usb.offers_open();
         // a session given over the cable ends with it: the next computer on the cable never gets it
         if (!g_state.usb_up && g_token_server.compare(0, kUsbScheme.size(), kUsbScheme) == 0) forget_session(g_state);
+        follow_cable(g_state);
         g_state.clock_minute = clock::minute(g_state.clock, now_ms());
         g_state.window_seconds = g_window.seconds_left(now_ms());
         g_state.uptime_seconds = static_cast<std::uint32_t>(now_ms() / 1000u);
@@ -1183,6 +1264,8 @@ extern "C" void app_main(void) {
         actions.scan = scan;
         actions.check_update = check_update;
         actions.install = install;
+        actions.unlock = unlock;
+        actions.send_station = send_station;
         actions.window = open_window;
         actions.restart = [] { post([] { esp_restart(); }); };
         actions.sign_in = sign_in;

@@ -65,3 +65,7 @@ add_test(NAME settings_file COMMAND test_settings_file)
 # The measuring points of the audio path and the listening.
 add_executable(test_listen test_listen.cpp)
 add_test(NAME listen COMMAND test_listen)
+
+# Changes over the cable with no account, the RDS station, the frequency and the adjustments of the processor.
+add_executable(test_cable test_cable.cpp)
+add_test(NAME cable COMMAND test_cable)

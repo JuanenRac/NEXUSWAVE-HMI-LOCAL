@@ -45,6 +45,7 @@ enum class T : std::size_t {
     kDataSource, kByUsb, kByNetwork, kUsbNote, kUsbHint, kUsbLinked, kUsbSilent, kHealth, kHealthy,
     kPointProcessor, kPointCoder, kPointInput, kPointOutput, kPointBoth, kPointCoderIn, kListenTitle, kListenAllow, kVolume, kListenServerOff, kListenSignIn, kListenNothing, kListenPlaying, kListenStream, kListenAfterProc, kListenAfterCoder, kListenFailed, kListenPick, kListenNoCableSound,
     kClockTitle, kClockZone, kClockAuto, kClockInternet, kClockServer, kClockUnsynced, kClockRefused, kClockSource, kClockComputer,
+    kModulator, kMuxRds, kLockTitle, kLockNone, kLockPin, kLockAccount, kPinDigits, kUnlock, kLockNow, kWrongPin, kPinFirst, kCableFree, kAdjust, kStation, kStationNew, kPiField, kPsField, kRadiotextField, kPtyField, kPtynField, kAfField, kTrafficProgramme, kTrafficAnnouncement, kMusic, kStereo, kFmFrequency, kSendFrequency,
     kCount
 };
 
@@ -414,6 +415,33 @@ inline constexpr Row kTexts[] = {
     {"The change was not saved", "El cambio no se guardó", "Die Änderung wurde nicht gespeichert", "La modification n'a pas été enregistrée", "La modifica non è stata salvata", "変更は保存されませんでした", "更改未保存", "A alteração não foi guardada"},
     {"Time source", "Fuente de la hora", "Zeitquelle", "Source de l'heure", "Fonte dell'ora", "時刻の取得元", "时间来源", "Fonte da hora"},
     {"Computer time", "Hora del equipo", "Zeit des Rechners", "Heure de l'ordinateur", "Ora del computer", "コンピューターの時刻", "计算机时间", "Hora do computador"},
+    {"Modulator", "Modulador", "Modulator", "Modulateur", "Modulatore", "変調器", "调制器", "Modulador"},
+    {"MUX Stereo + RDS", "MUX Stereo + RDS", "MUX Stereo + RDS", "MUX Stereo + RDS", "MUX Stereo + RDS", "MUX Stereo + RDS", "MUX Stereo + RDS", "MUX Stereo + RDS"},
+    {"Protection of changes (USB cable)", "Protección de los cambios (cable USB)", "Schutz der Änderungen (USB-Kabel)", "Protection des modifications (câble USB)", "Protezione delle modifiche (cavo USB)", "変更の保護（USB ケーブル）", "修改保护（USB 线）", "Proteção das alterações (cabo USB)"},
+    {"No password", "Sin clave", "Ohne Passwort", "Sans mot de passe", "Senza password", "パスワードなし", "无密码", "Sem palavra-passe"},
+    {"PIN", "PIN", "PIN", "PIN", "PIN", "PIN", "PIN", "PIN"},
+    {"User account", "Cuenta de usuario", "Benutzerkonto", "Compte utilisateur", "Account utente", "ユーザーアカウント", "用户账户", "Conta de utilizador"},
+    {"PIN (4 to 8 digits)", "PIN (4 a 8 cifras)", "PIN (4 bis 8 Ziffern)", "PIN (4 à 8 chiffres)", "PIN (da 4 a 8 cifre)", "PIN（4〜8桁）", "PIN（4 至 8 位数字）", "PIN (4 a 8 algarismos)"},
+    {"Unlock", "Desbloquear", "Entsperren", "Déverrouiller", "Sblocca", "ロック解除", "解锁", "Desbloquear"},
+    {"Lock", "Bloquear", "Sperren", "Verrouiller", "Blocca", "ロック", "锁定", "Bloquear"},
+    {"The PIN was not taken", "No se ha aceptado el PIN", "Die PIN wurde nicht angenommen", "Le PIN n'a pas été accepté", "Il PIN non è stato accettato", "PIN が受け付けられませんでした", "未接受该 PIN", "O PIN não foi aceite"},
+    {"Enter the PIN in Settings, Operator", "Introduce el PIN en Ajustes, Operador", "PIN unter Einstellungen, Bediener eingeben", "Saisissez le PIN dans Réglages, Opérateur", "Inserisci il PIN in Impostazioni, Operatore", "設定の「操作者」で PIN を入力してください", "请在“设置”的“操作员”中输入 PIN", "Introduza o PIN em Definições, Operador"},
+    {"Changes over the USB cable need no account. Each one is still confirmed with two touches.", "Los cambios por el cable USB no piden cuenta. Cada uno se sigue confirmando con dos toques.", "Änderungen über das USB-Kabel brauchen kein Konto. Jede wird weiterhin mit zwei Berührungen bestätigt.", "Les modifications par le câble USB ne demandent pas de compte. Chacune reste confirmée par deux touches.", "Le modifiche dal cavo USB non richiedono un account. Ognuna si conferma comunque con due tocchi.", "USB ケーブル経由の変更にアカウントは不要です。各変更は引き続き 2 回のタッチで確定します。", "通过 USB 线修改无需账户。每项修改仍需触摸两次确认。", "As alterações pelo cabo USB não pedem conta. Cada uma continua a ser confirmada com dois toques."},
+    {"Adjustments", "Ajustes finos", "Einstellwerte", "Réglages détaillés", "Regolazioni", "調整値", "参数调节", "Ajustes finos"},
+    {"RDS station", "Emisora RDS", "RDS-Sender", "Station RDS", "Stazione RDS", "RDS 放送局", "RDS 电台", "Estação RDS"},
+    {"This server has sent nothing to this node yet: sending replaces all the RDS settings it holds.", "Este servidor no ha enviado nada a este nodo: al enviar se sustituyen todos los ajustes RDS que tenga.", "Dieser Server hat noch nichts an diesen Knoten gesendet: Senden ersetzt alle seine RDS-Einstellungen.", "Ce serveur n'a encore rien envoyé à ce nœud : l'envoi remplace tous ses réglages RDS.", "Questo server non ha ancora inviato nulla a questo nodo: l'invio sostituisce tutte le sue impostazioni RDS.", "このサーバーはこのノードにまだ何も送っていません。送信するとノードの RDS 設定がすべて置き換わります。", "此服务器尚未向该节点发送任何内容：发送将替换其全部 RDS 设置。", "Este servidor ainda não enviou nada a este nó: o envio substitui todas as definições RDS que ele tenha."},
+    {"PI code (4 hex digits)", "Código PI (4 cifras hex)", "PI-Code (4 Hex-Ziffern)", "Code PI (4 chiffres hex)", "Codice PI (4 cifre hex)", "PI コード（16進4桁）", "PI 码（4 位十六进制）", "Código PI (4 algarismos hex)"},
+    {"PS name (8 characters)", "Nombre PS (8 caracteres)", "PS-Name (8 Zeichen)", "Nom PS (8 caractères)", "Nome PS (8 caratteri)", "PS 名（8文字）", "PS 名称（8 个字符）", "Nome PS (8 carateres)"},
+    {"RadioText", "RadioText", "RadioText", "RadioText", "RadioText", "RadioText", "RadioText", "RadioText"},
+    {"Programme type (0 to 31)", "Tipo de programa (0 a 31)", "Programmtyp (0 bis 31)", "Type de programme (0 à 31)", "Tipo di programma (da 0 a 31)", "番組タイプ（0〜31）", "节目类型（0 至 31）", "Tipo de programa (0 a 31)"},
+    {"Programme type name", "Nombre del tipo de programa", "Name des Programmtyps", "Nom du type de programme", "Nome del tipo di programma", "番組タイプ名", "节目类型名称", "Nome do tipo de programa"},
+    {"Alternative frequencies, with commas", "Frecuencias alternativas, con comas", "Alternativfrequenzen, mit Kommas", "Fréquences alternatives, avec des virgules", "Frequenze alternative, con virgole", "代替周波数（カンマ区切り）", "备用频率（逗号分隔）", "Frequências alternativas, com vírgulas"},
+    {"Traffic programme (TP)", "Programa de tráfico (TP)", "Verkehrsfunk (TP)", "Programme routier (TP)", "Programma sul traffico (TP)", "交通情報局 (TP)", "交通节目 (TP)", "Programa de trânsito (TP)"},
+    {"Traffic announcement (TA)", "Aviso de tráfico (TA)", "Verkehrsdurchsage (TA)", "Annonce routière (TA)", "Annuncio sul traffico (TA)", "交通情報放送中 (TA)", "交通播报 (TA)", "Informação de trânsito (TA)"},
+    {"Music", "Música", "Musik", "Musique", "Musica", "音楽", "音乐", "Música"},
+    {"Stereo", "Estéreo", "Stereo", "Stéréo", "Stereo", "ステレオ", "立体声", "Estéreo"},
+    {"FM frequency (MHz)", "Frecuencia de FM (MHz)", "UKW-Frequenz (MHz)", "Fréquence FM (MHz)", "Frequenza FM (MHz)", "FM 周波数 (MHz)", "调频频率 (MHz)", "Frequência FM (MHz)"},
+    {"Send frequency", "Enviar frecuencia", "Frequenz senden", "Envoyer la fréquence", "Invia frequenza", "周波数を送る", "发送频率", "Enviar frequência"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 

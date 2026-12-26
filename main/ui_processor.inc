@@ -28,7 +28,7 @@ ProcessorWidgets g_proc;
 const char* ptext(P key) { return nexuswave::ptext(key, language()); }
 
 bool can_change_processor(const State& s) {
-    return s.settings.operator_actions && s.session == Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == Link::kOk && s.processor.ok &&
+    return actions_on(s) && s.session == Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == Link::kOk && s.processor.ok &&
            s.processor.available;
 }
 
@@ -134,10 +134,69 @@ void processor_button(lv_obj_t* parent, const std::string& words, bool on, const
     lv_obj_set_style_min_height(b, 52, 0);
 }
 
+// Every adjustment of one part at a time, a step or ten per touch. What was changed leaves together, after two touches.
+int g_proc_part = -1;       // a row of kParamWords; -1: none open
+std::array<double, processor::kParamCount> g_proc_draft;
+bool g_proc_drafted = false;   // the draft was emptied once
+
+void processor_forget_draft() {
+    g_proc_draft.fill(NAN);
+    g_proc_drafted = true;
+}
+
+void processor_adjust(lv_obj_t* panel) {
+    if (!g_proc_drafted) processor_forget_draft();
+    const processor::State& p = g_state.processor;
+    lv_obj_t* o = card(panel, theme().border);
+    card_line(o, text(T::kAdjust), theme().muted);
+    lv_obj_t* parts = row(o, 8);
+    int before = -1;
+    for (const processor::Param& param : processor::kParams) {
+        if (param.heading == before) continue;
+        before = param.heading;
+        const int part = param.heading;
+        button(parts, processor::param_word(part, language()), g_proc_part == part, [part] {
+            g_proc_part = g_proc_part == part ? -1 : part;
+            changed();
+        }, kSmall);
+    }
+    for (std::size_t i = 0; i < processor::kParamCount; ++i) {
+        const processor::Param& param = processor::kParams[i];
+        // what the server already has is no longer a change
+        if (std::isfinite(g_proc_draft[i]) && std::fabs(g_proc_draft[i] - p.values[i]) < param.step / 2) g_proc_draft[i] = NAN;
+        if (param.heading != g_proc_part) continue;
+        const bool typed = std::isfinite(g_proc_draft[i]);
+        const double value = typed ? g_proc_draft[i] : p.values[i];
+        lv_obj_t* line = row(o, 8);
+        clipped(line, processor::param_word(param.label, language()), kSmall, theme().muted, 260);
+        const auto step = [line, i, value](const char* words, int steps) {
+            button(line, words, false, [i, value, steps] {
+                if (!std::isfinite(value)) return;
+                g_proc_draft[i] = processor::stepped(processor::kParams[i], value, steps);
+                changed();
+            }, kSmall);
+        };
+        step("<<", -10);
+        step("<", -1);
+        clipped(line, std::isfinite(value) ? processor::param_text(param, value) + " " + param.unit : std::string(kDash), kMedium,
+                typed ? theme().warning : theme().text, 190);
+        step(">", 1);
+        step(">>", 10);
+    }
+    const std::string body = processor::params_body(g_proc_draft);
+    if (body.empty()) return;
+    lv_obj_t* bar = row(o, 12);
+    processor_button(bar, text(T::kSendChanges), true, body);
+    button(bar, text(T::kDiscard), false, [] {
+        processor_forget_draft();
+        changed();
+    }, kSmall);
+}
+
 void processor_controls(lv_obj_t* panel) {
     const processor::State& p = g_state.processor;
-    if (!g_state.settings.operator_actions) return void(note(panel, T::kActionsOff));
-    if (g_state.session != Session::kSignedIn) return void(note(panel, T::kSignInFirst));
+    if (!actions_on(g_state)) return void(note(panel, T::kActionsOff));
+    if (g_state.session != Session::kSignedIn) return void(note(panel, sign_note()));
     if (!processor::role_may_change(g_state.operator_role)) {
         wrapped(panel, ptext(P::kNeedRole), kSmall, theme().muted, kContentWidth);
         return;
@@ -160,6 +219,7 @@ void processor_controls(lv_obj_t* panel) {
     card_line(presets, ptext(P::kPresets), theme().muted);
     lv_obj_t* of_presets = row(presets, 8);
     for (const std::string& name : p.presets) processor_button(of_presets, name, name == p.preset, processor::preset_body(name));
+    processor_adjust(panel);
 }
 
 void processor_page(lv_obj_t* panel) {
@@ -230,5 +290,6 @@ std::string processor_print() {
     std::string out = std::to_string(p.ok * 512 + p.available * 256 + p.enabled * 128 + p.bypass * 64 + p.processing * 32 + p.agc * 16 + p.multiband * 8 +
                                      p.limiter * 4 + p.true_peak * 2) + p.preset + std::to_string(p.meters.ok ? p.meters.spectrum_db.size() : 0);
     for (const std::string& name : p.presets) out += "," + name;
-    return out;
+    for (const double value : p.values) out += "," + std::to_string(value);
+    return out + " " + std::to_string(g_edit_serial);
 }
