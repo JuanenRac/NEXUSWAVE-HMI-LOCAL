@@ -1586,7 +1586,7 @@ void warning_banner(lv_obj_t* screen) {
     if (!may_end) return;
     const Order end{OrderKind::kEndWarning, warning.node_id, ""};
     const bool armed = g_pending.armed(order_key(end), lv_tick_get());
-    lv_obj_t* stop = icon_button(bar, LV_SYMBOL_STOP, text(armed ? T::kTouchAgain : T::kEndWarning), armed, [end] { touch_order(end); });
+    lv_obj_t* stop = button(bar, text(armed ? T::kTouchAgain : T::kEndWarning), armed, [end] { touch_order(end); }, kSmall);
     lv_obj_set_width(stop, 220);
     lv_obj_align(stop, LV_ALIGN_RIGHT_MID, -10, 0);
     lv_obj_t* words = lv_obj_get_child(stop, 0);
