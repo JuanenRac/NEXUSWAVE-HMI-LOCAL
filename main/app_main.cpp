@@ -13,6 +13,7 @@
 
 #include <strings.h>
 
+#include "alarm_text.hpp"
 #include "board.h"
 #include "chain_status.hpp"
 #include "contract_version.hpp"
@@ -401,7 +402,7 @@ void server_task(void*) {
             const std::string reader = authorization(settings);
             const Answer node_answer = get(server_url(settings, "/api/v1/nodes"), reader, kMaxListBytes);
             if (node_answer.status == 200) nodes = parse_nodes(node_answer.body);
-            const Answer alarm_answer = get(server_url(settings, "/api/v1/alarms"), reader, kMaxListBytes);
+            const Answer alarm_answer = get(server_url(settings, alarms_route(settings.language)), reader, kMaxListBytes);
             if (alarm_answer.status == 200) alarms = parse_alarms(alarm_answer.body);
             const Answer network_answer = get(server_url(settings, "/api/v1/network"), reader, kMaxListBytes);
             if (network_answer.status == 200) network = parse_network(network_answer.body);

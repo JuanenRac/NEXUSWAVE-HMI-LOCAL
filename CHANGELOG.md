@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The screen asks the server for the alarms in its own language (`?lang=`), so the messages the server knows come in it; the Japanese and Chinese fonts hold the glyphs of those sentences.
+- Shared project tool: `ctest` runs with `--no-tests=error`, and the changelog is no longer merged with `merge=union`.
 - The firmware build reads the built program and fails when the stack a task needs comes close to the stack it has.
 - The tasks that read the server, move the level meters and receive an update package have larger stacks: what they need came close to what they had.
 - A start screen with the animated logo of the brand: the waves flow, the arcs of the radio wave leave the emblem, the nodes and the glow breathe, a shine passes over the name, the FM stereo arcs pulse and the RDS arrows turn, each with the time of the drawing. A progress bar under the logo follows what is really being started.

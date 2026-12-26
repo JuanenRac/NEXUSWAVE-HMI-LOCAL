@@ -125,6 +125,25 @@ inline constexpr Row kReasonTexts[] = {
 };
 static_assert(sizeof(kReasonTexts) / sizeof(kReasonTexts[0]) == sizeof(kReasonCodes) / sizeof(kReasonCodes[0]), "one row for each code");
 
+// The sentences the server translates when a screen asks for a language, as NEXUSWAVE-SERVER writes them. The screen does not
+// look them up: they are here so that tools/make_fonts.py puts their Japanese and Chinese glyphs in the fonts.
+inline constexpr Row kServerMessages[] = {
+    {"Emergency warning in the RDS settings of the node; the subcarrier is not generated", "Aviso de emergencia en los ajustes RDS del nodo; la subportadora no se genera", "Notfallwarnung in den RDS-Einstellungen des Knotens; der Unterträger wird nicht erzeugt", "Alerte d'urgence dans les réglages RDS du nœud ; la sous-porteuse n'est pas générée", "Avviso di emergenza nelle impostazioni RDS del nodo; la sottoportante non è generata", "ノードの RDS 設定に緊急警報があります。副搬送波は生成されません", "节点的 RDS 设置中有紧急警报；副载波未生成", "Aviso de emergência nas definições RDS do nó; a subportadora não é gerada"},
+    {"Test of the emergency warning in the RDS settings of the node; the subcarrier is not generated", "Prueba del aviso de emergencia en los ajustes RDS del nodo; la subportadora no se genera", "Test der Notfallwarnung in den RDS-Einstellungen des Knotens; der Unterträger wird nicht erzeugt", "Test de l'alerte d'urgence dans les réglages RDS du nœud ; la sous-porteuse n'est pas générée", "Prova dell'avviso di emergenza nelle impostazioni RDS del nodo; la sottoportante non è generata", "ノードの RDS 設定で緊急警報の試験中です。副搬送波は生成されません", "节点的 RDS 设置中正在测试紧急警报；副载波未生成", "Teste do aviso de emergência nas definições RDS do nó; a subportadora não é gerada"},
+    {"the network audio stopped arriving", "el audio de red ha dejado de llegar", "das Netzwerkaudio kommt nicht mehr an", "l'audio réseau n'arrive plus", "l'audio di rete non arriva più", "ネットワーク音声が届かなくなりました", "网络音频已停止到达", "o áudio de rede deixou de chegar"},
+    {"no packets on network path A", "no llegan paquetes por el camino de red A", "keine Pakete auf Netzwerkpfad A", "aucun paquet sur le chemin réseau A", "nessun pacchetto sul percorso di rete A", "ネットワーク経路 A にパケットがありません", "网络路径 A 上没有数据包", "sem pacotes no caminho de rede A"},
+    {"no packets on network path B", "no llegan paquetes por el camino de red B", "keine Pakete auf Netzwerkpfad B", "aucun paquet sur le chemin réseau B", "nessun pacchetto sul percorso di rete B", "ネットワーク経路 B にパケットがありません", "网络路径 B 上没有数据包", "sem pacotes no caminho de rede B"},
+    {"no packets on path A", "no llegan paquetes por el camino A", "keine Pakete auf Pfad A", "aucun paquet sur le chemin A", "nessun pacchetto sul percorso A", "経路 A にパケットがありません", "路径 A 上没有数据包", "sem pacotes no caminho A"},
+    {"no packets on path B", "no llegan paquetes por el camino B", "keine Pakete auf Pfad B", "aucun paquet sur le chemin B", "nessun pacchetto sul percorso B", "経路 B にパケットがありません", "路径 B 上没有数据包", "sem pacotes no caminho B"},
+    {"no packets on path A and B", "no llegan paquetes por el camino A y B", "keine Pakete auf Pfad A und B", "aucun paquet sur le chemin A et B", "nessun pacchetto sul percorso A e B", "経路 A と B にパケットがありません", "路径 A 和 B 上没有数据包", "sem pacotes no caminho A e B"},
+};
+
+// The list of alarms in the language of the screen. A server older than this answers it as it always did.
+inline std::string alarms_route(int language) {
+    const int l = language >= 0 && language < kLanguageCount ? language : 0;
+    return std::string("/api/v1/alarms?lang=") + kLanguages[static_cast<std::size_t>(l)];
+}
+
 namespace detail {
 template <std::size_t N>
 inline const char* lookup(const char* const (&keys)[N], const Row* rows, std::string_view code, int language) {
