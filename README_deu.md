@@ -26,12 +26,12 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
   <img src="https://img.shields.io/badge/Version-0.0.9-1d4ed8.svg" alt="Version">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
+  <img src="https://img.shields.io/badge/Maturity-functional-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Stand:** Version 0.0.9. Bisher gibt es erste funktionierende Teile, nur mit automatischen Tests am PC erprobt; die übrigen unten beschriebenen Funktionen sind geplant. Nichts wurde auf echter Hardware erprobt.
+**Stand:** Version 0.0.9. Am Prüftisch startet die auf einen 7-Zoll-Bildschirm mit ESP32-P4 geschriebene Firmware und zeigt ihre Seiten. Weder Sender noch Knoten sind angeschlossen, daher stammt kein Wert auf dem Bildschirm von Funktechnik; alles Weitere ist mit Host-Tests und einem Bildschirmsimulator erprobt.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedienen. Er ist keine kritische Steuerung. Es gibt eine erste Firmware für eine 7-Zoll-ESP32-P4-Platine: Seiten für den Zustand der Audiokette, Audio, MPX, RDS, Sender, Alarme mit Verlauf und System; Einstellungen (acht Sprachen, Themen, WLAN und Kabel, Server); sowie signierte Aktualisierungen von GitHub oder aus einem an den Bildschirm gesendeten Paket, beide standardmäßig aus. Bedieneraktionen (anmelden, einen Alarm quittieren, einen Knoten identifizieren oder neu starten, eine Sendung starten oder stoppen, jeweils mit zwei Berührungen) sind bis zum Einschalten aus; ohne sie liest der Bildschirm nur. Erprobt mit Tests am PC, einem Bildschirmsimulator und Kompilierung; er lief noch nicht auf der Platine und nicht gegen einen echten Sender. Der Bildschirm kann außerdem die laufenden RDS-Texte eines Knotens und den Leistungszeitplan eines Senders ändern; jeder Editor hat einen eigenen Schalter, ab Werk ein, und braucht die Bedieneraktionen (ab Werk aus) und ein Administrator- oder Technikerkonto. Der Zeitplan ist eine Simulation wie in NEXUSWAVE-SERVER, und nichts erreicht einen Knoten; am PC mit dem Bildschirmsimulator und Tests erprobt, nicht auf der Platine.
+Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedienen. Er ist keine kritische Steuerung. Es gibt eine erste Firmware für eine 7-Zoll-ESP32-P4-Platine: Seiten für den Zustand der Audiokette, Audio, MPX, RDS, Sender, Alarme mit Verlauf und System; Einstellungen (acht Sprachen, Themen, WLAN und Kabel, Server); sowie signierte Aktualisierungen von GitHub oder aus einem an den Bildschirm gesendeten Paket, beide standardmäßig aus. Bedieneraktionen (anmelden, einen Alarm quittieren, einen Knoten identifizieren oder neu starten, eine Sendung starten oder stoppen, jeweils mit zwei Berührungen) sind bis zum Einschalten aus; ohne sie liest der Bildschirm nur. Erprobt mit Tests am PC, einem Bildschirmsimulator und Kompilierung; er wurde noch nicht gegen einen echten Sender erprobt. Der Bildschirm kann außerdem die laufenden RDS-Texte eines Knotens und den Leistungszeitplan eines Senders ändern; jeder Editor hat einen eigenen Schalter, ab Werk ein, und braucht die Bedieneraktionen (ab Werk aus) und ein Administrator- oder Technikerkonto. Der Zeitplan ist eine Simulation wie in NEXUSWAVE-SERVER, und nichts erreicht einen Knoten; am PC mit dem Bildschirmsimulator und Tests erprobt, nicht auf der Platine.
 
 ## Bildschirmfotos
 
@@ -167,7 +167,7 @@ Ein kleiner Touchscreen neben dem Gerät, um den Zustand zu sehen und es zu bedi
 |---|---|---|
 | Software | 🟠 | Teilweise geschrieben: die ersten Teile sind da; die übrigen geplanten Funktionen fehlen. |
 | Tests | 🟠 | Automatische Tests am PC mit erfundenen Daten; keine echten Geräte. |
-| Hardware | 🔴 | Nichts lief auf echter Hardware. |
+| Hardware | 🟠 | Am Prüftisch gesehen: Die Firmware startet auf dem Bildschirm und zeigt ihre Seiten. Keine Funktechnik angeschlossen. |
 | Dokumentation | 🟠 | Acht README und erste Notizen; wächst mit dem Code. |
 
 ## Geplanter Umfang
@@ -203,7 +203,7 @@ python tools/nexuswave_project_tool.py build-test .
 
 ## Grundregeln
 
-- Nichts hier ist auf echter Hardware validiert; Ergebnisse stammen aus Dokumenten, Tests oder Simulatoren.
+- Auf echter Hardware wurde nur am Prüftisch gesehen, was der Stand oben nennt; alles andere stammt aus Dokumenten, Tests oder Simulatoren.
 - Kritische Schutzfunktionen sind physisch oder in einer unabhängigen Steuerung; keine Rolle und kein Befehl setzt sie außer Kraft, und jeder Knoten bleibt eigenständig.
 - Am Prüfstand mit Kunstlast oder ohne HF-Stufe arbeiten und die Gesetze des Landes einhalten.
 
