@@ -33,6 +33,8 @@ int main() {
     CHECK(std::string(alarm_title("level_silence", 99)) == "Silence on the audio");
     CHECK(alarm_title("something_else", 0) == nullptr && alarm_action("", 0) == nullptr && reason_text("something_else", 0) == nullptr);
 
+    CHECK(alarms_route(1) == "/api/v1/alarms?lang=es" && alarms_route(7) == "/api/v1/alarms?lang=pt" && alarms_route(99) == "/api/v1/alarms?lang=en");
+
     bool simulated = false;
     CHECK(without_simulated_mark("Level lost [simulated]", simulated) == "Level lost" && simulated);
     CHECK(without_simulated_mark("Level lost (simulated)", simulated) == "Level lost" && simulated);
