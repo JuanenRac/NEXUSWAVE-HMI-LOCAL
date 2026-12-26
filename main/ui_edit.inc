@@ -508,7 +508,7 @@ void power_edit_body(lv_obj_t* panel) {
 
 void edit_page(lv_obj_t* panel) {
     const bool rds = g_page == Page::kRdsEdit;
-    lv_obj_t* head = title(panel, rds ? T::kEditLive : T::kPowerPlan);
+    title(panel, rds ? T::kEditLive : T::kPowerPlan);
     note(panel, rds ? T::kRdsSendNote : T::kPowerSimNote);
     if (!edit_open(panel) || !edit_nodes(panel)) return;
     const std::string key = std::to_string(static_cast<int>(page_target(g_page))) + " " + g_node;
