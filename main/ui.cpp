@@ -216,7 +216,8 @@ void redraw_later() {
     lv_async_call([](void*) { draw(); }, nullptr);
 }
 
-lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handler handler, Size size = kMedium) {
+lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handler handler, Size size = kMedium,
+                 lv_event_code_t when = LV_EVENT_CLICKED) {
     lv_obj_t* b = lv_button_create(parent);
     if (strong) {
         shade(b, mix(0xFFFFFF, theme().accent, 36), theme().accent);
@@ -232,7 +233,7 @@ lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handle
     lv_obj_t* l = label(b, words, size, strong ? theme().accent_text : theme().text);
     lv_obj_center(l);
     Handler* stored = new Handler(std::move(handler));
-    lv_obj_add_event_cb(b, on_click, LV_EVENT_CLICKED, stored);
+    lv_obj_add_event_cb(b, on_click, when, stored);
     lv_obj_add_event_cb(b, on_delete, LV_EVENT_DELETE, stored);
     return b;
 }
@@ -244,8 +245,9 @@ lv_obj_t* goes_to(lv_obj_t* b, Page page) {
 }
 
 // A button with a sign before its words.
-lv_obj_t* icon_button(lv_obj_t* parent, const char* sign, const std::string& words, bool strong, Handler handler, Size size = kSmall) {
-    lv_obj_t* b = button(parent, words, strong, std::move(handler), size);
+lv_obj_t* icon_button(lv_obj_t* parent, const char* sign, const std::string& words, bool strong, Handler handler, Size size = kSmall,
+                      lv_event_code_t when = LV_EVENT_CLICKED) {
+    lv_obj_t* b = button(parent, words, strong, std::move(handler), size, when);
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(b, 10, 0);
@@ -254,6 +256,27 @@ lv_obj_t* icon_button(lv_obj_t* parent, const char* sign, const std::string& wor
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(icon, color(strong ? theme().accent_text : theme().accent), 0);
     lv_obj_move_to_index(icon, 0);
+    return b;
+}
+
+// The words of a button drawn as its sign alone are in sight while it is held.
+void on_hold(lv_event_t* e) {
+    lv_obj_t* words = lv_obj_get_child(static_cast<lv_obj_t*>(lv_event_get_current_target(e)), 1);
+    if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
+        lv_obj_remove_flag(words, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(words, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+// A button drawn as its sign alone. A touch gives the order; holding it shows its words and gives none.
+lv_obj_t* sign_button(lv_obj_t* parent, const char* sign, const std::string& words, bool strong, Handler handler) {
+    lv_obj_t* b = icon_button(parent, sign, words, strong, std::move(handler), kSmall, LV_EVENT_SHORT_CLICKED);
+    lv_obj_add_flag(lv_obj_get_child(b, 1), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_min_width(b, 72, 0);
+    lv_obj_add_event_cb(b, on_hold, LV_EVENT_LONG_PRESSED, nullptr);
+    lv_obj_add_event_cb(b, on_hold, LV_EVENT_RELEASED, nullptr);
+    lv_obj_add_event_cb(b, on_hold, LV_EVENT_PRESS_LOST, nullptr);
     return b;
 }
 
@@ -1804,12 +1827,12 @@ void alarms_page(lv_obj_t* panel) {
 // ---- system ----
 void restart_button(lv_obj_t* panel) {
     lv_obj_t* danger = caution_card(panel);
-    lv_obj_t* b = button(danger, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
+    lv_obj_t* b = icon_button(danger, LV_SYMBOL_REFRESH, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
         if (g_confirm.touch(lv_tick_get())) {
             if (g_actions.restart) g_actions.restart();
         }
         redraw_later();
-    }, kSmall);
+    });
     lv_obj_set_style_border_color(b, color(theme().bad), 0);
 }
 
@@ -2097,7 +2120,7 @@ void network_page(lv_obj_t* panel) {
         field(fields, T::kGateway, a.gateway, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).gateway = v; });
         field(fields, T::kDns, a.dns, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).dns = v; });
     }
-    button(panel, text(T::kSave), true, save_draft);
+    sign_button(panel, LV_SYMBOL_SAVE, text(T::kSave), true, save_draft);
 }
 
 void server_page(lv_obj_t* panel) {
@@ -2139,17 +2162,17 @@ void server_page(lv_obj_t* panel) {
     field(first, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
     field(form, T::kReadToken, g_draft.read_token, 720, true, 128, [](const char* v) { g_draft.read_token = v; });
     field(form, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
-    button(form, text(T::kSave), true, save_draft);
+    sign_button(form, LV_SYMBOL_SAVE, text(T::kSave), true, save_draft);
     if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
 }
 
 void install_button(lv_obj_t* parent) {
-    button(parent, text(g_confirm.armed() ? T::kTouchAgain : T::kInstall), true, [] {
+    icon_button(parent, LV_SYMBOL_DOWNLOAD, text(g_confirm.armed() ? T::kTouchAgain : T::kInstall), true, [] {
         if (g_confirm.touch(lv_tick_get())) {
             if (g_actions.install) g_actions.install();
         }
         redraw_later();
-    });
+    }, kMedium);
 }
 
 void updates_page(lv_obj_t* panel) {
@@ -2166,9 +2189,9 @@ void updates_page(lv_obj_t* panel) {
         save_draft();
     }, kSmall);
     if (g_state.settings.update_github) {
-        button(github, text(T::kCheckNow), false, [] {
+        sign_button(github, LV_SYMBOL_REFRESH, text(T::kCheckNow), false, [] {
             if (g_actions.check_update) g_actions.check_update();
-        }, kSmall);
+        });
     }
     button(form, std::string(text(T::kFromPackage)) + ": " + text(g_state.settings.update_package ? T::kOn : T::kOff), g_state.settings.update_package, [] {
         g_draft = g_state.settings;
@@ -2276,7 +2299,7 @@ void operator_page(lv_obj_t* panel) {
     switch_setting(editing, T::kEditRdsSwitch, &Settings::edit_rds);
     switch_setting(editing, T::kEditPowerSwitch, &Settings::edit_power);
     field(form, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
-    button(form, text(T::kSave), false, save_draft, kSmall);
+    sign_button(form, LV_SYMBOL_SAVE, text(T::kSave), false, save_draft);
     if (g_state.session == Session::kSignedIn) {
         wrapped(form, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
         if (!role_may_order(g_state.operator_role)) wrapped(form, text(T::kRoleCannot), kSmall, theme().warning, 720);
