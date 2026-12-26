@@ -157,3 +157,10 @@ With a server that offers `GET /api/v1/audio/points`, the Audio page starts with
 Listening is **off as shipped** and needs four things: its button on this screen, the switch of the server, a signed in administrator, technician or operator (so the operator actions on), and a server that has sound. No node sends its audio yet: the only sound is made up by the simulation of the server and marked as simulated. The volume goes from 0 to 70 % of the codec (40 % from the factory). Leaving the page or signing out stops it. It works over the network; the USB cable link carries text only.
 
 The speaker (3 W, 4 ohm) is driven by the ES8311 codec of the board and its amplifier (I2S on GPIO 13, 12, 10 and 9, amplifier on GPIO 11, as in the maker's schematic and example). **Nothing of this has been heard on a board.**
+
+## Clock
+
+The time stands in the top right corner. The screen reads `GET /api/v1/time` of the server every 30 s and counts on in between. When the server has no time it can trust, or has not answered for 150 s, a sign stands there instead: no time is made up.
+
+Touching it opens the time zone (the region, then the place; the first choice is the zone of the computer), the internet time of the server and its time server (`PUT /api/v1/time`), for a signed in administrator or technician. The server keeps the settings. It does not set the clock of the computer.
+

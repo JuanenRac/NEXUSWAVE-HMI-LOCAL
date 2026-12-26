@@ -39,6 +39,7 @@ constexpr std::uint32_t kSplashShortestMs = 3000;
 
 State g_state;
 Actions g_actions;
+lv_obj_t* g_clock_label = nullptr;   // the time in the corner, written again in place
 Settings g_draft;          // what the forms hold until Save
 Page g_page = Page::kStatus;
 lv_obj_t* g_keyboard = nullptr;
@@ -1672,6 +1673,7 @@ void transmitter_page(lv_obj_t* panel) {
 constexpr int kBannerHeight = 70;
 
 #include "ui_processor.inc"
+#include "ui_clock.inc"
 
 bool banner_shown() { return g_state.settings.show_warnings && g_state.link == Link::kOk && g_state.alerts.ok && !g_state.alerts.active.empty(); }
 
@@ -1883,6 +1885,15 @@ void system_page(lv_obj_t* panel) {
 }
 
 // ---- header ----
+void show_clock() {
+    if (g_clock_label == nullptr) return;
+    const std::string now = clock::words(g_state.clock_minute);
+    lv_label_set_text(g_clock_label, now.empty() ? LV_SYMBOL_REFRESH : now.c_str());
+    lv_obj_set_style_text_font(g_clock_label, now.empty() ? &lv_font_montserrat_24 : font(kMedium), 0);
+    lv_obj_set_style_text_color(g_clock_label, color(now.empty() ? theme().warning : theme().text), 0);
+    lv_obj_center(g_clock_label);
+}
+
 // The sign of the brand: a silver tile with the bars of a wave.
 void brand_sign(lv_obj_t* bar) {
     lv_obj_t* tile_of = plain(bar);
@@ -2011,6 +2022,12 @@ void header(lv_obj_t* screen) {
         }
     }
     if (made_up_data()) chip(right, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
+    // the time, in the corner; with no time that can be trusted only the sign of it. Touching it opens the time zone and the internet time.
+    lv_obj_t* time = goes_to(button(right, "", false, [] { show(Page::kClock); }, kSmall), Page::kClock);
+    lv_obj_set_size(time, 78, kHeaderHeight - 20);
+    lv_obj_set_style_pad_all(time, 0, 0);
+    g_clock_label = lv_obj_get_child(time, 0);
+    show_clock();
 }
 
 // ---- settings ----
@@ -2120,7 +2137,7 @@ void network_page(lv_obj_t* panel) {
         field(fields, T::kGateway, a.gateway, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).gateway = v; });
         field(fields, T::kDns, a.dns, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).dns = v; });
     }
-    sign_button(panel, LV_SYMBOL_SAVE, text(T::kSave), true, save_draft);
+    sign_button(panel, LV_SYMBOL_SAVE, std::string(text(T::kSave)), true, save_draft);
 }
 
 void server_page(lv_obj_t* panel) {
@@ -2162,7 +2179,7 @@ void server_page(lv_obj_t* panel) {
     field(first, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
     field(form, T::kReadToken, g_draft.read_token, 720, true, 128, [](const char* v) { g_draft.read_token = v; });
     field(form, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
-    sign_button(form, LV_SYMBOL_SAVE, text(T::kSave), true, save_draft);
+    sign_button(form, LV_SYMBOL_SAVE, std::string(text(T::kSave)), true, save_draft);
     if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
 }
 
@@ -2189,7 +2206,7 @@ void updates_page(lv_obj_t* panel) {
         save_draft();
     }, kSmall);
     if (g_state.settings.update_github) {
-        sign_button(github, LV_SYMBOL_REFRESH, text(T::kCheckNow), false, [] {
+        sign_button(github, LV_SYMBOL_REFRESH, std::string(text(T::kCheckNow)), false, [] {
             if (g_actions.check_update) g_actions.check_update();
         });
     }
@@ -2299,7 +2316,7 @@ void operator_page(lv_obj_t* panel) {
     switch_setting(editing, T::kEditRdsSwitch, &Settings::edit_rds);
     switch_setting(editing, T::kEditPowerSwitch, &Settings::edit_power);
     field(form, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
-    sign_button(form, LV_SYMBOL_SAVE, text(T::kSave), false, save_draft);
+    sign_button(form, LV_SYMBOL_SAVE, std::string(text(T::kSave)), false, save_draft);
     if (g_state.session == Session::kSignedIn) {
         wrapped(form, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
         if (!role_may_order(g_state.operator_role)) wrapped(form, text(T::kRoleCannot), kSmall, theme().warning, 720);
@@ -2524,6 +2541,7 @@ void page_of(lv_obj_t* panel) {
         case Page::kAbout: about_page(panel); break;
         case Page::kProcessor: processor_page(panel); break;
         case Page::kMenu: menu_page(panel); break;
+        case Page::kClock: clock_page(panel); break;
     }
 }
 
@@ -2638,6 +2656,7 @@ std::string fingerprint() {
         }
         case Page::kProcessor: add(processor_print()); break;
         case Page::kServer: add(g_state.server_version); break;
+        case Page::kClock: add(clock_print()); break;
         case Page::kAbout:
             add(g_state.server_version);
             number(g_state.uptime_seconds / 60);
@@ -2867,7 +2886,9 @@ void update(const State& state) {
     if (!keyboard_open()) take_document();
     if (!can_order(g_state) && !can_change_processor(g_state)) g_pending.clear();
     // while somebody types, the page stays as it is
-    if (!keyboard_open() || saved_changed) draw();
+    // nor under a list that is open
+    if (saved_changed || (!keyboard_open() && !dropdown_open(g_area))) draw();
+    show_clock();
     processor_refresh();
 }
 

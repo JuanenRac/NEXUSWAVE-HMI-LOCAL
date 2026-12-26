@@ -43,6 +43,10 @@ add_test(NAME edit_api COMMAND test_edit_api)
 add_executable(test_processor test_processor.cpp)
 add_test(NAME processor COMMAND test_processor)
 
+# The clock: no time without a trustworthy source, and the zones.
+add_executable(test_clock test_clock.cpp)
+add_test(NAME clock COMMAND test_clock)
+
 # The side menu: what it lists for what the equipment has at work, and that no page is out of reach.
 add_executable(test_menu test_menu.cpp)
 add_test(NAME menu COMMAND test_menu)

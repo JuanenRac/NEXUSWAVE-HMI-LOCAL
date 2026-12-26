@@ -169,6 +169,12 @@ ui::State made_up() {
     s.cable_address = "192.0.2.20";
     s.link = ui::Link::kOk;
     s.server_version = "0.0.0";
+    s.clock.ok = s.clock.synced = s.clock.internet = true;
+    s.clock.zone = s.clock.zone_chosen = "Europe/Madrid";
+    s.clock.machine_zone = "Europe/London";
+    s.clock.ntp_server = "pool.ntp.org";
+    s.clock_minute = 12 * 60 + 30;
+    s.zones = std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"UTC", "Europe/Madrid", "Europe/Paris", "America/Lima"});
     s.settings.use_usb = false;
     s.settings.server_host = "nexuswave.local";
     s.chain.ok = true;
@@ -759,7 +765,8 @@ int main(int argc, char** argv) {
         {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kProcessor, "processor"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
         {ui::Page::kAlarms, "alarms"}, {ui::Page::kNetwork, "network"}, {ui::Page::kSystem, "system"}, {ui::Page::kUpdates, "updates"},
         {ui::Page::kLanguage, "language"}, {ui::Page::kScreen, "theme"}, {ui::Page::kServer, "server"}, {ui::Page::kOperator, "operator"},
-        {ui::Page::kAbout, "about"}, {ui::Page::kMenu, "menu-tiles"}};
+        {ui::Page::kAbout, "about"}, {ui::Page::kMenu, "menu-tiles"},
+        {ui::Page::kClock, "clock"}};
     for (int l = 0; l < kLanguageCount; ++l) {
         const std::string prefix = std::string(kLanguages[static_cast<std::size_t>(l)]) + "_";
         state.settings.language = l;

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Clock in the top right corner, in the time zone chosen on the screen (IANA zones, summer time followed; the zone of the computer as shipped), with internet time on or off and its time server. The server gives the time; with no time that can be trusted the screen shows a sign instead of a time.
+- Simulator: the Save and Check now buttons show their words again when held.
 - Screen: the save buttons are drawn as their sign alone; holding one shows its words and saves nothing. Restart and install carry a sign beside their words and keep their second touch. Eight languages. Simulator only; not tried on a display.
 - The screen works over its USB cable to the computer of the server, every page and every change included, with no server address and no token; it is the data source as shipped, and a screen that already had a server keeps the network (Settings, Server). Needs the screen link program of NEXUSWAVE-SERVER. The link on the bar is a sign with the colour of its state, and About shows the data source, the server, its version and health, the nodes and the uptime. Host tests and simulator only; not tried with a board and a cable.
 - A page for the audio processor of the server: input and output levels (RMS and peak), the gain of the automatic gain and what each band and the limiter take away, loudness, composite figures and the output spectrum. A signed in administrator or technician with operator actions on can switch it on and off, bypass it, switch its stages and pick a preset, each with two touches. A stage is shown as acting only while it processes. The server keeps these settings and no node applies them yet. Eight languages. Host tests and simulator pictures only; not tried on a display.
