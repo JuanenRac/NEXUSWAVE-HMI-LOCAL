@@ -2,6 +2,7 @@
 // board still leaves a log and whatever else works.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #pragma once
+#include "driver/i2c_master.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -20,6 +21,8 @@ void board_backlight(int percent);
 esp_err_t board_lvgl_start(lv_display_t** display);
 // The I2C bus. Writes the addresses that answered, as "0x14 0x18", or "none".
 esp_err_t board_i2c_start(char* found, size_t size);
+// The bus that board_i2c_start opened, or NULL.
+i2c_master_bus_handle_t board_i2c_bus(void);
 // The GT911 on that bus, joined to the screen. `address` gets the one it answered at.
 esp_err_t board_touch_start(lv_display_t* display, int* address);
 // A fixed address for an interface, as texts "192.168.0.50". `gateway` and `dns` may be "" (the DNS is then the gateway).

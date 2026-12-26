@@ -39,6 +39,8 @@ constexpr std::uint32_t kSplashShortestMs = 3000;
 
 State g_state;
 Actions g_actions;
+lv_obj_t* g_clock_label = nullptr;   // the time in the corner, written again in place
+lv_obj_t* g_clock_mark = nullptr;    // over it, when the computer has not synchronised that time
 Settings g_draft;          // what the forms hold until Save
 Page g_page = Page::kStatus;
 lv_obj_t* g_keyboard = nullptr;
@@ -96,6 +98,11 @@ struct Movement {
 };
 
 MeterFeed g_feed;
+// The measuring points of the audio path: their readings live apart from those of the nodes.
+MeterFeed g_point_feed;
+PointsFrame g_points;
+int g_stage = 0;   // 0 the audio processor, 1 the stereo coder
+int g_side = 2;    // 0 input, 1 output, 2 both
 std::map<std::string, Has> g_has;   // what each node has reported since the server was set
 bool g_without_meters = false;      // the server answered and had none
 bool g_made_up_meters = false;      // some node says its readings are simulated
@@ -126,6 +133,8 @@ Has has_of(const std::string& node) {
 
 void forget_meters() {
     g_feed.clear();
+    g_point_feed.clear();
+    g_points = PointsFrame{};
     g_has.clear();
     g_without_meters = false;
     g_made_up_meters = false;
@@ -209,7 +218,8 @@ void redraw_later() {
     lv_async_call([](void*) { draw(); }, nullptr);
 }
 
-lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handler handler, Size size = kMedium) {
+lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handler handler, Size size = kMedium,
+                 lv_event_code_t when = LV_EVENT_CLICKED) {
     lv_obj_t* b = lv_button_create(parent);
     if (strong) {
         shade(b, mix(0xFFFFFF, theme().accent, 36), theme().accent);
@@ -225,7 +235,7 @@ lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handle
     lv_obj_t* l = label(b, words, size, strong ? theme().accent_text : theme().text);
     lv_obj_center(l);
     Handler* stored = new Handler(std::move(handler));
-    lv_obj_add_event_cb(b, on_click, LV_EVENT_CLICKED, stored);
+    lv_obj_add_event_cb(b, on_click, when, stored);
     lv_obj_add_event_cb(b, on_delete, LV_EVENT_DELETE, stored);
     return b;
 }
@@ -237,8 +247,9 @@ lv_obj_t* goes_to(lv_obj_t* b, Page page) {
 }
 
 // A button with a sign before its words.
-lv_obj_t* icon_button(lv_obj_t* parent, const char* sign, const std::string& words, bool strong, Handler handler, Size size = kSmall) {
-    lv_obj_t* b = button(parent, words, strong, std::move(handler), size);
+lv_obj_t* icon_button(lv_obj_t* parent, const char* sign, const std::string& words, bool strong, Handler handler, Size size = kSmall,
+                      lv_event_code_t when = LV_EVENT_CLICKED) {
+    lv_obj_t* b = button(parent, words, strong, std::move(handler), size, when);
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(b, 10, 0);
@@ -247,6 +258,27 @@ lv_obj_t* icon_button(lv_obj_t* parent, const char* sign, const std::string& wor
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(icon, color(strong ? theme().accent_text : theme().accent), 0);
     lv_obj_move_to_index(icon, 0);
+    return b;
+}
+
+// The words of a button drawn as its sign alone are in sight while it is held.
+void on_hold(lv_event_t* e) {
+    lv_obj_t* words = lv_obj_get_child(static_cast<lv_obj_t*>(lv_event_get_current_target(e)), 1);
+    if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
+        lv_obj_remove_flag(words, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(words, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+// A button drawn as its sign alone. A touch gives the order; holding it shows its words and gives none.
+lv_obj_t* sign_button(lv_obj_t* parent, const char* sign, const std::string& words, bool strong, Handler handler) {
+    lv_obj_t* b = icon_button(parent, sign, words, strong, std::move(handler), kSmall, LV_EVENT_SHORT_CLICKED);
+    lv_obj_add_flag(lv_obj_get_child(b, 1), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_min_width(b, 72, 0);
+    lv_obj_add_event_cb(b, on_hold, LV_EVENT_LONG_PRESSED, nullptr);
+    lv_obj_add_event_cb(b, on_hold, LV_EVENT_RELEASED, nullptr);
+    lv_obj_add_event_cb(b, on_hold, LV_EVENT_PRESS_LOST, nullptr);
     return b;
 }
 
@@ -561,6 +593,11 @@ void empty_state(lv_obj_t* panel, const char* sign, const std::string& words, co
 // What is wrong with the server and what to do about it.
 void offline_state(lv_obj_t* panel) {
     const bool network = !g_state.cable_address.empty() || !g_state.wifi_address.empty();
+    if (g_state.settings.use_usb) {
+        const T hint = g_state.link == Link::kRefused ? T::kHintRefused : g_state.link == Link::kBad ? T::kHintBad : T::kUsbHint;
+        empty_state(panel, LV_SYMBOL_USB, text(link_text(g_state.link)), text(hint), text(T::kServer), Page::kServer);
+        return;
+    }
     if (!network) {
         empty_state(panel, LV_SYMBOL_WIFI, text(T::kNotConnected), text(T::kHintNoNetwork), text(T::kNetwork), Page::kNetwork);
         return;
@@ -989,7 +1026,8 @@ void animate_meters() {
     const bool live = g_state.link == Link::kOk;
     record_history(now);
     for (MeterView* view : g_meters) {
-        const NodeMeters* node = live ? g_feed.current(view->node, now) : nullptr;
+        const MeterFeed& feed = !view->node.empty() && view->node.front() == '@' ? g_point_feed : g_feed;
+        const NodeMeters* node = live ? feed.current(view->node, now) : nullptr;
         const Reading reading = reading_of(node, view->channel);
         const Scale& scale = scale_of(view->channel);
         Movement& movement = g_movement[view->node + "|" + std::to_string(static_cast<int>(view->channel))];
@@ -1351,8 +1389,117 @@ void network_card(lv_obj_t* panel) {
     }
 }
 
+// A button that shows only a sign; the one in use is filled, one that cannot be used is faint.
+lv_obj_t* sign_button(lv_obj_t* parent, const char* sign, bool in_use, bool usable, Handler handler) {
+    lv_obj_t* b = icon_button(parent, sign, std::string(), in_use, std::move(handler));
+    if (!usable) {
+        lv_obj_add_state(b, LV_STATE_DISABLED);
+        lv_obj_set_style_opa(b, LV_OPA_40, 0);
+    }
+    return b;
+}
+
+// The meters at the input and the output of the audio processor and of the stereo coder.
+void points_card(lv_obj_t* panel) {
+    lv_obj_t* o = card(panel, theme().border);
+    lv_obj_t* choice = row(o, 8);
+    const auto stage = [choice](const char* sign, int which) {
+        sign_button(choice, sign, g_stage == which, true, [which] {
+            g_stage = which;
+            redraw_later();
+        });
+    };
+    const auto side = [choice](const char* sign, int which) {
+        sign_button(choice, sign, g_side == which, true, [which] {
+            g_side = which;
+            redraw_later();
+        });
+    };
+    stage(LV_SYMBOL_SETTINGS, 0);
+    stage(LV_SYMBOL_SHUFFLE, 1);
+    side(LV_SYMBOL_DOWNLOAD, 0);
+    side(LV_SYMBOL_UPLOAD, 1);
+    side(LV_SYMBOL_LOOP, 2);
+    const T sides[] = {T::kPointInput, T::kPointOutput, T::kPointBoth};
+    card_line(o, std::string(text(g_stage == 0 ? T::kPointProcessor : T::kPointCoder)) + " - " + text(sides[g_side]), theme().text);
+    constexpr int kWide = kInnerWidth - 6;
+    if (g_side != 1) {
+        // what enters the coder is what left the processor
+        const char* point = g_stage == 0 ? kPointProcessorIn : kPointCoderIn;
+        card_line(o, text(g_stage == 0 ? T::kPointInput : T::kPointCoderIn), theme().muted);
+        meter_row(o, point, "L", Channel::kLeft, kWide);
+        meter_row(o, point, "R", Channel::kRight, kWide);
+    }
+    if (g_side != 0) {
+        card_line(o, text(T::kPointOutput), theme().muted);
+        if (g_stage == 0) {
+            meter_row(o, kPointProcessorOut, "L", Channel::kLeft, kWide);
+            meter_row(o, kPointProcessorOut, "R", Channel::kRight, kWide);
+        } else {   // after the coder there is one composite signal
+            meter_row(o, kPointCoderOut, text(T::kDeviation), Channel::kDeviation, kWide);
+            meter_row(o, kPointCoderOut, text(T::kPilot), Channel::kPilot, kWide);
+            meter_row(o, kPointCoderOut, "RDS", Channel::kRds, kWide);
+        }
+    }
+}
+
+// Listening on the speaker of the screen.
+void listen_card(lv_obj_t* panel) {
+    lv_obj_t* o = card(panel, theme().border);
+    card_line(o, text(T::kListenTitle), theme().text, kMedium);
+    const bool allowed = g_state.settings.listen_enabled;
+    const bool signed_in = g_state.session == Session::kSignedIn && role_may_listen(g_state.operator_role);
+    // over the USB cable the program on the computer has to carry the sound
+    const bool cable_silent = g_state.settings.use_usb && !g_state.usb_sound;
+    const bool usable = allowed && g_points.listen_enabled && g_points.listen_available && signed_in && !cable_silent;
+    lv_obj_t* line = row(o, 8);
+    sign_button(line, LV_SYMBOL_POWER, allowed, true, [] {
+        g_draft = g_state.settings;
+        g_draft.listen_enabled = !g_draft.listen_enabled;
+        save_draft();
+    });
+    const auto source = [line, usable](const char* sign, ListenPoint point) {
+        const bool playing = g_state.listening == point;
+        sign_button(line, sign, playing, usable, [point, playing] {
+            if (g_actions.listen) g_actions.listen(playing ? ListenPoint::kNone : point);
+        });
+    };
+    source(LV_SYMBOL_WIFI, ListenPoint::kStream);
+    source(LV_SYMBOL_SETTINGS, ListenPoint::kProcessor);
+    source(LV_SYMBOL_SHUFFLE, ListenPoint::kCoder);
+    sign_button(line, LV_SYMBOL_STOP, false, g_state.listening != ListenPoint::kNone, [] {
+        if (g_actions.listen) g_actions.listen(ListenPoint::kNone);
+    });
+    const auto volume = [line](const char* sign, int step) {
+        sign_button(line, sign, false, true, [step] {
+            g_draft = g_state.settings;
+            g_draft.listen_volume = clamped(g_draft.listen_volume + step, 0, kMaxListenVolume);
+            save_draft();
+        });
+    };
+    volume(LV_SYMBOL_MINUS, -10);
+    volume(LV_SYMBOL_PLUS, 10);
+    card_line(o, std::string(text(T::kVolume)) + " " + std::to_string(g_state.settings.listen_volume) + " %", theme().muted);
+    std::string state;
+    if (!allowed) state = std::string(text(T::kListenAllow)) + ": " + text(T::kOff);
+    else if (cable_silent) state = text(T::kListenNoCableSound);
+    else if (!g_points.listen_enabled) state = text(T::kListenServerOff);
+    else if (!g_points.listen_available) state = text(T::kListenNothing);
+    else if (!signed_in) state = text(T::kListenSignIn);
+    else if (g_state.listen_failed) state = text(T::kListenFailed);
+    else if (g_state.listening == ListenPoint::kStream) state = std::string(text(T::kListenPlaying)) + ": " + text(T::kListenStream);
+    else if (g_state.listening == ListenPoint::kProcessor) state = std::string(text(T::kListenPlaying)) + ": " + text(T::kListenAfterProc);
+    else if (g_state.listening == ListenPoint::kCoder) state = std::string(text(T::kListenPlaying)) + ": " + text(T::kListenAfterCoder);
+    else state = text(T::kListenPick);
+    card_line(o, state, theme().muted);
+}
+
 void audio_page(lv_obj_t* panel) {
     title(panel, T::kAudio);
+    if (g_points.ok && g_state.link == Link::kOk) {
+        points_card(panel);
+        listen_card(panel);
+    }
     if (!chain_list(panel)) return;
     if (g_without_meters) note(panel, T::kNoMeters);
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
@@ -1528,6 +1675,7 @@ void transmitter_page(lv_obj_t* panel) {
 constexpr int kBannerHeight = 70;
 
 #include "ui_processor.inc"
+#include "ui_clock.inc"
 
 bool banner_shown() { return g_state.settings.show_warnings && g_state.link == Link::kOk && g_state.alerts.ok && !g_state.alerts.active.empty(); }
 
@@ -1683,12 +1831,12 @@ void alarms_page(lv_obj_t* panel) {
 // ---- system ----
 void restart_button(lv_obj_t* panel) {
     lv_obj_t* danger = caution_card(panel);
-    lv_obj_t* b = button(danger, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
+    lv_obj_t* b = icon_button(danger, LV_SYMBOL_REFRESH, text(g_confirm.armed() ? T::kTouchAgain : T::kRestart), false, [] {
         if (g_confirm.touch(lv_tick_get())) {
             if (g_actions.restart) g_actions.restart();
         }
         redraw_later();
-    }, kSmall);
+    });
     lv_obj_set_style_border_color(b, color(theme().bad), 0);
 }
 
@@ -1739,6 +1887,18 @@ void system_page(lv_obj_t* panel) {
 }
 
 // ---- header ----
+void show_clock() {
+    if (g_clock_label == nullptr) return;
+    const std::string now = clock::words(g_state.clock_minute);
+    lv_label_set_text(g_clock_label, now.empty() ? LV_SYMBOL_REFRESH : now.c_str());
+    lv_obj_set_style_text_font(g_clock_label, now.empty() ? &lv_font_montserrat_24 : font(kMedium), 0);
+    lv_obj_set_style_text_color(g_clock_label, color(now.empty() ? theme().warning : theme().text), 0);
+    lv_obj_center(g_clock_label);
+    if (g_clock_mark == nullptr) return;
+    if (!now.empty() && !g_state.clock.synced) lv_obj_remove_flag(g_clock_mark, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(g_clock_mark, LV_OBJ_FLAG_HIDDEN);
+}
+
 // The sign of the brand: a silver tile with the bars of a wave.
 void brand_sign(lv_obj_t* bar) {
     lv_obj_t* tile_of = plain(bar);
@@ -1826,7 +1986,19 @@ void header(lv_obj_t* screen) {
     lv_obj_set_style_pad_column(left, 8, 0);
     lv_obj_align(left, LV_ALIGN_LEFT_MID, 228, 0);
     const bool live = g_state.link == Link::kOk;
-    chip(left, text(link_text(g_state.link)), live ? theme().good : theme().warning, theme().text, theme().card);
+    const bool cable = g_state.settings.use_usb;
+    const bool reached = cable ? g_state.usb_up : !g_state.cable_address.empty() || !g_state.wifi_address.empty();
+    const std::uint32_t state_ink = live ? theme().good : reached ? theme().warning : theme().bad;
+    lv_obj_t* link = goes_to(button(left, "", false, [] { show(Page::kServer); }, kSmall), Page::kServer);
+    lv_obj_set_size(link, 56, kHeaderHeight - 20);
+    lv_obj_set_style_pad_all(link, 0, 0);
+    lv_obj_set_style_border_color(link, color(state_ink), 0);
+    lv_obj_set_style_border_width(link, 2, 0);
+    lv_obj_t* link_sign = lv_obj_get_child(link, 0);
+    lv_obj_set_style_text_font(link_sign, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(link_sign, color(state_ink), 0);
+    lv_label_set_text(link_sign, cable ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
+    lv_obj_center(link_sign);
     if (live) chip(left, text(view_text(g_state.overall)), view_color(g_state.overall), theme().text, theme().card);
 
     lv_obj_t* right = plain(bar);
@@ -1855,6 +2027,17 @@ void header(lv_obj_t* screen) {
         }
     }
     if (made_up_data()) chip(right, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
+    // the time, in the corner; with no time that can be trusted only the sign of it. Touching it opens the time zone and the internet time.
+    lv_obj_t* time = goes_to(button(right, "", false, [] { show(Page::kClock); }, kSmall), Page::kClock);
+    lv_obj_set_size(time, 78, kHeaderHeight - 20);
+    lv_obj_set_style_pad_all(time, 0, 0);
+    g_clock_label = lv_obj_get_child(time, 0);
+    g_clock_mark = lv_label_create(time);
+    lv_label_set_text(g_clock_mark, LV_SYMBOL_WARNING);
+    lv_obj_set_style_text_font(g_clock_mark, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(g_clock_mark, color(theme().warning), 0);
+    lv_obj_align(g_clock_mark, LV_ALIGN_TOP_RIGHT, -2, 1);
+    show_clock();
 }
 
 // ---- settings ----
@@ -1964,7 +2147,7 @@ void network_page(lv_obj_t* panel) {
         field(fields, T::kGateway, a.gateway, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).gateway = v; });
         field(fields, T::kDns, a.dns, 170, false, 15, [](const char* v) { (g_address_of == 0 ? g_draft.cable_address : g_draft.wifi_address).dns = v; });
     }
-    button(panel, text(T::kSave), true, save_draft);
+    sign_button(panel, LV_SYMBOL_SAVE, std::string(text(T::kSave)), true, save_draft);
 }
 
 void server_page(lv_obj_t* panel) {
@@ -1973,23 +2156,50 @@ void server_page(lv_obj_t* panel) {
     if (g_state.link == Link::kOk && !g_state.server_version.empty()) state += "  (NEXUSWAVE-SERVER " + g_state.server_version + ")";
     lv_obj_t* form = card(panel, g_state.link == Link::kOk ? theme().good : theme().muted);
     card_line(form, state, g_state.link == Link::kOk ? theme().good : theme().muted, kMedium);
+    lv_obj_t* source = row(form, 8);
+    label(source, text(T::kDataSource), kMedium, theme().text);
+    for (const bool usb : {true, false}) {
+        const bool chosen = g_state.settings.use_usb == usb;
+        lv_obj_t* b = button(source, "", chosen, [usb] {
+            g_draft = g_state.settings;
+            g_draft.use_usb = usb;
+            save_draft();
+        }, kSmall);
+        lv_obj_set_size(b, 72, 52);
+        lv_obj_t* sign = lv_obj_get_child(b, 0);
+        lv_obj_set_style_text_font(sign, &lv_font_montserrat_24, 0);
+        lv_label_set_text(sign, usb ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
+        lv_obj_center(sign);
+    }
+    // the words of the chosen sign, as its help
+    label(source, text(g_state.settings.use_usb ? T::kByUsb : T::kByNetwork), kSmall, theme().muted);
+    if (g_state.settings.use_usb) {
+        card_line(form, text(g_state.usb_up ? T::kUsbLinked : T::kUsbSilent), g_state.usb_up ? theme().good : theme().warning);
+        wrapped(form, text(T::kUsbNote), kSmall, theme().muted, 720);
+        lv_obj_t* pace = row(form);
+        field(pace, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
+        field(pace, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
+        button(form, text(T::kSave), true, save_draft);
+        if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+        return;
+    }
     lv_obj_t* first = row(form);
     field(first, T::kServerHost, g_draft.server_host, 390, false, 63, [](const char* v) { g_draft.server_host = v; });
     field(first, T::kPort, std::to_string(g_draft.server_port), 130, false, 5, [](const char* v) { g_draft.server_port = std::atoi(v); });
     field(first, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
     field(form, T::kReadToken, g_draft.read_token, 720, true, 128, [](const char* v) { g_draft.read_token = v; });
     field(form, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
-    button(form, text(T::kSave), true, save_draft);
+    sign_button(form, LV_SYMBOL_SAVE, std::string(text(T::kSave)), true, save_draft);
     if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
 }
 
 void install_button(lv_obj_t* parent) {
-    button(parent, text(g_confirm.armed() ? T::kTouchAgain : T::kInstall), true, [] {
+    icon_button(parent, LV_SYMBOL_DOWNLOAD, text(g_confirm.armed() ? T::kTouchAgain : T::kInstall), true, [] {
         if (g_confirm.touch(lv_tick_get())) {
             if (g_actions.install) g_actions.install();
         }
         redraw_later();
-    });
+    }, kMedium);
 }
 
 void updates_page(lv_obj_t* panel) {
@@ -2006,9 +2216,9 @@ void updates_page(lv_obj_t* panel) {
         save_draft();
     }, kSmall);
     if (g_state.settings.update_github) {
-        button(github, text(T::kCheckNow), false, [] {
+        sign_button(github, LV_SYMBOL_REFRESH, std::string(text(T::kCheckNow)), false, [] {
             if (g_actions.check_update) g_actions.check_update();
-        }, kSmall);
+        });
     }
     button(form, std::string(text(T::kFromPackage)) + ": " + text(g_state.settings.update_package ? T::kOn : T::kOff), g_state.settings.update_package, [] {
         g_draft = g_state.settings;
@@ -2071,9 +2281,20 @@ void about_page(lv_obj_t* panel) {
     tile(figures, text(T::kVersion), g_state.version, kHalf, 74, kMedium, 0, true);
     tile(figures, text(T::kContract), g_state.contract, kHalf, 74, kMedium, 0, true);
     tile(figures, text(T::kBoard), g_state.board, kContentWidth, 74, kSmall, 0, true);
-    tile(figures, text(T::kServer), g_state.link == Link::kOk && !g_state.server_version.empty() ? "NEXUSWAVE-SERVER " + g_state.server_version : std::string(), kHalf, 74, kSmall, 0, true);
     tile(figures, text(T::kAuthor), "JuanenRac (Electro Hobby 3D)", kHalf, 74, kSmall, 0, true);
     tile(figures, text(T::kSource), "github.com/JuanenRac/NEXUSWAVE-HMI-LOCAL", kContentWidth, 74, kSmall, 0, true);
+    label(panel, text(T::kEquipment), kMedium, theme().text);
+    lv_obj_t* equipment = tiles(panel);
+    const bool live = g_state.link == Link::kOk;
+    // what cannot be shown says why
+    const std::string missing = std::string(kDash) + "  (" + text(link_text(g_state.link)) + ")";
+    const Settings& s = g_state.settings;
+    tile(equipment, text(T::kDataSource), text(s.use_usb ? T::kByUsb : T::kByNetwork), kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kServer), s.use_usb ? std::string("NEXUSWAVE-SERVER (USB)") : s.server_host.empty() ? missing : server_url(s, ""), kHalf, 74, kSmall, 0, true);
+    tile(equipment, std::string(text(T::kServer)) + " - " + text(T::kVersion), live && !g_state.server_version.empty() ? g_state.server_version : missing, kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kHealth), live && g_state.server_healthy ? std::string(text(T::kHealthy)) : missing, kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kNodes), live ? std::to_string(g_state.chain.total) : missing, kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kUptime), duration(g_state.uptime_seconds), kHalf, 74, kSmall, 0, true);
     card_line(card(panel, theme().border), text(T::kLicense), theme().muted);
     restart_button(panel);
 }
@@ -2105,7 +2326,7 @@ void operator_page(lv_obj_t* panel) {
     switch_setting(editing, T::kEditRdsSwitch, &Settings::edit_rds);
     switch_setting(editing, T::kEditPowerSwitch, &Settings::edit_power);
     field(form, T::kIdleMinutes, std::to_string(g_draft.operator_idle_minutes), 720, false, 3, [](const char* v) { g_draft.operator_idle_minutes = std::atoi(v); });
-    button(form, text(T::kSave), false, save_draft, kSmall);
+    sign_button(form, LV_SYMBOL_SAVE, std::string(text(T::kSave)), false, save_draft);
     if (g_state.session == Session::kSignedIn) {
         wrapped(form, std::string(text(T::kSignedInAs)) + "  " + g_state.operator_name + "  (" + g_state.operator_role + ")", kMedium, theme().good, 720);
         if (!role_may_order(g_state.operator_role)) wrapped(form, text(T::kRoleCannot), kSmall, theme().warning, 720);
@@ -2127,7 +2348,7 @@ void operator_page(lv_obj_t* panel) {
     }, kSmall);
     if (g_state.session == Session::kRefused) wrapped(form, text(T::kWrongLogin), kMedium, theme().bad, 720);
     if (g_state.session == Session::kCodeRequired) wrapped(form, text(T::kNeedCode), kMedium, theme().warning, 720);
-    wrapped(form, text(T::kPlainHttp), kSmall, theme().muted, 720);
+    if (!g_state.settings.use_usb) wrapped(form, text(T::kPlainHttp), kSmall, theme().muted, 720);
 }
 
 // ---- menu ----
@@ -2330,6 +2551,7 @@ void page_of(lv_obj_t* panel) {
         case Page::kAbout: about_page(panel); break;
         case Page::kProcessor: processor_page(panel); break;
         case Page::kMenu: menu_page(panel); break;
+        case Page::kClock: clock_page(panel); break;
     }
 }
 
@@ -2346,6 +2568,7 @@ std::string fingerprint() {
     const Activity at_work = activity();
     number(at_work.processor * 32 + at_work.known * 16 + at_work.input * 8 + at_work.mpx * 4 + at_work.rds * 2 + at_work.nodes);
     number(static_cast<int>(g_state.link));
+    number(g_state.usb_up * 2 + g_state.server_healthy);
     number(g_confirm.armed());
     number(g_pending.waiting(lv_tick_get()));
     number(static_cast<int>(g_state.session));
@@ -2397,6 +2620,14 @@ std::string fingerprint() {
             }
             break;
         case Page::kAudio:
+            chain();
+            number(g_points.ok);
+            number(g_points.listen_enabled * 2 + g_points.listen_available);
+            number(g_stage * 3 + g_side);
+            number(g_state.settings.listen_enabled * 1000 + g_state.settings.listen_volume + g_state.settings.use_usb * 100000 + g_state.usb_sound * 200000);
+            number(static_cast<int>(g_state.listening) * 2 + g_state.listen_failed);
+            add(g_state.session == Session::kSignedIn ? g_state.operator_role : std::string());
+            break;
         case Page::kMpx:
         case Page::kRds: chain(); break;
         case Page::kRdsEdit:
@@ -2434,8 +2665,13 @@ std::string fingerprint() {
             break;
         }
         case Page::kProcessor: add(processor_print()); break;
-        case Page::kServer:
-        case Page::kAbout: add(g_state.server_version); break;
+        case Page::kServer: add(g_state.server_version); break;
+        case Page::kClock: add(clock_print()); break;
+        case Page::kAbout:
+            add(g_state.server_version);
+            number(g_state.uptime_seconds / 60);
+            number(static_cast<double>(g_state.chain.total));
+            break;
         case Page::kMenu: add(g_state.cable_address + g_state.wifi_address); break;
         case Page::kScreen:
             number(g_state.card.serial);
@@ -2511,6 +2747,8 @@ void show(Page page) {
         // what was not sent is dropped with the page
         g_work_key.clear();
         forget_open();
+        // the button that stops the sound is on the audio page: leaving it stops
+        if (g_page == Page::kAudio && g_actions.listen) g_actions.listen(ListenPoint::kNone);
         g_hand_watts.clear();
         g_page = page;
         if (equipment_page(page)) g_equipment = page;
@@ -2658,7 +2896,9 @@ void update(const State& state) {
     if (!keyboard_open()) take_document();
     if (!can_order(g_state) && !can_change_processor(g_state)) g_pending.clear();
     // while somebody types, the page stays as it is
-    if (!keyboard_open() || saved_changed) draw();
+    // nor under a list that is open
+    if (saved_changed || (!keyboard_open() && !dropdown_open(g_area))) draw();
+    show_clock();
     processor_refresh();
 }
 
@@ -2676,6 +2916,15 @@ void meters(const MeterFrame& frame) {
             has.input = has.input || node.has_input;
             has.mpx = has.mpx || node.has_mpx;
         }
+    }
+    if (!keyboard_open()) draw();
+}
+
+void points(const PointsFrame& frame) {
+    g_points = frame;
+    if (frame.ok) {
+        g_point_feed.take(frame.meters, lv_tick_get());
+        g_made_up_meters = g_made_up_meters || frame.simulated;
     }
     if (!keyboard_open()) draw();
 }

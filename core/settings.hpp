@@ -27,12 +27,16 @@ struct Address {
 };
 
 // Everything that leaves the screen or changes its program starts off.
+// The loudest the speaker is driven: under the top of the codec, for its 3 W.
+inline constexpr int kMaxListenVolume = 70;
+
 struct Settings {
     int language = 0;
     int theme = kDefaultTheme;
     int brightness = 80;
     std::string wifi_ssid, wifi_password;
     Address wifi_address, cable_address;
+    bool use_usb = true;             // the data travels over the USB cable: no address and no token; off: over the network
     std::string server_host;
     int server_port = kDefaultServerPort;
     std::string read_token;
@@ -51,6 +55,8 @@ struct Settings {
     int rds_profile = 3;             // complete: what the screen showed before there were profiles
     bool card_enabled = false;       // the settings can be saved to and read from a microSD card
     bool card_passwords = false;     // ... and that file may carry the Wi-Fi password and the token, encrypted with a passphrase
+    bool listen_enabled = false;     // listening on the speaker of the screen: off as shipped, and it still needs a signed in account and the switch of the server
+    int listen_volume = 40;          // 0 to kMaxListenVolume, in percent of the codec
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -116,6 +122,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("wifi_ssid", s.wifi_ssid).field("wifi_password", s.wifi_password);
     address("wifi_address", s.wifi_address);
     address("cable_address", s.cable_address);
+    w.field("use_usb", s.use_usb);
     w.field("server_host", s.server_host).field("server_port", s.server_port).field("read_token", s.read_token);
     w.field("poll_seconds", s.poll_seconds).field("stale_after_ms", s.stale_after_ms);
     w.field("meter_refresh_ms", s.meter_refresh_ms);
@@ -128,6 +135,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("show_all_menu", s.show_all_menu);
     w.field("rds_profile", s.rds_profile);
     w.field("card_enabled", s.card_enabled).field("card_passwords", s.card_passwords);
+    w.field("listen_enabled", s.listen_enabled).field("listen_volume", s.listen_volume);
     w.end_object();
     return w.str();
 }
@@ -164,6 +172,8 @@ inline Settings settings_from_json(std::string_view text) {
     s.cable_address = address("cable_address");
     const std::string host = root.string_or("server_host", "");
     if (valid_host(host)) s.server_host = host;
+    // a screen that already had a server keeps reaching it over the network
+    s.use_usb = root.bool_or("use_usb", s.server_host.empty());
     s.server_port = whole("server_port", s.server_port, 1, 65535);
     const std::string token = root.string_or("read_token", "");
     if (valid_token(token)) s.read_token = token;
@@ -183,6 +193,8 @@ inline Settings settings_from_json(std::string_view text) {
     s.rds_profile = whole("rds_profile", s.rds_profile, 0, kRdsProfileCount - 1);
     s.card_enabled = root.bool_or("card_enabled", false);
     s.card_passwords = root.bool_or("card_passwords", false);
+    s.listen_enabled = root.bool_or("listen_enabled", false);
+    s.listen_volume = whole("listen_volume", s.listen_volume, 0, kMaxListenVolume);
     return s;
 }
 

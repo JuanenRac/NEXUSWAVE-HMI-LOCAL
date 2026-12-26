@@ -9,6 +9,13 @@
 #define NW_PIN_I2C_SDA 7
 #define NW_PIN_I2C_SCL 8
 
+// The speaker: ES8311 codec on I2S, its amplifier enabled by one pin (schematic and audio example of the maker)
+#define NW_PIN_I2S_MCLK 13
+#define NW_PIN_I2S_BCLK 12
+#define NW_PIN_I2S_WS 10
+#define NW_PIN_I2S_DOUT 9
+#define NW_PIN_SPEAKER_AMP 11
+
 // Ethernet: IP101 on RMII; the data pins are the default ones of the chip
 #define NW_PIN_ETH_MDC 31
 #define NW_PIN_ETH_MDIO 52

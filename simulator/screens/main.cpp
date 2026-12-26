@@ -169,6 +169,14 @@ ui::State made_up() {
     s.cable_address = "192.0.2.20";
     s.link = ui::Link::kOk;
     s.server_version = "0.0.0";
+    s.clock.ok = s.clock.synced = s.clock.internet = true;
+    s.clock.utc_ms = 1780309800000;
+    s.clock.zone = s.clock.zone_chosen = "Europe/Madrid";
+    s.clock.machine_zone = "Europe/London";
+    s.clock.ntp_server = "pool.ntp.org";
+    s.clock_minute = 12 * 60 + 30;
+    s.zones = std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"UTC", "Europe/Madrid", "Europe/Paris", "America/Lima"});
+    s.settings.use_usb = false;
     s.settings.server_host = "nexuswave.local";
     s.chain.ok = true;
     s.chain.simulated = true;
@@ -246,6 +254,12 @@ void check_meters() {
     wait_ms(kMeterStaleMs + 1000);
     run();
     expect(ui::redraws() == drawn, "stale meter readings drew the page again");
+    // the measuring points and the listening appear once the server answers about them
+    ui::points(parse_points("{\"simulated\":true,\"listen\":{\"enabled\":true,\"available\":true},\"points\":[{\"id\":\"processor_input\",\"channels\":"
+                            "[{\"name\":\"left\",\"peak_dbfs\":-6,\"rms_dbfs\":-18},{\"name\":\"right\",\"peak_dbfs\":-7,\"rms_dbfs\":-19}]}]}",
+                            1));
+    run();
+    expect(ui::redraws() > drawn, "the measuring points did not draw the page");
 }
 
 // The same, with the operator actions on and an operator signed in.
@@ -360,11 +374,15 @@ std::set<int> walk() {
             if (target.first == ui::kShowAllTag) continue;
             const int to = static_cast<int>(target.first) - 1;
             if (seen.count(to) != 0) continue;
+            bool touched = false;
             for (const auto& again : targets_of(from)) {
                 if (again.first != target.first) continue;
                 lv_obj_send_event(again.second, LV_EVENT_CLICKED, nullptr);
+                touched = true;
                 break;
             }
+            // the equipment entry of the menu goes to the page looked at last, so its target may have changed since it was listed
+            if (!touched) continue;
             run();
             expect(static_cast<int>(ui::current_page()) == to, "a button did not go where it says");
             seen.insert(to);
@@ -748,7 +766,8 @@ int main(int argc, char** argv) {
         {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kProcessor, "processor"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
         {ui::Page::kAlarms, "alarms"}, {ui::Page::kNetwork, "network"}, {ui::Page::kSystem, "system"}, {ui::Page::kUpdates, "updates"},
         {ui::Page::kLanguage, "language"}, {ui::Page::kScreen, "theme"}, {ui::Page::kServer, "server"}, {ui::Page::kOperator, "operator"},
-        {ui::Page::kAbout, "about"}, {ui::Page::kMenu, "menu-tiles"}};
+        {ui::Page::kAbout, "about"}, {ui::Page::kMenu, "menu-tiles"},
+        {ui::Page::kClock, "clock"}};
     for (int l = 0; l < kLanguageCount; ++l) {
         const std::string prefix = std::string(kLanguages[static_cast<std::size_t>(l)]) + "_";
         state.settings.language = l;
