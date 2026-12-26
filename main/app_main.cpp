@@ -516,12 +516,53 @@ processor::State read_processor(const Settings& settings) {
     return answer.status == 200 && !answer.cut ? processor::parse(answer.body) : processor::State{};
 }
 
+void notice(ui::Notice what, const std::string& reason);
+
+// The clock of the server and, once, the time zones that can be chosen. An answer that fails keeps the last one: it grows old by itself.
+void read_clock(const Settings& settings) {
+    const Answer answer = get(server_url(settings, clock::kPath), authorization(settings), json::kMaxText);
+    if (answer.status != 200 || answer.cut) return;
+    const clock::State read = clock::parse(answer.body, now_ms());
+    if (!read.ok) return;
+    bool wanted = false;
+    change([&](ui::State& s) {
+        s.clock = read;
+        wanted = s.zones == nullptr;
+    });
+    if (!wanted) return;
+    const Answer list = get(server_url(settings, clock::kZonesPath), authorization(settings), json::kMaxText);
+    if (list.status != 200 || list.cut) return;
+    auto zones = std::make_shared<const std::vector<std::string>>(clock::parse_zones(list.body));
+    if (!zones->empty()) change([&](ui::State& s) { s.zones = zones; });
+}
+
+// A change of the clock, by an account that may: the server decides.
+void change_clock(const std::string& body) {
+    change([](ui::State& s) { s.notice = ui::Notice::kNone; });
+    const bool queued = post([body] {
+        std::string token, server;
+        change([&](ui::State& s) {
+            if (s.session != ui::Session::kSignedIn || !edit::role_may_edit(s.operator_role) || g_token_server != server_url(s.settings, "")) return;
+            token = g_token;
+            server = g_token_server;
+        });
+        if (token.empty()) return notice(ui::Notice::kRefused, "not_sent");
+        const Answer answer = request(server + clock::kPath, "Bearer " + token, &body, json::kMaxText, HTTP_METHOD_PUT);
+        if (answer.status != 200) return notice(ui::Notice::kRefused, std::to_string(answer.status));
+        const clock::State after = clock::parse(answer.body, now_ms());
+        if (after.ok) change([&](ui::State& s) { s.clock = after; });
+    });
+    if (!queued) notice(ui::Notice::kRefused, "not_sent");
+}
+
 void server_task(void*) {
     ChainStatus status(0, {});
     Chain last;
     std::string asked;   // the server the readings above belong to
     std::string server_version;
     Alerts alerts;       // kept over an answer that fails: a warning that is on does not blink away
+    std::string clock_of;
+    std::uint64_t clock_at = 0;
     for (;;) {
         Settings settings;
         change([&](ui::State& s) { settings = s.settings; });
@@ -532,6 +573,10 @@ void server_task(void*) {
             status = ChainStatus(0, {});
             server_version.clear();
             alerts = Alerts{};
+            change([](ui::State& s) {
+                s.clock = clock::State{};
+                s.zones.reset();
+            });
         }
         ui::Link link = ui::Link::kNotSet;
         if (!url.empty()) {
@@ -565,6 +610,12 @@ void server_task(void*) {
         Orders orders;
         SystemFigures figures;
         processor::State processor_now;
+        // the clock: now and then, the screen counts on by itself in between
+        if (url != clock_of || clock_at == 0 || now_ms() - clock_at >= clock::kReadMs) {
+            clock_of = url;
+            clock_at = now_ms();
+            if (link == ui::Link::kOk) read_clock(settings);
+        }
         std::string token, role;
         change([&](ui::State& s) {
             if (g_token_server == server_url(settings, "")) token = g_token;
@@ -1029,6 +1080,7 @@ void refresh(lv_timer_t*) {
         g_state.usb_up = g_usb.up(now_ms());
         // a session given over the cable ends with it: the next computer on the cable never gets it
         if (!g_state.usb_up && g_token_server.compare(0, kUsbScheme.size(), kUsbScheme) == 0) forget_session(g_state);
+        g_state.clock_minute = clock::minute(g_state.clock, now_ms());
         g_state.window_seconds = g_window.seconds_left(now_ms());
         g_state.uptime_seconds = static_cast<std::uint32_t>(now_ms() / 1000u);
         g_state.free_memory_kb = static_cast<std::uint32_t>(esp_get_free_heap_size() / 1024u);
@@ -1105,6 +1157,7 @@ extern "C" void app_main(void) {
         actions.card_cancel = [] { card_say(T::kCount, false); };
         actions.watch_processor = [](bool shown) { g_processor_shown = shown; };
         actions.change_processor = change_processor;
+        actions.change_clock = change_clock;
         ui::create(g_state, std::move(actions));
         lvgl_port_unlock();
     }

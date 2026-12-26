@@ -44,6 +44,7 @@ enum class T : std::size_t {
     kRdsProfile, kRdsBasic, kRdsIntermediate, kRdsAdvanced, kRdsComplete, kRds2Title, kRds2Off,
     kDataSource, kByUsb, kByNetwork, kUsbNote, kUsbHint, kUsbLinked, kUsbSilent, kHealth, kHealthy,
     kPointProcessor, kPointCoder, kPointInput, kPointOutput, kPointBoth, kPointCoderIn, kListenTitle, kListenAllow, kVolume, kListenServerOff, kListenSignIn, kListenNothing, kListenPlaying, kListenStream, kListenAfterProc, kListenAfterCoder, kListenFailed, kListenPick, kListenNeedsNetwork,
+    kClockTitle, kClockZone, kClockAuto, kClockInternet, kClockServer, kClockUnsynced, kClockRefused,
     kCount
 };
 
@@ -404,6 +405,13 @@ inline constexpr Row kTexts[] = {
     {"The sound could not be played", "No se pudo reproducir el sonido", "Der Ton konnte nicht wiedergegeben werden", "Impossible de lire le son", "Impossibile riprodurre il suono", "音を再生できませんでした", "无法播放声音", "Não foi possível reproduzir o som"},
     {"Choose what to listen to", "Elige qué escuchar", "Wähle, was zu hören ist", "Choisissez quoi écouter", "Scegli cosa ascoltare", "聞く音を選んでください", "选择要监听的内容", "Escolha o que ouvir"},
     {"Listening needs the network: the USB cable carries no sound", "Para escuchar hace falta la red: el cable USB no lleva sonido", "Zum Mithören ist das Netzwerk nötig: das USB-Kabel überträgt keinen Ton", "L'écoute demande le réseau : le câble USB ne transporte pas le son", "Per ascoltare serve la rete: il cavo USB non porta il suono", "試聴にはネットワークが必要です。USBケーブルは音声を送りません", "监听需要网络：USB 数据线不传输声音", "Para ouvir é preciso a rede: o cabo USB não leva som"},
+    {"Clock", "Reloj", "Uhr", "Horloge", "Orologio", "時計", "时钟", "Relógio"},
+    {"Time zone", "Huso horario", "Zeitzone", "Fuseau horaire", "Fuso orario", "タイムゾーン", "时区", "Fuso horário"},
+    {"Zone of the computer", "Huso del equipo", "Zone des Rechners", "Fuseau de l'ordinateur", "Fuso del computer", "コンピューターのゾーン", "计算机的时区", "Fuso do computador"},
+    {"Internet time", "Hora de internet", "Internetzeit", "Heure d'internet", "Ora da internet", "インターネット時刻", "网络时间", "Hora da internet"},
+    {"Time server", "Servidor de hora", "Zeitserver", "Serveur de temps", "Server dell'ora", "時刻サーバー", "时间服务器", "Servidor de hora"},
+    {"Time not synchronised", "Hora sin sincronizar", "Zeit nicht synchronisiert", "Heure non synchronisée", "Ora non sincronizzata", "時刻が同期されていません", "时间未同步", "Hora não sincronizada"},
+    {"The change was not saved", "El cambio no se guardó", "Die Änderung wurde nicht gespeichert", "La modification n'a pas été enregistrée", "La modifica non è stata salvata", "変更は保存されませんでした", "更改未保存", "A alteração não foi guardada"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 

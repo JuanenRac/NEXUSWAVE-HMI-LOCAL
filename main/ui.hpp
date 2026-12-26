@@ -11,6 +11,7 @@
 
 #include "redundancy_api.hpp"
 #include "alerts_api.hpp"
+#include "clock_api.hpp"
 #include "edit_api.hpp"
 #include "listen.hpp"
 #include "lvgl.h"
@@ -89,6 +90,9 @@ struct State {
     Orders orders;
     SystemFigures system;
     processor::State processor;   // the audio processor of the server; a server without it leaves this not ok
+    clock::State clock;           // of the server
+    int clock_minute = -1;        // of the day, in the zone; -1: there is no time to show
+    std::shared_ptr<const std::vector<std::string>> zones;   // the time zones that can be chosen
     // the operator account: only its name and role reach the screen, never the password or the token
     Session session = Session::kSignedOut;
     std::string operator_name, operator_role;
@@ -127,11 +131,12 @@ struct Actions {
     std::function<void(bool)> watch_processor;   // the page of the audio processor is on the glass: its readings are wanted often
     std::function<void(const std::string& body)> change_processor;   // called only after two touches, by an account that may
     std::function<void(ListenPoint)> listen;   // kNone: stop
+    std::function<void(const std::string& body)> change_clock;   // the time zone or the internet time, as the JSON of what changes
 };
 
 // kLanguage to kAbout are the tabs of Settings; kMenu is the page of large tiles that reaches every other one.
-enum class Page { kStatus, kAudio, kMpx, kRds, kRdsEdit, kTransmitter, kPowerEdit, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout, kProcessor, kMenu };
-constexpr int kPageCount = static_cast<int>(Page::kMenu) + 1;
+enum class Page { kStatus, kAudio, kMpx, kRds, kRdsEdit, kTransmitter, kPowerEdit, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout, kProcessor, kMenu, kClock };
+constexpr int kPageCount = static_cast<int>(Page::kClock) + 1;
 
 // What a button that goes to a page carries in its user data: the number of the page and one. The button that lists every page carries kShowAllTag.
 constexpr std::uintptr_t kShowAllTag = 1000;
