@@ -65,6 +65,7 @@ struct State {
     bool has_cable = false;   // the firmware starts the cable network (CONFIG_NW_ETHERNET, off as shipped): only then is the cable offered
     Link link = Link::kNotSet;
     bool usb_up = false;          // the screen link program answers on the USB cable
+    bool usb_sound = false;       // and it carries sound
     bool server_healthy = false;  // the server answered its liveness check
     std::string server_version;
     Chain chain;

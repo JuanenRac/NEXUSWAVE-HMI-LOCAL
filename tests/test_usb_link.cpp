@@ -127,7 +127,38 @@ void cable_pulled_while_waiting() {
 
 }  // namespace
 
+void sound() {
+    CHECK(usb::from_base64("AQID") == std::string("\x01\x02\x03", 3));
+    CHECK(usb::from_base64("AQI=") == std::string("\x01\x02", 2));
+    CHECK(usb::from_base64("A?==").empty() && usb::from_base64("abc").empty());
+    Cable cable;
+    usb::Link link([&cable](const std::string& line) {
+        const std::lock_guard<std::mutex> hold(cable.lock);
+        cable.sent.push_back(line);
+        return true;
+    });
+    say(link, "{\"t\":\"ready\",\"v\":1}", 1);
+    CHECK(!link.offers_sound());
+    say(link, "{\"t\":\"ready\",\"v\":1,\"audio\":1}", 2);
+    CHECK(link.offers_sound());
+    CHECK(link.listen("coder", "Bearer t"));
+    const json::Value asked = cable.at(cable.count() - 1);
+    CHECK(asked.string_or("t", "") == "listen" && asked.string_or("point", "") == "coder");
+    const std::string id = std::to_string(asked.integer_or("id", 0, 0, 1000));
+    say(link, "{\"t\":\"audio\",\"id\":999,\"d\":\"AQID\"}", 3);
+    CHECK(link.take_sound().empty());   // of another request
+    say(link, "{\"t\":\"audio\",\"id\":" + id + ",\"d\":\"AQIDBA==\"}", 3);
+    CHECK(link.take_sound().size() == 4);
+    CHECK(link.sound_end().empty());
+    say(link, "{\"t\":\"audio_end\",\"id\":" + id + ",\"reason\":\"listen_off\"}", 4);
+    CHECK(link.sound_end() == "listen_off");
+    CHECK(link.listen("stream", "Bearer t"));
+    link.tick(4 + usb::kLostAfterMs + 1);
+    CHECK(link.sound_end() == "link_lost");
+}
+
 int main() {
+    sound();
     frames();
     hello_and_lost();
     request_and_answer();
