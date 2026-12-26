@@ -26,12 +26,12 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
   <img src="https://img.shields.io/badge/Version-0.0.9-1d4ed8.svg" alt="Version">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
+  <img src="https://img.shields.io/badge/Maturity-functional-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Ponto da situação:** versão 0.0.9. Por agora, há umas primeiras peças que funcionam, experimentadas apenas com testes automáticos num PC; as restantes funções descritas abaixo estão previstas. Nada foi experimentado em hardware real.
+**Em que ponto está:** versão 0.0.9. Em bancada, o firmware gravado num ecrã ESP32-P4 de 7 polegadas arranca e mostra as suas páginas. Não tem nenhum emissor nem nó ligado, por isso nenhum valor no ecrã vem de equipamento de rádio; o resto está testado com testes em PC e um simulador de ecrã.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não é um controlador crítico. Tem um primeiro firmware para uma placa ESP32-P4 de 7 polegadas: páginas do estado da cadeia de áudio, áudio, MPX, RDS, emissor, alarmes e histórico, e sistema; definições (oito idiomas, temas, Wi-Fi e cabo, servidor); e atualizações assinadas do GitHub ou de um pacote enviado para o ecrã, ambas desligadas por predefinição. As ações do operador (iniciar sessão, confirmar um alarme, identificar ou reiniciar um nó, arrancar ou parar uma emissão, cada uma com dois toques) estão desligadas até serem ativadas; sem elas o ecrã só lê. É experimentado com testes num PC, um simulador de ecrã e compilação; não foi executado na placa nem contra um emissor real. O ecrã pode também alterar os textos em direto do RDS de um nó e o horário de potência de um emissor; cada editor tem o seu próprio interruptor, ligado de origem, e precisa das ações do operador (desligadas de origem) e de uma conta de administrador ou técnico. O horário é uma simulação, como no NEXUSWAVE-SERVER, e nada chega a um nó; experimentado num PC com o simulador de ecrã e testes, não na placa.
+Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não é um controlador crítico. Tem um primeiro firmware para uma placa ESP32-P4 de 7 polegadas: páginas do estado da cadeia de áudio, áudio, MPX, RDS, emissor, alarmes e histórico, e sistema; definições (oito idiomas, temas, Wi-Fi e cabo, servidor); e atualizações assinadas do GitHub ou de um pacote enviado para o ecrã, ambas desligadas por predefinição. As ações do operador (iniciar sessão, confirmar um alarme, identificar ou reiniciar um nó, arrancar ou parar uma emissão, cada uma com dois toques) estão desligadas até serem ativadas; sem elas o ecrã só lê. É experimentado com testes num PC, um simulador de ecrã e compilação; não foi experimentado contra um emissor real. O ecrã pode também alterar os textos em direto do RDS de um nó e o horário de potência de um emissor; cada editor tem o seu próprio interruptor, ligado de origem, e precisa das ações do operador (desligadas de origem) e de uma conta de administrador ou técnico. O horário é uma simulação, como no NEXUSWAVE-SERVER, e nada chega a um nó; experimentado num PC com o simulador de ecrã e testes, não na placa.
 
 ## Capturas de ecrã
 
@@ -167,7 +167,7 @@ Um pequeno ecrã tátil junto do equipamento para ver o estado e operá-lo. Não
 |---|---|---|
 | Software | 🟠 | Escrito em parte: existem as primeiras peças; as restantes funções previstas não estão escritas. |
 | Testes | 🟠 | Testes automáticos num PC com dados inventados; sem equipamento real. |
-| Hardware | 🔴 | Nada correu em hardware real. |
+| Hardware | 🟠 | Visto em bancada: o firmware arranca no ecrã e mostra as suas páginas. Não há equipamento de rádio ligado. |
 | Documentação | 🟠 | Oito README e primeiras notas; crescerá com o código. |
 
 ## Âmbito previsto
@@ -203,7 +203,7 @@ python tools/nexuswave_project_tool.py build-test .
 
 ## Regras básicas
 
-- Nada aqui está validado em hardware real; os resultados vêm de documentos, testes ou simuladores.
+- Em hardware real, em bancada, só se viu o que o estado acima indica; o resto vem de documentos, testes ou simuladores.
 - As proteções críticas são físicas ou de um controlador independente; nenhuma função ou comando as anula e cada nó mantém autonomia local.
 - Na bancada, use carga fictícia ou nenhum andar de RF e cumpra a lei do seu país.
 
