@@ -1044,20 +1044,22 @@ void animate_meters() {
 }
 
 // The small L and R of the bar on top, on every page: the first node of the chain that reports its input, named.
-void header_meter(lv_obj_t* parent) {
-    if (g_state.link != Link::kOk) return;
+// Over the bars stands `caption`, or the name of the node without one. Says whether there was a meter to put there.
+bool header_meter(lv_obj_t* parent, const std::string& caption) {
+    if (g_state.link != Link::kOk) return false;
     for (const Node& node : g_state.chain.nodes) {
         if (!has_of(node.id).input) continue;
         constexpr int kWide = 100;   // a long node name ends in dots
         lv_obj_t* o = plain(parent);
         lv_obj_set_size(o, kWide, 48);
-        clipped(o, node.id, kSmall, theme().header_text, kWide);
+        clipped(o, caption.empty() ? node.id : caption, kSmall, theme().header_text, kWide);
         lv_obj_t* left = meter_bar(o, node.id, Channel::kLeft, false, kWide, 10)->bar;
         lv_obj_set_pos(left, 0, 25);
         lv_obj_t* right = meter_bar(o, node.id, Channel::kRight, false, kWide, 10)->bar;
         lv_obj_set_pos(right, 0, 37);
-        return;
+        return true;
     }
+    return false;
 }
 
 // The lying input and deviation meters of a node, for the cards that are not about the signal alone.
@@ -1200,21 +1202,21 @@ lv_obj_t* stage_block(lv_obj_t* parent, const char* sign, T name, Page to, int w
     lv_obj_delete(lv_obj_get_child(b, 0));
     lv_obj_t* icon = label(b, sign, kSmall, theme().accent);
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_48, 0);
-    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 6);
+    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 2);
     lv_obj_t* words = clipped(b, text(name), kSmall, theme().text, width - 16);
     lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(words, 8, 62);
+    lv_obj_set_pos(words, 5, 54);
     return b;
 }
 
 void stage_meter(lv_obj_t* block, const std::string& node, Channel channel, int width) {
     MeterView* view = meter_bar(block, node, channel, false, width - 24, 12);
     lv_obj_remove_flag(view->bar, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_pos(view->bar, 9, 91);
+    lv_obj_set_pos(view->bar, 9, 80);
     view->value = label(block, kDash, kSmall, theme().text);
     lv_obj_set_width(view->value, width - 16);
     lv_obj_set_style_text_align(view->value, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(view->value, 5, 104);
+    lv_obj_set_pos(view->value, 5, 94);
 }
 
 void chain_diagram(lv_obj_t* panel) {
@@ -1793,7 +1795,9 @@ void header(lv_obj_t* screen) {
     lv_obj_set_flex_align(right, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(right, 10, 0);
     lv_obj_align(right, LV_ALIGN_RIGHT_MID, -12, 0);
-    header_meter(right);
+    const bool signed_in = g_state.session == Session::kSignedIn;
+    // the name of who is signed in stands over the bars, so that both take the room of one
+    const bool named = header_meter(right, signed_in ? g_state.operator_name : std::string());
     if (live && g_state.alarms.ok && g_state.alarms.active_total > 0) {
         const std::uint32_t mark = severity_color(g_state.alarms.active.empty() ? Severity::kInfo : g_state.alarms.active.front().severity);
         // a bell and the count: it fits beside the longest words of the two marks on the left
@@ -1802,7 +1806,7 @@ void header(lv_obj_t* screen) {
         lv_obj_set_style_text_font(bell, &lv_font_montserrat_14, 0);
         lv_obj_move_to_index(bell, 1);
     }
-    if (g_state.session == Session::kSignedIn) {
+    if (signed_in && !named) {
         lv_obj_t* who = label(right, g_state.operator_name, kSmall, theme().header_text);
         lv_obj_update_layout(who);
         if (lv_obj_get_width(who) > 100) {
