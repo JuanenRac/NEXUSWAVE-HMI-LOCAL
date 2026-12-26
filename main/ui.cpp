@@ -1058,6 +1058,30 @@ void status_page(lv_obj_t* panel) {
 }
 
 // ---- audio, MPX, RDS ----
+// The two network paths of the nodes that report them; nothing is drawn when no node does.
+void network_card(lv_obj_t* panel) {
+    if (!g_state.network.ok || g_state.network.nodes.empty()) return;
+    bool down = false;
+    for (const NetworkNode& node : g_state.network.nodes) down = down || node.path_down;
+    lv_obj_t* o = card(panel, down ? theme().warning : theme().border);
+    card_line(o, text(T::kNetPaths), theme().text, kMedium);
+    if (down) card_line(o, text(T::kPathDown), theme().warning);
+    for (const NetworkNode& node : g_state.network.nodes) {
+        card_line(o, node.id + (node.simulated ? std::string("  ") + text(T::kSimulatedShort) : std::string()), theme().text);
+        lv_obj_t* readings = tiles(o);
+        const auto path = [&](T name, int state) {
+            if (state < 0) return;
+            tile(readings, text(name), text(state != 0 ? T::kPathUp : T::kPathSilent), 150, 74, kMedium, state != 0 ? theme().good : theme().warning);
+        };
+        path(T::kPathA, node.path_a);
+        path(T::kPathB, node.path_b);
+        if (node.missed_a >= 0) tile(readings, text(T::kMissedA), number("%.0f", node.missed_a), 232, 74);
+        if (node.missed_b >= 0) tile(readings, text(T::kMissedB), number("%.0f", node.missed_b), 232, 74);
+        if (node.gap_ms >= 0) tile(readings, text(T::kPathGap), number("%.1f", node.gap_ms), 270, 74);
+        if (node.has_sync) tile(readings, text(T::kSyncError), number("%+.0f", node.sync_us), 320, 74);
+    }
+}
+
 void audio_page(lv_obj_t* panel) {
     title(panel, T::kAudio);
     if (!chain_list(panel)) return;
@@ -1095,6 +1119,7 @@ void audio_page(lv_obj_t* panel) {
         tile(readings, text(T::kReordered), number("%.0f", node.reordered), 150, 74);
     }
     more_nodes(panel);
+    network_card(panel);
     graph_card(panel, Graph::kLevel);
 }
 
@@ -1284,6 +1309,14 @@ void warning_card(lv_obj_t* panel) {
 }
 
 // ---- alarms and history ----
+// The title of the alarms the server and the services raise by themselves; any other code is shown as it is.
+std::string alarm_name(const std::string& code) {
+    if (code == "report_attention") return text(T::kReportAttention);
+    if (code == "report_failed") return text(T::kReportFailed);
+    if (code == "network_path_down") return text(T::kPathDown);
+    return code;
+}
+
 void alarms_page(lv_obj_t* panel) {
     title(panel, T::kAlarms);
     if (!connected(panel)) return;
@@ -1307,7 +1340,7 @@ void alarms_page(lv_obj_t* panel) {
         lv_obj_t* head = head_row(o, 20);
         chip(head, text(severity_text(alarm.severity)), severity_color(alarm.severity), theme().text, theme().card);
         label(head, alarm.node_id, kSmall, theme().text);
-        label(head, alarm.code, kSmall, theme().text);
+        label(head, alarm_name(alarm.code), kSmall, theme().text);
         if (!alarm.message.empty()) card_line(o, alarm.message, theme().muted);
         if (alarm.acknowledged) {
             card_line(o, text(T::kAcknowledged), theme().muted);
@@ -1323,7 +1356,7 @@ void alarms_page(lv_obj_t* panel) {
     if (g_state.alarms.history.empty()) card_line(past_card, text(T::kNoHistory), theme().muted);
     for (const PastAlarm& past : g_state.alarms.history) {
         const T change = past.change == Change::kRaised ? T::kRaised : past.change == Change::kCleared ? T::kCleared : T::kAcknowledged;
-        card_line(past_card, utc(past.at_ms) + "   " + past.node_id + "   " + past.code + "   " + text(change),
+        card_line(past_card, utc(past.at_ms) + "   " + past.node_id + "   " + alarm_name(past.code) + "   " + text(change),
                   past.change == Change::kRaised ? severity_color(past.severity) : theme().muted);
     }
     if (g_state.alarms.history_total > g_state.alarms.history.size()) {

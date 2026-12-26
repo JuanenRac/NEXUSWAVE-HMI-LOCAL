@@ -64,6 +64,7 @@ struct State {
     // read from the server; each one says `ok` only when its last answer was understood
     NodeList nodes;
     Alarms alarms;
+    Network network;     // the two network paths of the nodes; a server without it leaves this not ok
     Alerts alerts;       // the emergency warnings and the switches of the server
     Orders orders;
     SystemFigures system;

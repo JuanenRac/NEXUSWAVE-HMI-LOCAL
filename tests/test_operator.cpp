@@ -20,6 +20,14 @@ static int g_failed = 0;
 int main() {
     using namespace nexuswave;
 
+    // a figure that is not reported is not a zero
+    const Network paths = parse_network("{\"path_alarm\":true,\"nodes\":[{\"node_id\":\"ip-mpx\",\"updated_ms\":1,\"simulated\":true,\"path_down\":true,"
+                                        "\"metrics\":{\"path_a_up\":1,\"path_b_up\":0,\"path_b_missed\":7,\"sync_error_us\":-12}}]}");
+    CHECK(paths.ok && paths.nodes.size() == 1);
+    CHECK(paths.nodes[0].path_down && paths.nodes[0].simulated && paths.nodes[0].path_a == 1 && paths.nodes[0].path_b == 0);
+    CHECK(paths.nodes[0].missed_a < 0 && paths.nodes[0].missed_b == 7 && paths.nodes[0].gap_ms < 0 && paths.nodes[0].has_sync && paths.nodes[0].sync_us == -12);
+    CHECK(!parse_network("{\"nodes\":[{\"node_id\":\"a\"}]}").ok && !parse_network("[]").ok);
+
     // two touches, apart in time, on the same order
     PendingOrder pending;
     CHECK(!pending.touch("a", 1000));

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Network paths on the audio page: which path brings packets, the packets each one missed, their difference and the playout time error, with a warning while a path is silent (from a server that offers them). Not tried with two real networks.
+- The alarms of the scheduled reports and of one network path down are named in the language of the screen.
 - Screen pictures of the README taken again from the current screen simulator (made-up data), with new ones of the live RDS editor and the emergency warning.
 
 ### Added

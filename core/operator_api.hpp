@@ -123,6 +123,60 @@ inline NodeList parse_nodes(std::string_view text) {
     return out;
 }
 
+// ---- network paths ----
+// GET /api/v1/network: the readings of the nodes that take their audio from the network. A figure that is not there does not apply: it is never read as zero.
+constexpr std::size_t kMaxNetworkShown = 8;
+
+struct NetworkNode {
+    std::string id;
+    bool simulated = false, path_down = false;
+    // below zero: the node does not report it
+    int path_a = -1, path_b = -1;
+    double missed_a = -1, missed_b = -1, gap_ms = -1;
+    bool has_sync = false;
+    double sync_us = 0;
+};
+
+struct Network {
+    bool ok = false;
+    std::vector<NetworkNode> nodes;
+};
+
+inline Network parse_network(std::string_view text) {
+    const std::string cut = cut_lists(text, kMaxNetworkShown);
+    json::Value root;
+    if (!json::parse(cut, root) || !root.is_object()) return {};
+    const json::Value* nodes = root.get("nodes");
+    if (nodes == nullptr || !nodes->is_array()) return {};
+    Network out;
+    for (const json::Value& item : nodes->items) {
+        const json::Value* metrics = item.get("metrics");
+        const json::Value* down = item.get("path_down");
+        const json::Value* simulated = item.get("simulated");
+        NetworkNode n;
+        n.id = item.string_or("node_id", "");
+        if (!valid_node_id(n.id) || metrics == nullptr || !metrics->is_object() || down == nullptr || !down->is_bool() || simulated == nullptr || !simulated->is_bool()) return {};
+        n.path_down = down->boolean;
+        n.simulated = simulated->boolean;
+        const auto figure = [&](const char* name, double& value) {
+            const json::Value* m = metrics->get(name);
+            if (m == nullptr || !m->is_number()) return false;
+            value = m->number;
+            return true;
+        };
+        double v = 0;
+        if (figure("path_a_up", v)) n.path_a = v != 0 ? 1 : 0;
+        if (figure("path_b_up", v)) n.path_b = v != 0 ? 1 : 0;
+        if (figure("path_a_missed", v) && v >= 0) n.missed_a = v;
+        if (figure("path_b_missed", v) && v >= 0) n.missed_b = v;
+        if (figure("path_differential_ms", v) && v >= 0) n.gap_ms = v;
+        n.has_sync = figure("sync_error_us", n.sync_us);
+        out.nodes.push_back(std::move(n));
+    }
+    out.ok = true;
+    return out;
+}
+
 // ---- alarms ----
 enum class Severity { kInfo, kWarning, kCritical };
 enum class Change { kRaised, kAcknowledged, kCleared };

@@ -37,6 +37,7 @@ enum class T : std::size_t {
     kHintNoNetwork, kHintSetServer, kHintNoAnswer, kHintRefused, kHintBad, kHintNoNodes, kLevelMinute, kDeviationMinute,
     kEditLive, kPowerPlan, kEditRdsSwitch, kEditPowerSwitch, kEditOff, kEditRole, kReading, kSendChanges, kDiscard, kUnsent, kSaved, kNotSaved, kChangedElsewhere, kNoAnswerSave, kLiveTexts, kTimetable, kPartNames, kPartRadiotext, kPartSources, kPartMessages, kPartSlots, kPartReplace, kPartClock, kPartFrequency, kAdd, kRemove, kEditEntry, kDone, kSecondsField, kTextField, kByTime, kByCount, kAmountField, kEveryField, kAlignLeft, kAlignCenter, kAlignRight, kSlotName, kFromClock, kToClock, kPriorityField, kDays, kDayMon, kDayTue, kDayWed, kDayThu, kDayFri, kDaySat, kDaySun, kByHand, kHour1, kHour4, kHour24, kRelease, kMaxWatts, kDefaultWatts, kRampField, kWatts, kDateFrom, kDateTo, kFrequencyField, kPowerSimNote, kRdsSendNote, kPowerNow, kRulingSlot, kDefaultContent, kComposedNow, kNoServerClock, kNotEditable, kBadText, kBadSeconds, kBadAmount, kBadTime, kBadDate, kBadName, kBadPriority, kAboveMax, kBadRamp, kBadFrequency,
     kWarnAlarm, kWarnTest, kWarnSince, kWarnLimit, kWarnNoLimit, kWarnUnconfirmed, kEndWarning, kWarnCard, kEwsSwitch, kTmcSwitch, kOperatorStart, kBannerSwitch, kWarnNote, kWarnAdmin,
+    kNetPaths, kPathA, kPathB, kPathUp, kPathSilent, kPathDown, kMissedA, kMissedB, kPathGap, kSyncError, kReportAttention, kReportFailed,
     kCount
 };
 
@@ -299,6 +300,18 @@ inline constexpr Row kTexts[] = {
     {"Warning banner on this screen", "Banda de aviso en esta pantalla", "Warnbalken auf diesem Bildschirm", "Bandeau d'alerte sur cet écran", "Banda di allerta su questo schermo", "この画面の警報表示", "本屏幕的警报横幅", "Faixa de aviso neste ecrã"},
     {"A warning is started from Studio, not from here. It ends by itself after 30 minutes unless its RDS settings say another limit (0: none). No receiver has been tried.", "Un aviso se inicia desde Studio, no desde aquí. Termina solo a los 30 minutos salvo que sus ajustes RDS digan otro límite (0: ninguno). No se ha probado ningún receptor.", "Eine Warnung wird in Studio gestartet, nicht hier. Sie endet nach 30 Minuten von selbst, sofern die RDS-Einstellungen kein anderes Limit nennen (0: keines). Kein Empfänger getestet.", "Une alerte se lance depuis Studio, pas d'ici. Elle s'arrête seule après 30 minutes, sauf autre limite dans ses réglages RDS (0 : aucune). Aucun récepteur essayé.", "Un'allerta si avvia da Studio, non da qui. Termina da sola dopo 30 minuti, salvo un altro limite nelle impostazioni RDS (0: nessuno). Nessun ricevitore provato.", "警報は Studio から開始します。RDS設定で別の制限がなければ30分で自動的に終了します（0は無制限）。受信機での確認はしていません。", "警报在 Studio 中发起，不在此处。30 分钟后自动结束，除非 RDS 设置另有时限（0 为不限）。未用任何接收机测试。", "Um aviso é iniciado no Studio, não aqui. Termina sozinho ao fim de 30 minutos, salvo outro limite nas definições RDS (0: nenhum). Nenhum recetor foi testado."},
     {"Only an administrator changes these switches.", "Solo un administrador cambia estos interruptores.", "Nur ein Administrator ändert diese Schalter.", "Seul un administrateur modifie ces interrupteurs.", "Solo un amministratore cambia questi interruttori.", "この設定は管理者だけが変更できます。", "只有管理员可更改这些开关。", "Só um administrador altera estes interruptores."},
+    {"Network paths", "Caminos de red", "Netzwerkpfade", "Chemins réseau", "Percorsi di rete", "ネットワーク経路", "网络路径", "Caminhos de rede"},
+    {"Path A", "Camino A", "Pfad A", "Chemin A", "Percorso A", "経路A", "路径A", "Caminho A"},
+    {"Path B", "Camino B", "Pfad B", "Chemin B", "Percorso B", "経路B", "路径B", "Caminho B"},
+    {"receiving", "recibe", "empfängt", "reçoit", "riceve", "受信中", "正在接收", "a receber"},
+    {"silent", "callado", "stumm", "muet", "muto", "無通信", "无数据", "sem dados"},
+    {"One network path is down", "Un camino de red caído", "Ein Netzwerkpfad ist ausgefallen", "Un chemin réseau est coupé", "Un percorso di rete è caduto", "ネットワーク経路の片方が断", "一条网络路径中断", "Um caminho de rede caiu"},
+    {"Packets missed on A", "Paquetes perdidos en A", "Fehlende Pakete auf A", "Paquets manquants sur A", "Pacchetti mancati su A", "Aで欠落したパケット", "路径A丢失的包", "Pacotes em falta em A"},
+    {"Packets missed on B", "Paquetes perdidos en B", "Fehlende Pakete auf B", "Paquets manquants sur B", "Pacchetti mancati su B", "Bで欠落したパケット", "路径B丢失的包", "Pacotes em falta em B"},
+    {"Difference between paths (ms)", "Diferencia entre caminos (ms)", "Differenz zwischen den Pfaden (ms)", "Écart entre les chemins (ms)", "Differenza tra i percorsi (ms)", "経路間の差（ms）", "路径间差值（ms）", "Diferença entre caminhos (ms)"},
+    {"Playout time error (µs)", "Error del tiempo de reproducción (µs)", "Abweichung der Wiedergabezeit (µs)", "Erreur de l'instant de restitution (µs)", "Errore del tempo di riproduzione (µs)", "再生時刻の誤差（µs）", "播放时间误差（µs）", "Erro do tempo de reprodução (µs)"},
+    {"Report needs attention", "Informe que pide atención", "Bericht braucht Aufmerksamkeit", "Rapport à examiner", "Rapporto da controllare", "レポートに要確認項目", "报告需要关注", "Relatório requer atenção"},
+    {"Report not written", "Informe no escrito", "Bericht nicht geschrieben", "Rapport non écrit", "Rapporto non scritto", "レポート作成失敗", "报告生成失败", "Relatório não escrito"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 

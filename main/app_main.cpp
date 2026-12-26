@@ -388,6 +388,7 @@ void server_task(void*) {
         // the rest of what the pages show; an answer that fails or is not understood shows as no data
         NodeList nodes;
         Alarms alarms;
+        Network network;
         Orders orders;
         SystemFigures figures;
         std::string token, role;
@@ -401,6 +402,8 @@ void server_task(void*) {
             if (node_answer.status == 200) nodes = parse_nodes(node_answer.body);
             const Answer alarm_answer = get(server_url(settings, "/api/v1/alarms"), reader, kMaxListBytes);
             if (alarm_answer.status == 200) alarms = parse_alarms(alarm_answer.body);
+            const Answer network_answer = get(server_url(settings, "/api/v1/network"), reader, kMaxListBytes);
+            if (network_answer.status == 200) network = parse_network(network_answer.body);
             const Answer alert_answer = get(server_url(settings, "/api/v1/rds-alerts"), reader, kMaxListBytes);
             if (alert_answer.status == 200) alerts = parse_alerts(alert_answer.body);
             if (alert_answer.status == 404) alerts = Alerts{};   // a server without these functions
@@ -424,6 +427,7 @@ void server_task(void*) {
             s.link = link;
             s.nodes = nodes;
             s.alarms = alarms;
+            s.network = network;
             s.alerts = link == ui::Link::kOk ? alerts : Alerts{};
             // a session that ended while these were being read gets none of them back
             const bool same = !token.empty() && g_token == token;
