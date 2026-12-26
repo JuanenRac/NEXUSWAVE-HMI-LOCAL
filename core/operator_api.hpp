@@ -268,6 +268,8 @@ inline bool is_switch(OrderKind kind) { return kind == OrderKind::kSwitchEws || 
 // The switches of the server are changed with PUT; every other order with POST.
 inline bool order_uses_put(OrderKind kind) { return is_switch(kind); }
 
+inline std::string frequency_code(std::string_view typed);
+
 inline bool valid_order(const Order& o) {
     if (o.kind == OrderKind::kFrequency) return valid_node_id(o.node_id) && !o.code.empty() && frequency_code(o.code) == o.code;
     if (is_switch(o.kind)) return o.node_id.empty() && (o.code == "on" || o.code == "off");
