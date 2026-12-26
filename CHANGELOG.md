@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Screen: the save buttons are drawn as their sign alone; holding one shows its words and saves nothing. Restart, install and end of a warning carry a sign beside their words and keep their second touch. Eight languages. Simulator only; not tried on a display.
 - The cable network of the display is off as shipped (`CONFIG_NW_ETHERNET`): the screen built into the equipment does not use its socket and no longer offers the network cable; it reaches the server over Wi-Fi. The code stays for a panel of its own on the network.
 - Settings on the microSD card of the display: a section at the end of the theme page writes them to `nexuswave-settings.json` and reads them back. The card and the passwords are both off from the factory. Without the passwords the file holds no secret; with them, the Wi-Fi password and the read token are encrypted with a passphrase typed each time (PBKDF2-HMAC-SHA256 and ChaCha20-Poly1305). The operator account is never written. A file that is damaged, of another version or of another kind of equipment changes nothing; a good one is shown change by change and applied only after a confirmation. A file can close something, never open it. Eight languages. Host tests and simulator pictures only; not tried on a display or with a card.
 - The RDS pages have a profile chosen on the screen: basic, intermediate, advanced, complete and rds2; a lower one shows less and rds2 adds the RDS2 part, which says that no node takes it yet. It grants and switches nothing; kept with the settings, eight languages.
