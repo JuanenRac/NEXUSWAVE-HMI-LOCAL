@@ -467,47 +467,6 @@ processor::State read_processor(const Settings& settings) {
     return answer.status == 200 && !answer.cut ? processor::parse(answer.body) : processor::State{};
 }
 
-// Called only after the two touches of the screen.
-void change_processor(const std::string& body) {
-    const auto may = [](const ui::State& s) {
-        return s.settings.operator_actions && s.session == ui::Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == ui::Link::kOk &&
-               s.processor.available && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
-    };
-    bool allowed = false;
-    change([&](ui::State& s) {
-        allowed = may(s);
-        s.notice = ui::Notice::kNone;
-    });
-    if (!allowed) return;
-    const std::uint64_t touched = now_ms();
-    const bool queued = post([body, touched, may] {
-        std::string token, server;
-        change([&](ui::State& s) {
-            if (!may(s)) return;
-            token = g_token;
-            server = g_token_server;
-        });
-        if (token.empty() || now_ms() - touched > kOrderTooOldMs) return notice(ui::Notice::kRefused, "not_sent");
-        const Answer answer = request(server + processor::kPath, "Bearer " + token, &body, json::kMaxText, HTTP_METHOD_PUT);
-        if (answer.status == 200) {
-            const processor::State after = processor::parse(answer.body);
-            change([&](ui::State& s) {
-                if (after.ok) s.processor = after;
-            });
-            return notice(ui::Notice::kSent, "");
-        }
-        if (answer.status == 401) {
-            change([&](ui::State& s) {
-                if (g_token == token) forget_session(s);
-            });
-        }
-        const std::string word = parse_error(answer.body);
-        // no answer does not say that nothing happened
-        notice(ui::Notice::kRefused, answer.status == 0 ? "no_answer" : word.empty() ? std::to_string(answer.status) : word);
-    });
-    if (!queued) notice(ui::Notice::kRefused, "not_sent");
-}
-
 void server_task(void*) {
     ChainStatus status(0, {});
     Chain last;
@@ -718,6 +677,47 @@ void give_order(const Order& order) {
         const Answer answer = request(server + order_path(order), "Bearer " + token, &sent_body, json::kMaxText,
                                       order_uses_put(order.kind) ? HTTP_METHOD_PUT : HTTP_METHOD_POST);
         if (answer.status == 200 || answer.status == 202) return notice(ui::Notice::kSent, "");
+        if (answer.status == 401) {
+            change([&](ui::State& s) {
+                if (g_token == token) forget_session(s);
+            });
+        }
+        const std::string word = parse_error(answer.body);
+        // no answer does not say that nothing happened
+        notice(ui::Notice::kRefused, answer.status == 0 ? "no_answer" : word.empty() ? std::to_string(answer.status) : word);
+    });
+    if (!queued) notice(ui::Notice::kRefused, "not_sent");
+}
+
+// Called only after the two touches of the screen.
+void change_processor(const std::string& body) {
+    const auto may = [](const ui::State& s) {
+        return s.settings.operator_actions && s.session == ui::Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == ui::Link::kOk &&
+               s.processor.available && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
+    };
+    bool allowed = false;
+    change([&](ui::State& s) {
+        allowed = may(s);
+        s.notice = ui::Notice::kNone;
+    });
+    if (!allowed) return;
+    const std::uint64_t touched = now_ms();
+    const bool queued = post([body, touched, may] {
+        std::string token, server;
+        change([&](ui::State& s) {
+            if (!may(s)) return;
+            token = g_token;
+            server = g_token_server;
+        });
+        if (token.empty() || now_ms() - touched > kOrderTooOldMs) return notice(ui::Notice::kRefused, "not_sent");
+        const Answer answer = request(server + processor::kPath, "Bearer " + token, &body, json::kMaxText, HTTP_METHOD_PUT);
+        if (answer.status == 200) {
+            const processor::State after = processor::parse(answer.body);
+            change([&](ui::State& s) {
+                if (after.ok) s.processor = after;
+            });
+            return notice(ui::Notice::kSent, "");
+        }
         if (answer.status == 401) {
             change([&](ui::State& s) {
                 if (g_token == token) forget_session(s);

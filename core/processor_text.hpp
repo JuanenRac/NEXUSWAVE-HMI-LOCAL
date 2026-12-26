@@ -11,7 +11,7 @@ namespace nexuswave {
 enum class P : std::size_t {
     kTitle, kNone, kOff, kBypassed, kProcessing, kStageOff, kPowerOn, kPowerOff, kBypassOn, kBypassOff,
     kInput, kOutput, kLevels, kReduction, kAgc, kLow, kMid, kHigh, kLimiter, kMultiband, kTruePeak,
-    kSpectrum, kPreset, kPresets, kCustom, kStages, kLoudness, kShortTerm, kNoNode, kNeedRole,
+    kSpectrum, kPreset, kPresets, kCustom, kStages, kLoudness, kShortTerm, kNoNode, kNeedRole, kMenu,
     kCount
 };
 
@@ -46,6 +46,7 @@ inline constexpr Row kProcessorTexts[] = {
     {"Short term", "Corto plazo", "Kurzzeit", "Court terme", "Breve termine", "短期", "短期", "Curto prazo"},
     {"The server keeps these settings; no node applies them yet.", "El servidor guarda estos ajustes; todavía ningún nodo los aplica.", "Der Server speichert diese Werte; noch wendet kein Knoten sie an.", "Le serveur conserve ces réglages ; aucun nœud ne les applique encore.", "Il server conserva queste impostazioni; nessun nodo le applica ancora.", "設定はサーバーに保存されます。適用するノードはまだありません。", "设置保存在服务器上；目前还没有节点应用它们。", "O servidor guarda estes ajustes; ainda nenhum nó os aplica."},
     {"Changes need an administrator or technician account", "Los cambios necesitan una cuenta de administrador o técnico", "Änderungen benötigen ein Administrator- oder Technikerkonto", "Les changements exigent un compte administrateur ou technicien", "Le modifiche richiedono un account amministratore o tecnico", "変更には管理者か技術者のアカウントが必要です", "修改需要管理员或技术员账户", "As alterações exigem uma conta de administrador ou técnico"},
+    {"Processor", "Procesador", "Prozessor", "Processeur", "Processore", "プロセッサー", "处理器", "Processador"},
 };
 static_assert(sizeof(kProcessorTexts) / sizeof(kProcessorTexts[0]) == static_cast<std::size_t>(P::kCount), "one row for each key, in the order of the enum");
 

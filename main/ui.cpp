@@ -447,7 +447,8 @@ lv_obj_t* chip(lv_obj_t* parent, const std::string& words, std::uint32_t mark, s
 // Whether anything of what the server says is simulated. It is said once, in the top right corner of every page.
 bool made_up_data() {
     if (g_state.link != Link::kOk) return false;
-    bool made_up = g_made_up_meters || (g_state.chain.ok && g_state.chain.simulated) || (g_state.redundancy.ok && g_state.redundancy.simulated);
+    bool made_up = g_made_up_meters || (g_state.chain.ok && g_state.chain.simulated) || (g_state.redundancy.ok && g_state.redundancy.simulated) ||
+                   (g_state.processor.ok && g_state.processor.simulated);
     for (const NetworkNode& node : g_state.network.nodes) made_up = made_up || node.simulated;
     for (const Warning& warning : g_state.alerts.active) made_up = made_up || warning.simulated;
     for (const Alarm& alarm : g_state.alarms.active) {
@@ -2233,7 +2234,7 @@ void menu(lv_obj_t* screen) {
         const bool here = entry == Menu::kEquipment ? equipment_page(g_page)
                           : g_page == page || (page == Page::kRds && g_page == Page::kRdsEdit) || (page == Page::kTransmitter && g_page == Page::kPowerEdit);
         if (!shown(entry) && !here) continue;
-        std::string words = entry == Menu::kProcessor ? ptext(P::kTitle) : text(name_of_entry(entry));
+        std::string words = entry == Menu::kProcessor ? ptext(P::kMenu) : text(name_of_entry(entry));
         if (entry == Menu::kAlarms && g_state.link == Link::kOk && g_state.alarms.ok && g_state.alarms.active_total > 0) {
             words += "  (" + std::to_string(g_state.alarms.active_total) + ")";
         }
@@ -2299,7 +2300,7 @@ void menu_page(lv_obj_t* panel) {
         }
         if (page == Page::kNetwork) figure = !g_state.cable_address.empty() ? g_state.cable_address : g_state.wifi_address;
         if (page == Page::kUpdates || page == Page::kAbout) figure = g_state.version;
-        goes_to(launch_tile(grid, t.sign, page == Page::kProcessor ? ptext(P::kTitle) : text(t.name), figure, edge, [page] { show(page); }), page);
+        goes_to(launch_tile(grid, t.sign, page == Page::kProcessor ? ptext(P::kMenu) : text(t.name), figure, edge, [page] { show(page); }), page);
     }
     if (g_state.settings.show_all_menu || hides_something(activity())) {
         const bool all = g_state.settings.show_all_menu;

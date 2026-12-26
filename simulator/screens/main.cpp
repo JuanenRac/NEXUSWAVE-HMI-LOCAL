@@ -146,6 +146,21 @@ void picture(const std::string& directory, const std::string& name) {
     std::fclose(file);
 }
 
+// Made-up answer of the audio processor, in the shape of the server.
+processor::State made_up_processor(bool enabled, bool bypass) {
+    const std::string on = enabled ? "true" : "false", by = bypass ? "true" : "false", acting = enabled && !bypass ? "true" : "false";
+    std::string spectrum;
+    for (int i = 0; i < 24; ++i) spectrum += (i > 0 ? "," : "") + std::to_string(-14 - i - (i % 3) * 4);
+    return processor::parse("{\"available\":true,\"simulated\":true,\"enabled\":" + on + ",\"bypass\":" + by + ",\"processing\":" + acting +
+        ",\"preset\":\"music\",\"settings\":{\"agc\":true,\"multiband\":true,\"limiter\":true,\"true_peak\":false},"
+        "\"presets\":[{\"name\":\"safe\"},{\"name\":\"speech\"},{\"name\":\"music\"}],"
+        "\"meters\":{\"input\":{\"left\":{\"peak_dbfs\":-9.0,\"rms_dbfs\":-19.0},\"right\":{\"peak_dbfs\":-7.5,\"rms_dbfs\":-18.0}},"
+        "\"output\":{\"left\":{\"peak_dbfs\":-1.0,\"rms_dbfs\":-11.0},\"right\":{\"peak_dbfs\":-0.8,\"rms_dbfs\":-10.5}},"
+        "\"agc_gain_db\":3.5,\"band_reduction_db\":[4.0,2.5,1.0],\"limiter_reduction_db\":1.8,"
+        "\"lufs\":{\"momentary\":-10.2,\"short_term\":-10.8},\"mpx\":{\"deviation_khz\":68.0,\"pilot_percent\":9.0,\"rds_percent\":2.6},"
+        "\"spectrum_db\":[" + spectrum + "]}}");
+}
+
 ui::State made_up() {
     ui::State s;
     s.version = "0.0.0";
@@ -182,6 +197,7 @@ ui::State made_up() {
     s.redundancy.simulated = true;
     s.redundancy.chains = {{"fm-1", false, false, {}, {{false, "ok", true, {}}, {true, "degraded", true, {"low_level"}}}}};
     s.redundancy.total = 1;
+    s.processor = made_up_processor(true, false);
     return s;
 }
 
@@ -230,21 +246,6 @@ void check_meters() {
     wait_ms(kMeterStaleMs + 1000);
     run();
     expect(ui::redraws() == drawn, "stale meter readings drew the page again");
-}
-
-// Made-up answer of the audio processor, in the shape of the server.
-processor::State made_up_processor(bool enabled, bool bypass) {
-    const std::string on = enabled ? "true" : "false", by = bypass ? "true" : "false", acting = enabled && !bypass ? "true" : "false";
-    std::string spectrum;
-    for (int i = 0; i < 24; ++i) spectrum += (i > 0 ? "," : "") + std::to_string(-14 - i - (i % 3) * 4);
-    return processor::parse("{\"available\":true,\"simulated\":true,\"enabled\":" + on + ",\"bypass\":" + by + ",\"processing\":" + acting +
-        ",\"preset\":\"music\",\"settings\":{\"agc\":true,\"multiband\":true,\"limiter\":true,\"true_peak\":false},"
-        "\"presets\":[{\"name\":\"safe\"},{\"name\":\"speech\"},{\"name\":\"music\"}],"
-        "\"meters\":{\"input\":{\"left\":{\"peak_dbfs\":-9.0,\"rms_dbfs\":-19.0},\"right\":{\"peak_dbfs\":-7.5,\"rms_dbfs\":-18.0}},"
-        "\"output\":{\"left\":{\"peak_dbfs\":-1.0,\"rms_dbfs\":-11.0},\"right\":{\"peak_dbfs\":-0.8,\"rms_dbfs\":-10.5}},"
-        "\"agc_gain_db\":3.5,\"band_reduction_db\":[4.0,2.5,1.0],\"limiter_reduction_db\":1.8,"
-        "\"lufs\":{\"momentary\":-10.2,\"short_term\":-10.8},\"mpx\":{\"deviation_khz\":68.0,\"pilot_percent\":9.0,\"rds_percent\":2.6},"
-        "\"spectrum_db\":[" + spectrum + "]}}");
 }
 
 // The same, with the operator actions on and an operator signed in.
@@ -446,6 +447,7 @@ void check_simulated_mark() {
     measured.chain.simulated = false;
     measured.redundancy.simulated = false;
     measured.alarms = Alarms{};
+    measured.processor.simulated = false;
     ui::create(measured, {});
     for (int page = 0; page < ui::kPageCount; ++page) {
         ui::show(static_cast<ui::Page>(page));
@@ -681,7 +683,6 @@ void check_processor() {
     ui::Actions actions;
     actions.change_processor = [](const std::string&) { ++sent; };
     ui::State state = made_up();
-    state.processor = made_up_processor(true, false);
     expect(state.processor.ok && state.processor.processing, "the made-up processor is not understood");
     ui::create(state, actions);
     ui::show(ui::Page::kProcessor);
@@ -740,7 +741,6 @@ int main(int argc, char** argv) {
     check_processor();
     lv_obj_clean(lv_screen_active());
     ui::State state = made_up();
-    state.processor = made_up_processor(true, false);
     ui::create(state, {});
     g_feed_meters = true;
     feed_minute();
