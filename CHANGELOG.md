@@ -6,6 +6,9 @@
 - Settings on the microSD card of the display: a section at the end of the theme page writes them to `nexuswave-settings.json` and reads them back. The card and the passwords are both off from the factory. Without the passwords the file holds no secret; with them, the Wi-Fi password and the read token are encrypted with a passphrase typed each time (PBKDF2-HMAC-SHA256 and ChaCha20-Poly1305). The operator account is never written. A file that is damaged, of another version or of another kind of equipment changes nothing; a good one is shown change by change and applied only after a confirmation. A file can close something, never open it. Eight languages. Host tests and simulator pictures only; not tried on a display or with a card.
 - The RDS pages have a profile chosen on the screen: basic, intermediate, advanced, complete and rds2; a lower one shows less and rds2 adds the RDS2 part, which says that no node takes it yet. It grants and switches nothing; kept with the settings, eight languages.
 - The start screen stays at least 3 s, however quick the start is.
+
+## [0.0.9] - Animated splash, visual pages and a shorter side menu
+
 - The screen asks the server for the alarms in its own language (`?lang=`), so the messages the server knows come in it; the Japanese and Chinese fonts hold the glyphs of those sentences.
 - Shared project tool: `ctest` runs with `--no-tests=error`, and the changelog is no longer merged with `merge=union`.
 - The firmware build reads the built program and fails when the stack a task needs comes close to the stack it has.
