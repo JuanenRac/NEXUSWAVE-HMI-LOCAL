@@ -15,6 +15,7 @@
 #include "lvgl.h"
 #include "meters.hpp"
 #include "operator_api.hpp"
+#include "processor_api.hpp"
 #include "server_api.hpp"
 #include "screen_text.hpp"
 #include "settings.hpp"
@@ -61,6 +62,8 @@ struct State {
     std::string cable_address, wifi_address;   // "" while there is none
     bool has_cable = false;   // the firmware starts the cable network (CONFIG_NW_ETHERNET, off as shipped): only then is the cable offered
     Link link = Link::kNotSet;
+    bool usb_up = false;          // the screen link program answers on the USB cable
+    bool server_healthy = false;  // the server answered its liveness check
     std::string server_version;
     Chain chain;
     StageView node_views[kMaxShownNodes] = {};
@@ -84,6 +87,7 @@ struct State {
     Redundancy redundancy;   // the main and backup chains; a server without them leaves this not ok
     Orders orders;
     SystemFigures system;
+    processor::State processor;   // the audio processor of the server; a server without it leaves this not ok
     // the operator account: only its name and role reach the screen, never the password or the token
     Session session = Session::kSignedOut;
     std::string operator_name, operator_role;
@@ -117,10 +121,12 @@ struct Actions {
     std::function<void(const std::string& passphrase)> card_import;   // reads the file and shows what it would change
     std::function<void()> card_apply;    // what the preview showed
     std::function<void()> card_cancel;   // drops the preview and what was said
+    std::function<void(bool)> watch_processor;   // the page of the audio processor is on the glass: its readings are wanted often
+    std::function<void(const std::string& body)> change_processor;   // called only after two touches, by an account that may
 };
 
 // kLanguage to kAbout are the tabs of Settings; kMenu is the page of large tiles that reaches every other one.
-enum class Page { kStatus, kAudio, kMpx, kRds, kRdsEdit, kTransmitter, kPowerEdit, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout, kMenu };
+enum class Page { kStatus, kAudio, kMpx, kRds, kRdsEdit, kTransmitter, kPowerEdit, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout, kProcessor, kMenu };
 constexpr int kPageCount = static_cast<int>(Page::kMenu) + 1;
 
 // What a button that goes to a page carries in its user data: the number of the page and one. The button that lists every page carries kShowAllTag.
@@ -150,5 +156,7 @@ void choose_node(const std::string& id);
 void open_editor(const std::string& list, int entry, int slot);
 // One touch on the button of an order, as the screen does it; the simulator uses it to check the confirmation.
 void touch_order(const Order& order);
+// The same for a change of the audio processor: the body that would be sent.
+void touch_processor(const std::string& body);
 
 }  // namespace nexuswave::ui

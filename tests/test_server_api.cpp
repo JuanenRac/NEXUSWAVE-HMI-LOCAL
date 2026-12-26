@@ -17,7 +17,17 @@ static int g_failed = 0;
 int main() {
     using namespace nexuswave;
     Settings s;
+    // as shipped the data travel over the USB cable: no address and no token of the screen
+    CHECK(s.use_usb && server_url(s, "/api/v1/chain") == "usb:///api/v1/chain" && authorization(s).empty());
+    s.read_token = "abcdefghijklmnopqrstuvwxyz";
+    CHECK(authorization(s).empty());
+    s.read_token.clear();
+    s.use_usb = false;
     CHECK(server_url(s, "/api/v1/chain").empty() && authorization(s).empty());
+    // a stored record from before the choice keeps the network when it names a server
+    CHECK(!settings_from_json("{\"server_host\":\"192.0.2.10\"}").use_usb);
+    CHECK(settings_from_json("{}").use_usb);
+    CHECK(!settings_from_json(settings_to_json(s)).use_usb);
     s.server_host = "192.0.2.10";
     CHECK(server_url(s, "/api/v1/chain") == "http://192.0.2.10:18190/api/v1/chain");
     s.server_host = "evil.example/path";

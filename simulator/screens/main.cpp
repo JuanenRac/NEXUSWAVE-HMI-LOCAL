@@ -146,6 +146,21 @@ void picture(const std::string& directory, const std::string& name) {
     std::fclose(file);
 }
 
+// Made-up answer of the audio processor, in the shape of the server.
+processor::State made_up_processor(bool enabled, bool bypass) {
+    const std::string on = enabled ? "true" : "false", by = bypass ? "true" : "false", acting = enabled && !bypass ? "true" : "false";
+    std::string spectrum;
+    for (int i = 0; i < 24; ++i) spectrum += (i > 0 ? "," : "") + std::to_string(-14 - i - (i % 3) * 4);
+    return processor::parse("{\"available\":true,\"simulated\":true,\"enabled\":" + on + ",\"bypass\":" + by + ",\"processing\":" + acting +
+        ",\"preset\":\"music\",\"settings\":{\"agc\":true,\"multiband\":true,\"limiter\":true,\"true_peak\":false},"
+        "\"presets\":[{\"name\":\"safe\"},{\"name\":\"speech\"},{\"name\":\"music\"}],"
+        "\"meters\":{\"input\":{\"left\":{\"peak_dbfs\":-9.0,\"rms_dbfs\":-19.0},\"right\":{\"peak_dbfs\":-7.5,\"rms_dbfs\":-18.0}},"
+        "\"output\":{\"left\":{\"peak_dbfs\":-1.0,\"rms_dbfs\":-11.0},\"right\":{\"peak_dbfs\":-0.8,\"rms_dbfs\":-10.5}},"
+        "\"agc_gain_db\":3.5,\"band_reduction_db\":[4.0,2.5,1.0],\"limiter_reduction_db\":1.8,"
+        "\"lufs\":{\"momentary\":-10.2,\"short_term\":-10.8},\"mpx\":{\"deviation_khz\":68.0,\"pilot_percent\":9.0,\"rds_percent\":2.6},"
+        "\"spectrum_db\":[" + spectrum + "]}}");
+}
+
 ui::State made_up() {
     ui::State s;
     s.version = "0.0.0";
@@ -154,6 +169,7 @@ ui::State made_up() {
     s.cable_address = "192.0.2.20";
     s.link = ui::Link::kOk;
     s.server_version = "0.0.0";
+    s.settings.use_usb = false;
     s.settings.server_host = "nexuswave.local";
     s.chain.ok = true;
     s.chain.simulated = true;
@@ -182,6 +198,7 @@ ui::State made_up() {
     s.redundancy.simulated = true;
     s.redundancy.chains = {{"fm-1", false, false, {}, {{false, "ok", true, {}}, {true, "degraded", true, {"low_level"}}}}};
     s.redundancy.total = 1;
+    s.processor = made_up_processor(true, false);
     return s;
 }
 
@@ -344,11 +361,15 @@ std::set<int> walk() {
             if (target.first == ui::kShowAllTag) continue;
             const int to = static_cast<int>(target.first) - 1;
             if (seen.count(to) != 0) continue;
+            bool touched = false;
             for (const auto& again : targets_of(from)) {
                 if (again.first != target.first) continue;
                 lv_obj_send_event(again.second, LV_EVENT_CLICKED, nullptr);
+                touched = true;
                 break;
             }
+            // the equipment entry of the menu goes to the page looked at last, so its target may have changed since it was listed
+            if (!touched) continue;
             run();
             expect(static_cast<int>(ui::current_page()) == to, "a button did not go where it says");
             seen.insert(to);
@@ -431,6 +452,7 @@ void check_simulated_mark() {
     measured.chain.simulated = false;
     measured.redundancy.simulated = false;
     measured.alarms = Alarms{};
+    measured.processor.simulated = false;
     ui::create(measured, {});
     for (int page = 0; page < ui::kPageCount; ++page) {
         ui::show(static_cast<ui::Page>(page));
@@ -660,6 +682,43 @@ void draw_editing(const std::string& directory, const std::string& prefix, const
     ui::update(state);
 }
 
+// No change of the processor leaves without permission, nor with one touch.
+void check_processor() {
+    static int sent = 0;
+    ui::Actions actions;
+    actions.change_processor = [](const std::string&) { ++sent; };
+    ui::State state = made_up();
+    expect(state.processor.ok && state.processor.processing, "the made-up processor is not understood");
+    ui::create(state, actions);
+    ui::show(ui::Page::kProcessor);
+    const std::string body = processor::switch_body("enabled", false);
+    ui::State observer = signed_in(state);
+    observer.operator_role = "operator";
+    for (const ui::State& closed : {state, observer}) {
+        ui::update(closed);
+        ui::touch_processor(body);
+        wait_ms(600);
+        ui::touch_processor(body);
+        run();
+    }
+    expect(sent == 0, "a change of the processor left without permission");
+    ui::update(signed_in(state));
+    ui::touch_processor(body);
+    run();
+    expect(sent == 0, "one touch changed the processor");
+    wait_ms(600);
+    ui::touch_processor(body);
+    expect(sent == 1, "two touches did not change the processor");
+    run();
+    const std::uint32_t drawn = ui::redraws();
+    ui::State moved = signed_in(state);
+    moved.processor.meters.input_left = {-4.0, -14.0};
+    ui::update(moved);
+    ui::update(moved);
+    run();
+    expect(ui::redraws() <= drawn + 1, "a reading of the processor drew the page again");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -684,12 +743,14 @@ int main(int argc, char** argv) {
     lv_obj_clean(lv_screen_active());
     check_simulated_mark();
     lv_obj_clean(lv_screen_active());
+    check_processor();
+    lv_obj_clean(lv_screen_active());
     ui::State state = made_up();
     ui::create(state, {});
     g_feed_meters = true;
     feed_minute();
     const struct { ui::Page page; const char* name; } pages[] = {
-        {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
+        {ui::Page::kStatus, "status"}, {ui::Page::kAudio, "audio"}, {ui::Page::kProcessor, "processor"}, {ui::Page::kMpx, "mpx"}, {ui::Page::kRds, "rds"}, {ui::Page::kTransmitter, "transmitter"},
         {ui::Page::kAlarms, "alarms"}, {ui::Page::kNetwork, "network"}, {ui::Page::kSystem, "system"}, {ui::Page::kUpdates, "updates"},
         {ui::Page::kLanguage, "language"}, {ui::Page::kScreen, "theme"}, {ui::Page::kServer, "server"}, {ui::Page::kOperator, "operator"},
         {ui::Page::kAbout, "about"}, {ui::Page::kMenu, "menu-tiles"}};
@@ -705,6 +766,19 @@ int main(int argc, char** argv) {
                 picture(directory, prefix + page.name + "-graph");
             }
         }
+        ui::show(ui::Page::kProcessor);
+        scroll_to_end();
+        picture(directory, prefix + "processor-end");
+        ui::update(signed_in(state));
+        scroll_to_end();
+        picture(directory, prefix + "processor-operator");
+        ui::State idle = state;
+        idle.processor = made_up_processor(false, false);
+        ui::show(ui::Page::kStatus);
+        ui::show(ui::Page::kProcessor);
+        ui::update(idle);
+        picture(directory, prefix + "processor-off");
+        ui::update(state);
         // signed in: the orders, the alarms with their button and the system figures of the server
         ui::State operating = signed_in(state);
         ui::update(operating);

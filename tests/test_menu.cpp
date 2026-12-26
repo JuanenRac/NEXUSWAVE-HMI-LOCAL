@@ -18,8 +18,8 @@ int main() {
     using namespace nexuswave;
 
     // every mix of what may be at work: "show all" and an unknown equipment list everything
-    for (int bits = 0; bits < 32; ++bits) {
-        const Activity a{(bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0};
+    for (int bits = 0; bits < 64; ++bits) {
+        const Activity a{(bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0, (bits & 32) != 0};
         for (const Menu entry : kMenuOrder) {
             CHECK(listed(entry, a, true));
             if (!a.known) CHECK(listed(entry, a, false));
@@ -35,6 +35,9 @@ int main() {
     const Activity composite{true, false, true, false, false};
     CHECK(listed(Menu::kMpx, composite, false) && listed(Menu::kRds, composite, false));
     CHECK(!listed(Menu::kAudio, composite, false) && !listed(Menu::kTransmitter, composite, false));
+
+    const Activity with_processor{true, false, false, false, false, true};
+    CHECK(listed(Menu::kProcessor, with_processor, false) && !listed(Menu::kProcessor, audio_only, false));
 
     // the choice is kept, and a new screen starts with only what is at work
     CHECK(!Settings{}.show_all_menu && !settings_from_json("{}").show_all_menu);

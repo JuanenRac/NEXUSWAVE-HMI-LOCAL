@@ -18,6 +18,7 @@
 #include "board.h"
 #include "chain_status.hpp"
 #include "contract_version.hpp"
+#include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
@@ -38,6 +39,7 @@
 #include "ui.hpp"
 #include "upload_server.hpp"
 #include "upload_window.hpp"
+#include "usb_link.hpp"
 
 namespace {
 
@@ -58,6 +60,40 @@ std::string g_token_server;   // the server that gave it: it is sent nowhere els
 constexpr std::uint64_t kOrderTooOldMs = 3000;   // an order that could not leave soon after its second touch is dropped, never sent later
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000u; }
+
+// ---- the USB cable to the computer of the server (the native USB Serial/JTAG port; the console stays on the UART) ----
+// Writes in pieces and waits 50 ms at most for room: without a reader the bytes are dropped.
+bool usb_write(const std::string& data) {
+    for (std::size_t sent = 0; sent < data.size();) {
+        const std::size_t piece = data.size() - sent < 1024 ? data.size() - sent : 1024;
+        const int took = usb_serial_jtag_write_bytes(data.data() + sent, piece, pdMS_TO_TICKS(50));
+        if (took <= 0) return false;
+        sent += static_cast<std::size_t>(took);
+    }
+    return true;
+}
+
+usb::Link g_usb{usb_write};
+
+void usb_task(void*) {
+    static char buffer[512];
+    for (;;) {
+        const int got = usb_serial_jtag_read_bytes(buffer, sizeof buffer, pdMS_TO_TICKS(20));
+        if (got > 0) g_usb.feed(buffer, static_cast<std::size_t>(got), now_ms());
+        g_usb.tick(now_ms());
+    }
+}
+
+void start_usb() {
+    usb_serial_jtag_driver_config_t config = {};
+    config.rx_buffer_size = 32768;  // an answer comes in many frames, one after another
+    config.tx_buffer_size = 8192;
+    if (usb_serial_jtag_driver_install(&config) != ESP_OK) {
+        ESP_LOGE(TAG, "the USB link did not start");
+        return;
+    }
+    xTaskCreate(usb_task, "usb", 8192, nullptr, 6, nullptr);
+}
 
 // Slow work (network, flash) runs in one task of its own, never in the drawing task.
 bool post(std::function<void()> job) {
@@ -323,6 +359,8 @@ void scan() {
 }
 
 // ---- server ----
+std::atomic<bool> g_processor_shown{false};   // its page is on the glass
+
 // One request. No redirect is followed, so a token is never carried to another address, and at most `limit` bytes of the answer are kept.
 esp_err_t on_header(esp_http_client_event_t* event) {
     if (event->event_id == HTTP_EVENT_ON_HEADER && event->user_data != nullptr && strcasecmp(event->header_key, "Date") == 0) {
@@ -334,6 +372,16 @@ esp_err_t on_header(esp_http_client_event_t* event) {
 Answer request(const std::string& url, const std::string& authorization, const std::string* body, std::size_t limit,
                esp_http_client_method_t method = HTTP_METHOD_POST) {
     Answer answer;
+    if (url.compare(0, kUsbScheme.size(), kUsbScheme) == 0) {
+        const char* verb = body == nullptr ? "GET" : method == HTTP_METHOD_PUT ? "PUT" : "POST";
+        usb::Reply reply = g_usb.request(verb, url.substr(kUsbScheme.size()), authorization, body, limit, now_ms(),
+                                         body == nullptr ? usb::kReadTimeoutMs : usb::kWriteTimeoutMs);
+        answer.status = reply.status;
+        answer.body = std::move(reply.body);
+        answer.server_ms = reply.date_ms;
+        answer.cut = reply.cut;
+        return answer;
+    }
     esp_http_client_config_t config{};
     config.url = url.c_str();
     config.timeout_ms = 4000;
@@ -459,6 +507,12 @@ void save_edit(edit::Target target, const std::string& node, const std::string& 
     if (!queued) done(ui::SaveState::kRefused, "not_sent");
 }
 
+// The audio processor of the server; an answer that fails or is not understood leaves it not ok.
+processor::State read_processor(const Settings& settings) {
+    const Answer answer = get(server_url(settings, processor::kPath), authorization(settings), json::kMaxText);
+    return answer.status == 200 && !answer.cut ? processor::parse(answer.body) : processor::State{};
+}
+
 void server_task(void*) {
     ChainStatus status(0, {});
     Chain last;
@@ -499,6 +553,7 @@ void server_task(void*) {
                 }
             }
         }
+        const bool healthy = link == ui::Link::kOk && get(server_url(settings, "/healthz"), "").status == 200;
         // the rest of what the pages show; an answer that fails or is not understood shows as no data
         NodeList nodes;
         Alarms alarms;
@@ -506,6 +561,7 @@ void server_task(void*) {
         Redundancy redundancy;
         Orders orders;
         SystemFigures figures;
+        processor::State processor_now;
         std::string token, role;
         change([&](ui::State& s) {
             if (g_token_server == server_url(settings, "")) token = g_token;
@@ -523,6 +579,7 @@ void server_task(void*) {
                 const Answer redundancy_answer = get(server_url(settings, "/api/v1/redundancy"), reader, kMaxListBytes);
                 if (redundancy_answer.status == 200) redundancy = parse_redundancy(redundancy_answer.body);
             }
+            processor_now = read_processor(settings);
             const Answer alert_answer = get(server_url(settings, "/api/v1/rds-alerts"), reader, kMaxListBytes);
             if (alert_answer.status == 200) alerts = parse_alerts(alert_answer.body);
             if (alert_answer.status == 404) alerts = Alerts{};   // a server without these functions
@@ -544,10 +601,12 @@ void server_task(void*) {
         const std::uint64_t now = now_ms();
         change([&](ui::State& s) {
             s.link = link;
+            s.server_healthy = healthy;
             s.nodes = nodes;
             s.alarms = alarms;
             s.network = network;
             s.redundancy = redundancy;
+            s.processor = processor_now;
             s.alerts = link == ui::Link::kOk ? alerts : Alerts{};
             // a session that ended while these were being read gets none of them back
             const bool same = !token.empty() && g_token == token;
@@ -572,6 +631,13 @@ void meter_task(void*) {
             linked = s.link == ui::Link::kOk;
         });
         std::uint32_t wait = 500;
+        // the bars of the audio processor move while its page is on the glass
+        if (linked && g_processor_shown) {
+            const processor::State read = read_processor(settings);
+            change([&](ui::State& s) {
+                if (server_url(s.settings, "") == server_url(settings, "")) s.processor = read;
+            });
+        }
         const std::string url = server_url(settings, kMetersPath);
         if (linked && !url.empty()) {
             const Answer answer = get(url, authorization(settings));
@@ -659,6 +725,47 @@ void give_order(const Order& order) {
         const Answer answer = request(server + order_path(order), "Bearer " + token, &sent_body, json::kMaxText,
                                       order_uses_put(order.kind) ? HTTP_METHOD_PUT : HTTP_METHOD_POST);
         if (answer.status == 200 || answer.status == 202) return notice(ui::Notice::kSent, "");
+        if (answer.status == 401) {
+            change([&](ui::State& s) {
+                if (g_token == token) forget_session(s);
+            });
+        }
+        const std::string word = parse_error(answer.body);
+        // no answer does not say that nothing happened
+        notice(ui::Notice::kRefused, answer.status == 0 ? "no_answer" : word.empty() ? std::to_string(answer.status) : word);
+    });
+    if (!queued) notice(ui::Notice::kRefused, "not_sent");
+}
+
+// Called only after the two touches of the screen.
+void change_processor(const std::string& body) {
+    const auto may = [](const ui::State& s) {
+        return s.settings.operator_actions && s.session == ui::Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == ui::Link::kOk &&
+               s.processor.available && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
+    };
+    bool allowed = false;
+    change([&](ui::State& s) {
+        allowed = may(s);
+        s.notice = ui::Notice::kNone;
+    });
+    if (!allowed) return;
+    const std::uint64_t touched = now_ms();
+    const bool queued = post([body, touched, may] {
+        std::string token, server;
+        change([&](ui::State& s) {
+            if (!may(s)) return;
+            token = g_token;
+            server = g_token_server;
+        });
+        if (token.empty() || now_ms() - touched > kOrderTooOldMs) return notice(ui::Notice::kRefused, "not_sent");
+        const Answer answer = request(server + processor::kPath, "Bearer " + token, &body, json::kMaxText, HTTP_METHOD_PUT);
+        if (answer.status == 200) {
+            const processor::State after = processor::parse(answer.body);
+            change([&](ui::State& s) {
+                if (after.ok) s.processor = after;
+            });
+            return notice(ui::Notice::kSent, "");
+        }
         if (answer.status == 401) {
             change([&](ui::State& s) {
                 if (g_token == token) forget_session(s);
@@ -784,7 +891,7 @@ void refresh(lv_timer_t*) {
         judged_at = now_ms();
         const bool has_address = cable[0] != '\0' || radio[0] != '\0';
         bool needs_address = false;
-        change([&](ui::State& s) { needs_address = !s.settings.wifi_ssid.empty() || (s.has_cable && s.settings.cable_address.fixed) || !s.settings.server_host.empty(); });
+        change([&](ui::State& s) { needs_address = !s.settings.wifi_ssid.empty() || (s.has_cable && s.settings.cable_address.fixed) || (!s.settings.use_usb && !s.settings.server_host.empty()); });
         const std::uint32_t up_s = static_cast<std::uint32_t>(now_ms() / 1000u);
         post([needs_address, has_address, up_s] {
             if (ota::judge_running_image(needs_address, has_address, up_s)) settled = true;
@@ -796,6 +903,9 @@ void refresh(lv_timer_t*) {
         const std::lock_guard<std::mutex> hold(g_lock);
         g_state.cable_address = cable;
         g_state.wifi_address = radio;
+        g_state.usb_up = g_usb.up(now_ms());
+        // a session given over the cable ends with it: the next computer on the cable never gets it
+        if (!g_state.usb_up && g_token_server.compare(0, kUsbScheme.size(), kUsbScheme) == 0) forget_session(g_state);
         g_state.window_seconds = g_window.seconds_left(now_ms());
         g_state.uptime_seconds = static_cast<std::uint32_t>(now_ms() / 1000u);
         g_state.free_memory_kb = static_cast<std::uint32_t>(esp_get_free_heap_size() / 1024u);
@@ -869,12 +979,15 @@ extern "C" void app_main(void) {
         actions.card_import = card_import;
         actions.card_apply = card_apply;
         actions.card_cancel = [] { card_say(T::kCount, false); };
+        actions.watch_processor = [](bool shown) { g_processor_shown = shown; };
+        actions.change_processor = change_processor;
         ui::create(g_state, std::move(actions));
         lvgl_port_unlock();
     }
     boot(ui::Boot::kNetwork);
     start_network(g_state.settings);
     boot(ui::Boot::kLink);
+    start_usb();
     // the timer starts after the network layer: it asks for the addresses
     if (lvgl_port_lock(0)) {
         lv_timer_create(refresh, 200, nullptr);

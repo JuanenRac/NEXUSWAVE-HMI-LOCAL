@@ -39,9 +39,20 @@ add_test(NAME alarm_text COMMAND test_alarm_text)
 add_executable(test_edit_api test_edit_api.cpp)
 add_test(NAME edit_api COMMAND test_edit_api)
 
+# The audio processor: its answer, which stage acts and what a change sends.
+add_executable(test_processor test_processor.cpp)
+add_test(NAME processor COMMAND test_processor)
+
 # The side menu: what it lists for what the equipment has at work, and that no page is out of reach.
 add_executable(test_menu test_menu.cpp)
 add_test(NAME menu COMMAND test_menu)
+
+# The link with the computer of the server over the USB cable.
+find_package(Threads REQUIRED)
+add_executable(test_usb_link test_usb_link.cpp)
+target_include_directories(test_usb_link PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../core")
+target_link_libraries(test_usb_link PRIVATE Threads::Threads)
+add_test(NAME usb_link COMMAND test_usb_link)
 
 # The settings file of the microSD card.
 add_executable(test_settings_file test_settings_file.cpp)
