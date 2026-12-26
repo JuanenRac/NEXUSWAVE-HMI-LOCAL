@@ -442,9 +442,16 @@ void check_simulated_mark() {
 // The start screen at each of its stages, gone when the start ends.
 void draw_splash(const std::string& directory, const std::string& prefix, int language) {
     ui::splash(language, "0.0.0");
+    expect(ui::splash_layers() == 15, "a picture of the start screen could not be unpacked");
     ui::boot_step(ui::Boot::kPages);
-    wait_ms(400);
+    wait_ms(1000);
     picture(directory, prefix + "splash");
+    if (language == 0) {   // the movement, at three more moments
+        for (int frame = 1; frame <= 3; ++frame) {
+            wait_ms(700);
+            picture(directory, prefix + "splash-frame" + std::to_string(frame));
+        }
+    }
     ui::boot_step(ui::Boot::kReady);
     for (int i = 0; i < 80; ++i) wait_ms(20);
     expect(!ui::splash_shown(), "the start screen stayed");

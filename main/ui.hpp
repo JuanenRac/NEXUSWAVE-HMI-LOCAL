@@ -116,6 +116,7 @@ void create(const State& state, Actions actions);
 void splash(int language, const std::string& version);
 void boot_step(Boot stage);
 bool splash_shown();
+int splash_layers();   // how many pictures of the start screen could be unpacked
 // The page on the glass, for the simulator.
 Page current_page();
 void update(const State& state);

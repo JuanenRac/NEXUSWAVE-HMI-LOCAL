@@ -18,6 +18,7 @@
 #include "screen_text.hpp"
 #include "themes.hpp"
 #include "fonts/fonts.h"
+#include "splash/art.h"
 
 namespace nexuswave::ui {
 namespace {
@@ -1756,6 +1757,8 @@ lv_obj_t* wave(lv_obj_t* parent, int width, int height) {
     return o;
 }
 
+#include "splash_screen.inc"
+
 // The brand and the state that matters on every page: the server, the chain, the alarms and who is signed in.
 void header(lv_obj_t* screen) {
     lv_obj_t* bar = box(screen, theme().header, false);
@@ -2471,6 +2474,10 @@ Page current_page() { return g_page; }
 
 bool splash_shown() { return g_splash != nullptr; }
 
+int splash_layers() {
+    return static_cast<int>(std::count_if(std::begin(g_start.art), std::end(g_start.art), [](const lv_draw_buf_t* a) { return a != nullptr; }));
+}
+
 void splash(int language_of_screen, const std::string& version) {
     g_state.settings.language = language_of_screen;
     if (g_splash != nullptr) lv_obj_delete(g_splash);
@@ -2479,30 +2486,30 @@ void splash(int language_of_screen, const std::string& version) {
     lv_obj_set_size(g_splash, kWidth, kHeight);
     lv_obj_remove_flag(g_splash, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(g_splash, LV_OBJ_FLAG_CLICKABLE);   // a touch meant for the start screen does not reach a button under it
-    shade(g_splash, 0x0C1E46, 0x1D4ED8);
+    lv_obj_set_style_bg_color(g_splash, color(0x020817), 0);
+    lv_obj_set_style_bg_opa(g_splash, LV_OPA_COVER, 0);
     lv_obj_add_event_cb(g_splash, [](lv_event_t* e) {
-        if (lv_event_get_target(e) == g_splash) g_splash = nullptr;
+        if (lv_event_get_target(e) != g_splash) return;
+        end_stage();
+        g_splash = nullptr;
     }, LV_EVENT_DELETE, nullptr);
-    lv_obj_t* sign = wave(g_splash, 360, 190);
-    lv_obj_align(sign, LV_ALIGN_TOP_MID, 0, 74);
-    lv_obj_t* name = label(g_splash, "NEXUSWAVE", kLarge, 0xFFFFFF);
-    lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 296);
-    lv_obj_t* under = label(g_splash, "HMI  " + version, kSmall, 0xDDE6F6);
-    lv_obj_align(under, LV_ALIGN_TOP_MID, 0, 344);
+    build_stage(g_splash);
+    // what is being done now lies under the logo and covers none of it
+    g_start.words = label(g_splash, "", kMedium, 0xFFFFFF);
+    lv_obj_align(g_start.words, LV_ALIGN_TOP_MID, 0, 546);
     lv_obj_t* bar = lv_bar_create(g_splash);
-    lv_obj_set_size(bar, 620, 22);
-    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 428);
+    lv_obj_set_size(bar, 620, 10);
+    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 580);
     lv_bar_set_range(bar, 0, 100);
-    lv_obj_set_style_bg_color(bar, color(0x060D1C), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(bar, color(0x0B1C3D), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_color(bar, color(kSilver), LV_PART_MAIN);
-    lv_obj_set_style_border_width(bar, 1, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(bar, color(0x4DA8FF), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_grad_color(bar, color(0xF4F7FC), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(bar, color(0x1D6FD8), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_grad_color(bar, color(0xBAE6FD), LV_PART_INDICATOR);
     lv_obj_set_style_bg_grad_dir(bar, LV_GRAD_DIR_HOR, LV_PART_INDICATOR);
     lv_obj_set_style_anim_duration(bar, 250, LV_PART_MAIN);
-    lv_obj_t* stage = label(g_splash, "", kMedium, 0xFFFFFF);
-    lv_obj_align(stage, LV_ALIGN_TOP_MID, 0, 470);
+    g_start.bar = bar;
+    lv_obj_t* under = label(g_splash, "HMI  " + version, kSmall, 0x8EA3C7);
+    lv_obj_align(under, LV_ALIGN_BOTTOM_RIGHT, -14, -8);
 }
 
 void boot_step(Boot stage) {
@@ -2510,11 +2517,9 @@ void boot_step(Boot stage) {
     static constexpr int kDone[] = {10, 30, 50, 70, 85, 100};
     static constexpr T kWords[] = {T::kBootScreen, T::kBootTouch, T::kBootPages, T::kNetwork, T::kBootLink, T::kBootReady};
     const auto at = static_cast<std::size_t>(stage);
-    // the children in the order splash() made them: wave, name, version, bar, stage
-    lv_bar_set_value(lv_obj_get_child(g_splash, 3), kDone[at], LV_ANIM_ON);
-    lv_obj_t* words = lv_obj_get_child(g_splash, 4);
-    lv_label_set_text(words, (std::string(text(kWords[at])) + "  " + std::to_string(kDone[at]) + " %").c_str());
-    lv_obj_align(words, LV_ALIGN_TOP_MID, 0, 470);
+    lv_bar_set_value(g_start.bar, kDone[at], LV_ANIM_ON);
+    lv_label_set_text(g_start.words, (std::string(text(kWords[at])) + "  " + std::to_string(kDone[at]) + " %").c_str());
+    lv_obj_align(g_start.words, LV_ALIGN_TOP_MID, 0, 546);
     if (stage == Boot::kReady) {
         lv_obj_remove_flag(g_splash, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_fade_out(g_splash, 350, 350);

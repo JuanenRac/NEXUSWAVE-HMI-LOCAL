@@ -4,7 +4,7 @@ Firmware for the Guition JC1060P470C (ESP32-P4 with ESP32-C6, 7-inch 1024 x 600 
 
 ## What it does
 
-A start screen shows the wave of the brand in motion and a bar that follows what is being started. Then: a bar on top with the server, the chain, the alarms and the signed in account, a short menu with icons on the left and one page at a time.
+A start screen shows the logo of the brand in motion and, under it, a bar that follows what is being started. The drawing is `main/splash/logo.svg`; `tools/make_splash.py` cuts it into the layers of `main/splash/`, which the firmware keeps as PNG and unpacks while the screen is shown. Then: a bar on top with the server, the chain, the alarms and the signed in account, a short menu with icons on the left and one page at a time.
 
 The side column holds the menu of large tiles (also reached from the brand), status, alarms, the signal stages and one group for the screen itself (network, system, updates, settings). Of the signal stages only those that the equipment has at work are listed: audio when a node reports its input, MPX when one reports the composite, RDS when one has a station name or a composite, transmitter when there is a node. While the screen does not know, all are listed, and "Show all" lists everything and is kept. The alarms page is always there, also for the alarms of something that is not listed.
 
