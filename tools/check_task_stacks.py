@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # The share of a stack the measured path may take.
 LIMIT = 0.70
 
+# Instructions that read their first register and do not write it.
+STORES = {"sb", "sh", "sw", "fsw", "fsd", "beq", "bne", "blt", "bge", "bltu", "bgeu", "beqz", "bnez", "bltz", "bgez", "blez", "bgtz"}
+
 HEAD = re.compile(r"^([0-9a-f]+) <(.*)>:$")
 TARGET = re.compile(r"\b([0-9a-f]+) <.*>\s*$")
 
@@ -61,6 +64,7 @@ def parse(listing: str) -> tuple[dict[int, str], dict[int, int], dict[int, set[i
             elif len(args) == 3 and registers.get(args[2], 0) < 0:
                 frames[here] -= registers[args[2]]
         elif op == "sub" and len(args) == 3 and args[0] == "sp":
+            # a size held in a register counts only when it is a constant; an array sized while running (alloca) cannot be read here
             frames[here] += max(0, registers.get(args[2], 0))
         elif op == "lui" and len(args) == 2:
             value = int(args[1], 0) << 12
@@ -73,6 +77,10 @@ def parse(listing: str) -> tuple[dict[int, str], dict[int, int], dict[int, set[i
             found = TARGET.search(rest)
             if found:
                 calls[here].add(int(found.group(1), 16))   # a jump inside a function is not the start of one and drops out below
+            if op in ("jal", "jalr", "call", "c.jal"):
+                registers = {}   # what a register held is gone after a call
+        elif args[0] in registers and op not in STORES:
+            del registers[args[0]]   # written by something else: no longer the constant it was
     for address in calls:
         calls[address] = {to for to in calls[address] if to in names and to != address}
     return names, frames, calls

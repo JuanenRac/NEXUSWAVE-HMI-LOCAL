@@ -4,7 +4,13 @@ Firmware for the Guition JC1060P470C (ESP32-P4 with ESP32-C6, 7-inch 1024 x 600 
 
 ## What it does
 
-A bar on top with the server, the chain, the alarms and the signed in account, a menu with icons by areas on the left and one page at a time. The colours are white, silver and blue. Stop, start and restart of a node sit apart in a caution card, and a reading that is not there shows as a dash:
+A start screen shows the wave of the brand in motion and a bar that follows what is being started. Then: a bar on top with the server, the chain, the alarms and the signed in account, a short menu with icons on the left and one page at a time.
+
+The side column holds the menu of large tiles (also reached from the brand), status, alarms, the signal stages and one group for the screen itself (network, system, updates, settings). Of the signal stages only those that the equipment has at work are listed: audio when a node reports its input, MPX when one reports the composite, RDS when one has a station name or a composite, transmitter when there is a node. While the screen does not know, all are listed, and "Show all" lists everything and is kept. The alarms page is always there, also for the alarms of something that is not listed.
+
+The status page shows the signal chain as blocks with live meters that open their page when touched. The Audio page has needle level meters, the MPX and System pages ring gauges. When any of the data are simulated, one mark in the top right corner says so on every page.
+
+ The colours are white, silver and blue. Stop, start and restart of a node sit apart in a caution card, and a reading that is not there shows as a dash:
 
 | Page | What it shows | Orders |
 |---|---|---|

@@ -45,6 +45,7 @@ struct WifiNetwork {
 struct State {
     Settings settings;   // what is saved now
     std::string version, board;
+    std::string contract;   // the version of the contract with the server
     std::string cable_address, wifi_address;   // "" while there is none
     Link link = Link::kNotSet;
     std::string server_version;
@@ -100,10 +101,23 @@ struct Actions {
     std::function<void(edit::Target, const std::string& node, const std::string& base, const std::string& body)> save_edit;
 };
 
-// The main menu goes from kStatus to kUpdates; the pages from kLanguage on are the tabs of Settings.
-enum class Page { kStatus, kAudio, kMpx, kRds, kRdsEdit, kTransmitter, kPowerEdit, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout };
+// kLanguage to kAbout are the tabs of Settings; kMenu is the page of large tiles that reaches every other one.
+enum class Page { kStatus, kAudio, kMpx, kRds, kRdsEdit, kTransmitter, kPowerEdit, kAlarms, kNetwork, kSystem, kUpdates, kLanguage, kScreen, kServer, kOperator, kAbout, kMenu };
+constexpr int kPageCount = static_cast<int>(Page::kMenu) + 1;
+
+// What a button that goes to a page carries in its user data: the number of the page and one. The button that lists every page carries kShowAllTag.
+constexpr std::uintptr_t kShowAllTag = 1000;
+
+// What is being done while the screen starts, in the order it is done.
+enum class Boot { kScreen, kTouch, kPages, kNetwork, kLink, kReady };
 
 void create(const State& state, Actions actions);
+// The start screen, above everything: shown before the pages are built and taken away by boot_step(Boot::kReady).
+void splash(int language, const std::string& version);
+void boot_step(Boot stage);
+bool splash_shown();
+// The page on the glass, for the simulator.
+Page current_page();
 void update(const State& state);
 // The last answer about the level meters. The bars move by themselves; the page is drawn again only when what it holds changes.
 void meters(const MeterFrame& frame);

@@ -38,3 +38,7 @@ add_test(NAME alarm_text COMMAND test_alarm_text)
 # What the screen changes of the RDS and of the power timetable.
 add_executable(test_edit_api test_edit_api.cpp)
 add_test(NAME edit_api COMMAND test_edit_api)
+
+# The side menu: what it lists for what the equipment has at work, and that no page is out of reach.
+add_executable(test_menu test_menu.cpp)
+add_test(NAME menu COMMAND test_menu)

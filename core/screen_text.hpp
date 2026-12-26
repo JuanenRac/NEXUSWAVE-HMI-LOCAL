@@ -39,6 +39,7 @@ enum class T : std::size_t {
     kWarnAlarm, kWarnTest, kWarnSince, kWarnLimit, kWarnNoLimit, kWarnUnconfirmed, kEndWarning, kWarnCard, kEwsSwitch, kTmcSwitch, kOperatorStart, kBannerSwitch, kWarnNote, kWarnAdmin,
     kNetPaths, kPathA, kPathB, kPathUp, kPathSilent, kPathDown, kMissedA, kMissedB, kPathGap, kSyncError, kReportAttention, kReportFailed,
     kRedundancy, kLegMain, kLegBackup, kLegOnAir, kModeAuto, kModeManual, kAllAlarms,
+    kMenu, kEquipment, kShowAll, kActiveOnly, kSignalChain, kBootScreen, kBootTouch, kBootPages, kBootLink, kBootReady, kAuthor, kSource, kContract,
     kCount
 };
 
@@ -320,6 +321,19 @@ inline constexpr Row kTexts[] = {
     {"Automatic", "Automático", "Automatisch", "Automatique", "Automatico", "自動", "自动", "Automático"},
     {"By hand", "Manual", "Von Hand", "Manuel", "Manuale", "手動", "手动", "Manual"},
     {"All", "Todas", "Alle", "Toutes", "Tutti", "すべて", "全部", "Todos"},
+    {"Menu", "Menú", "Menü", "Menu", "Menu", "メニュー", "菜单", "Menu"},
+    {"Equipment", "Equipo", "Gerät", "Équipement", "Apparato", "機器", "设备", "Equipamento"},
+    {"Show all", "Ver todo", "Alle zeigen", "Tout voir", "Mostra tutto", "すべて表示", "全部显示", "Ver tudo"},
+    {"Active only", "Solo lo activo", "Nur Aktives", "Actifs seulement", "Solo attivi", "動作中のみ", "仅启用项", "Só o ativo"},
+    {"Signal chain", "Cadena de señal", "Signalkette", "Chaîne du signal", "Catena del segnale", "信号の流れ", "信号链", "Cadeia de sinal"},
+    {"Starting the screen", "Arrancando la pantalla", "Bildschirm startet", "Démarrage de l'écran", "Avvio dello schermo", "画面を起動中", "正在启动屏幕", "A iniciar o ecrã"},
+    {"Touch panel", "Panel táctil", "Touchfeld", "Dalle tactile", "Pannello touch", "タッチパネル", "触摸屏", "Painel tátil"},
+    {"Preparing the pages", "Preparando las páginas", "Seiten werden aufgebaut", "Préparation des pages", "Preparazione delle pagine", "ページを準備中", "正在准备页面", "A preparar as páginas"},
+    {"Server link", "Enlace con el servidor", "Serververbindung", "Liaison avec le serveur", "Collegamento al server", "サーバー接続", "服务器连接", "Ligação ao servidor"},
+    {"Ready", "Listo", "Bereit", "Prêt", "Pronto", "準備完了", "就绪", "Pronto"},
+    {"Author", "Autor", "Autor", "Auteur", "Autore", "作者", "作者", "Autor"},
+    {"Source code", "Código fuente", "Quellcode", "Code source", "Codice sorgente", "ソースコード", "源代码", "Código-fonte"},
+    {"Contract", "Contrato", "Vertrag", "Contrat", "Contratto", "通信仕様", "接口约定", "Contrato"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 

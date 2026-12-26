@@ -13,6 +13,7 @@
 #include "alarm_text.hpp"
 #include "confirm_action.hpp"
 #include "history.hpp"
+#include "menu_model.hpp"
 #include "operator_action.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
@@ -47,6 +48,8 @@ std::string g_node;                      // the node the transmitter page acts o
 std::string g_login_name, g_login_password, g_login_code;   // what is being typed; cleared on leaving the page
 lv_obj_t* g_panel = nullptr;             // the scrolling part of the page
 Page g_panel_page = Page::kStatus;
+Page g_equipment = Page::kSystem;   // the page of the screen's own group that was looked at last
+lv_obj_t* g_splash = nullptr;
 
 void draw();
 void switch_setting(lv_obj_t* parent, T name, bool Settings::*what);
@@ -60,7 +63,11 @@ struct Has {
     bool input = false, mpx = false;
 };
 
+// How a meter is drawn: a bar of segments, a needle over a dial or a ring.
+enum class Face { kBar, kNeedle, kRing };
+
 struct MeterView {
+    Face face = Face::kBar;
     lv_obj_t* bar = nullptr;
     lv_obj_t* value = nullptr;   // the figure, or nullptr
     std::string node;
@@ -71,7 +78,7 @@ struct MeterView {
     Zone zone = Zone::kOk;
 };
 
-enum class Lamp { kSimulated, kSilence, kClip, kNoData };
+enum class Lamp { kSilence, kClip, kNoData };
 struct LampView {
     lv_obj_t* obj;
     std::string node;
@@ -86,6 +93,7 @@ struct Movement {
 MeterFeed g_feed;
 std::map<std::string, Has> g_has;   // what each node has reported since the server was set
 bool g_without_meters = false;      // the server answered and had none
+bool g_made_up_meters = false;      // some node says its readings are simulated
 std::vector<MeterView*> g_meters;
 std::vector<LampView> g_lamps;
 std::map<std::string, Movement> g_movement;
@@ -115,6 +123,7 @@ void forget_meters() {
     g_feed.clear();
     g_has.clear();
     g_without_meters = false;
+    g_made_up_meters = false;
     g_movement.clear();
     g_clip_until.clear();
     g_past.clear();
@@ -213,6 +222,26 @@ lv_obj_t* button(lv_obj_t* parent, const std::string& words, bool strong, Handle
     Handler* stored = new Handler(std::move(handler));
     lv_obj_add_event_cb(b, on_click, LV_EVENT_CLICKED, stored);
     lv_obj_add_event_cb(b, on_delete, LV_EVENT_DELETE, stored);
+    return b;
+}
+
+// Marks a button that goes to a page, so that the simulator can follow every one of them.
+lv_obj_t* goes_to(lv_obj_t* b, Page page) {
+    lv_obj_set_user_data(b, reinterpret_cast<void*>(static_cast<std::uintptr_t>(page) + 1u));
+    return b;
+}
+
+// A button with a sign before its words.
+lv_obj_t* icon_button(lv_obj_t* parent, const char* sign, const std::string& words, bool strong, Handler handler, Size size = kSmall) {
+    lv_obj_t* b = button(parent, words, strong, std::move(handler), size);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(b, 10, 0);
+    lv_obj_t* icon = lv_label_create(b);
+    lv_label_set_text(icon, sign);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(icon, color(strong ? theme().accent_text : theme().accent), 0);
+    lv_obj_move_to_index(icon, 0);
     return b;
 }
 
@@ -410,8 +439,18 @@ lv_obj_t* chip(lv_obj_t* parent, const std::string& words, std::uint32_t mark, s
     return o;
 }
 
-void simulated_mark(lv_obj_t* parent) {
-    if (g_state.chain.ok && g_state.link == Link::kOk && g_state.chain.simulated) chip(parent, text(T::kSimulated), theme().warning, theme().warning, theme().card);
+// Whether anything of what the server says is simulated. It is said once, in the top right corner of every page.
+bool made_up_data() {
+    if (g_state.link != Link::kOk) return false;
+    bool made_up = g_made_up_meters || (g_state.chain.ok && g_state.chain.simulated) || (g_state.redundancy.ok && g_state.redundancy.simulated);
+    for (const NetworkNode& node : g_state.network.nodes) made_up = made_up || node.simulated;
+    for (const Warning& warning : g_state.alerts.active) made_up = made_up || warning.simulated;
+    for (const Alarm& alarm : g_state.alarms.active) {
+        bool marked = false;
+        without_simulated_mark(alarm.message, marked);
+        made_up = made_up || marked;
+    }
+    return made_up;
 }
 
 lv_obj_t* head_row(lv_obj_t* parent, int gap = 16) {
@@ -428,7 +467,6 @@ lv_obj_t* title(lv_obj_t* panel, const char* words) {
     lv_obj_set_style_radius(mark, 3, 0);
     shade(mark, theme().accent, mix(theme().accent, theme().border, 80));
     label(head, words, kLarge, theme().text);
-    simulated_mark(head);
     return head;
 }
 
@@ -598,12 +636,75 @@ void level_bar(lv_obj_t* parent, double dbfs) {
 // ---- level meters ----
 std::uint32_t zone_color(Zone zone) { return zone == Zone::kOk ? 0x35D07F : zone == Zone::kWarn ? 0xFFC043 : 0xFF4D5E; }
 
+constexpr int kDialSteps = 200;   // how finely a needle or a ring moves
+
+void draw_arc(lv_layer_t* layer, lv_point_t centre, int radius, int width, int from, int to, std::uint32_t ink, std::uint8_t opacity) {
+    if (to <= from) return;
+    lv_draw_arc_dsc_t dsc;
+    lv_draw_arc_dsc_init(&dsc);
+    dsc.center = centre;
+    dsc.radius = static_cast<std::uint16_t>(radius);
+    dsc.width = width;
+    dsc.start_angle = from % 360;
+    dsc.end_angle = to % 360;
+    dsc.color = color(ink);
+    dsc.opa = opacity;
+    lv_draw_arc(layer, &dsc);
+}
+
+void draw_ray(lv_layer_t* layer, lv_point_t centre, int from, int to, int degrees, int width, std::uint32_t ink, std::uint8_t opacity) {
+    const double angle = degrees * 3.14159265358979 / 180.0;
+    lv_draw_line_dsc_t dsc;
+    lv_draw_line_dsc_init(&dsc);
+    dsc.p1.x = static_cast<lv_value_precise_t>(centre.x + from * std::cos(angle));
+    dsc.p1.y = static_cast<lv_value_precise_t>(centre.y + from * std::sin(angle));
+    dsc.p2.x = static_cast<lv_value_precise_t>(centre.x + to * std::cos(angle));
+    dsc.p2.y = static_cast<lv_value_precise_t>(centre.y + to * std::sin(angle));
+    dsc.width = width;
+    dsc.color = color(ink);
+    dsc.opa = opacity;
+    dsc.round_start = dsc.round_end = 1;
+    lv_draw_line(layer, &dsc);
+}
+
+// A needle over a dial (a VU meter) or a ring: the zones of the scale, the level, its peak and the held mark.
+void paint_dial(const MeterView& view, lv_layer_t* layer, const lv_area_t& at) {
+    const bool needle = view.face == Face::kNeedle;
+    const int width = lv_area_get_width(&at), height = lv_area_get_height(&at);
+    const int start = needle ? 215 : 135, sweep = needle ? 110 : 270;
+    const int radius = needle ? std::min(height - 14, (width / 2 - 4) * 100 / 85) : std::min(width, height) / 2 - 3;
+    lv_point_t centre;
+    centre.x = at.x1 + width / 2;
+    centre.y = needle ? at.y1 + radius + 6 : at.y1 + height / 2;
+    const auto angle_of = [&](int steps) { return start + sweep * std::min(steps, view.segments) / view.segments; };
+    const Scale& scale = scale_of(view.channel);
+    for (int i = 0; i < scale.count; ++i) {
+        const double to = i + 1 < scale.count ? scale.zones[i + 1].from : scale.max;
+        draw_arc(layer, centre, radius, 4, start + static_cast<int>(sweep * position(scale, scale.zones[i].from)), start + static_cast<int>(sweep * position(scale, to)),
+                 zone_color(scale.zones[i].zone), 255);
+    }
+    if (needle) {
+        for (int k = 0; k <= 10; ++k) draw_ray(layer, centre, radius - 12, radius - 6, start + sweep * k / 10, 2, theme().muted, 255);
+        if (view.held >= 0) draw_ray(layer, centre, radius - 18, radius - 2, angle_of(view.held), 4, theme().warning, 255);
+        draw_ray(layer, centre, 14, radius - 8, angle_of(view.crest), 2, theme().accent, 120);
+        draw_ray(layer, centre, 0, radius - 8, angle_of(view.lit), 4, theme().text, 255);
+        draw_arc(layer, centre, 9, 9, 0, 359, theme().accent, 255);
+    } else {
+        const int ring = radius - 7;
+        draw_arc(layer, centre, ring, 16, start, start + sweep, theme().border, 110);
+        const std::uint32_t ink = scale.target ? zone_color(view.zone) : theme().accent;
+        draw_arc(layer, centre, ring, 16, start, angle_of(view.lit), ink, 255);
+        if (view.held >= 0) draw_ray(layer, centre, ring - 16, ring, angle_of(view.held), 4, theme().text, 255);
+    }
+}
+
 // One bar, drawn in segments: the unlit ones faint, the solid level, the peak above it at half strength and the held mark.
 void paint_meter(lv_event_t* e) {
     const MeterView& view = *static_cast<const MeterView*>(lv_event_get_user_data(e));
     lv_layer_t* layer = lv_event_get_layer(e);
     lv_area_t at;
     lv_obj_get_coords(view.bar, &at);
+    if (view.face != Face::kBar) return paint_dial(view, layer, at);
     lv_draw_rect_dsc_t dsc;
     lv_draw_rect_dsc_init(&dsc);
     dsc.bg_color = color(kWell);
@@ -659,41 +760,46 @@ MeterView* meter_bar(lv_obj_t* parent, const std::string& node, Channel channel,
     return view;
 }
 
-constexpr int kColumnWidth = 100;
-constexpr int kBarHeight = 190;
-constexpr int kColumnHeight = kBarHeight + 92;
-
-// A tall meter with its scale beside it and its name, figure and unit under it.
-void meter_column(lv_obj_t* parent, const std::string& node, const std::string& name, Channel channel) {
+// A needle meter (VU) with its name, figure and unit under the dial.
+void vu_meter(lv_obj_t* parent, const std::string& node, const std::string& name, Channel channel, int width) {
+    constexpr int kDial = 130;
     lv_obj_t* o = plain(parent);
-    lv_obj_set_size(o, kColumnWidth, kColumnHeight);
-    MeterView* view = meter_bar(o, node, channel, true, 30, kBarHeight);
-    lv_obj_set_pos(view->bar, 12, 8);
+    lv_obj_set_size(o, width, kDial + 62);
+    MeterView* view = meter_bar(o, node, channel, true, width, kDial);
+    view->face = Face::kNeedle;
+    view->segments = kDialSteps;
     const Scale& scale = scale_of(channel);
-    static constexpr double kAudioTicks[] = {0, -6, -12, -18, -30, -40, -50, -60};
-    static constexpr double kDeviationTicks[] = {0, 25, 50, 75, 100};
-    static constexpr double kPilotTicks[] = {0, 4, 8, 10, 12};
-    static constexpr double kRdsTicks[] = {0, 2, 4, 6, 8, 10};
-    const double* ticks = kAudioTicks;
-    int count = 8;
-    if (channel == Channel::kDeviation) ticks = kDeviationTicks, count = 5;
-    if (channel == Channel::kPilot) ticks = kPilotTicks, count = 5;
-    if (channel == Channel::kRds) ticks = kRdsTicks, count = 6;
-    for (int i = 0; i < count; ++i) {
-        lv_obj_t* tick = label(o, number("%.0f", ticks[i]), kSmall, theme().muted);
-        lv_obj_set_style_text_font(tick, &lv_font_montserrat_14, 0);
-        lv_obj_set_pos(tick, 46, 8 + static_cast<int>((1.0 - position(scale, ticks[i])) * (kBarHeight - 4)) - 6);
-    }
-    const auto line = [o](lv_obj_t* text_of, int y) {
-        lv_obj_set_width(text_of, kColumnWidth);
-        lv_obj_set_style_text_align(text_of, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(text_of, 0, y);
-    };
-    lv_obj_t* caption = clipped(o, name, kSmall, theme().text, kColumnWidth);
-    line(caption, kBarHeight + 14);
+    lv_obj_t* lowest = label(o, number("%.0f", scale.min), kSmall, theme().muted);
+    lv_obj_set_pos(lowest, 2, kDial - 26);
+    lv_obj_t* highest = label(o, number("%.0f", scale.max), kSmall, theme().muted);
+    lv_obj_align(highest, LV_ALIGN_TOP_RIGHT, -8, kDial - 26);
+    lv_obj_t* caption = clipped(o, name + "  " + scale.unit, kSmall, theme().muted, width);
+    lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(caption, 0, kDial + 2);
     view->value = label(o, kDash, kMedium, theme().text);
-    line(view->value, kBarHeight + 38);
-    line(label(o, scale.unit, kSmall, theme().muted), kBarHeight + 68);
+    lv_obj_set_width(view->value, width);
+    lv_obj_set_style_text_align(view->value, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(view->value, 0, kDial + 28);
+}
+
+// A ring gauge with its figure and unit inside and its name under it.
+void ring_meter(lv_obj_t* parent, const std::string& node, const std::string& name, Channel channel, int size) {
+    lv_obj_t* o = plain(parent);
+    lv_obj_set_size(o, size, size + 24);
+    MeterView* view = meter_bar(o, node, channel, true, size, size);
+    view->face = Face::kRing;
+    view->segments = kDialSteps;
+    view->value = label(o, kDash, kMedium, theme().text);
+    lv_obj_set_width(view->value, size);
+    lv_obj_set_style_text_align(view->value, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(view->value, 0, size / 2 - 18);
+    lv_obj_t* unit = label(o, scale_of(channel).unit, kSmall, theme().muted);
+    lv_obj_set_width(unit, size);
+    lv_obj_set_style_text_align(unit, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(unit, 0, size / 2 + 14);
+    lv_obj_t* caption = clipped(o, name, kSmall, theme().text, size);
+    lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(caption, 0, size);
 }
 
 // A lying meter in one line: its name, the bar and the figure with its unit.
@@ -711,19 +817,45 @@ void meter_row(lv_obj_t* parent, const std::string& node, const std::string& nam
     lv_obj_align(view->value, LV_ALIGN_RIGHT_MID, 0, 0);
 }
 
-// The silver framed, blue tinted ground that the tall meters stand on.
-lv_obj_t* meter_bank(lv_obj_t* parent, int columns) {
+// The silver framed, blue tinted ground that the dials stand on.
+lv_obj_t* meter_bank(lv_obj_t* parent, int width) {
     lv_obj_t* o = box(parent, theme().card, true);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(o, columns * kColumnWidth + (columns - 1) * 4 + 18, kColumnHeight + 10);
-    shade(o, mix(theme().accent, theme().card, 48), theme().card);
+    lv_obj_set_size(o, width, LV_SIZE_CONTENT);
+    shade(o, mix(theme().accent, theme().card, 30), theme().card);
     lv_obj_set_style_border_color(o, color(kSilver), 0);
     lv_obj_set_style_radius(o, 12, 0);
-    lv_obj_set_flex_flow(o, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_all(o, 4, 0);
-    lv_obj_set_style_pad_left(o, 8, 0);
-    lv_obj_set_style_pad_column(o, 4, 0);
+    lv_obj_set_flex_flow(o, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(o, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_all(o, 8, 0);
+    lv_obj_set_style_pad_column(o, 8, 0);
     return o;
+}
+
+// A figure that is read once, as a ring filled to its share of the whole; NaN is a dash and an empty ring.
+void value_ring(lv_obj_t* parent, const std::string& name, const std::string& value, double share, std::uint32_t ink) {
+    constexpr int kSize = 150, kWide = 176;
+    lv_obj_t* o = plain(parent);
+    lv_obj_set_size(o, kWide, kSize + 26);
+    lv_obj_t* arc = lv_arc_create(o);
+    lv_obj_set_size(arc, kSize, kSize);
+    lv_obj_set_pos(arc, (kWide - kSize) / 2, 0);
+    lv_arc_set_rotation(arc, 135);
+    lv_arc_set_bg_angles(arc, 0, 270);
+    lv_arc_set_range(arc, 0, 1000);
+    lv_arc_set_value(arc, std::isfinite(share) ? static_cast<int>(std::max(0.0, std::min(1.0, share)) * 1000) : 0);
+    lv_obj_remove_style(arc, nullptr, LV_PART_KNOB);
+    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_arc_color(arc, color(mix(theme().border, theme().card, 150)), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(arc, color(ink), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(arc, 16, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(arc, 16, LV_PART_INDICATOR);
+    lv_obj_t* figure = wrapped(o, value.empty() ? std::string(kDash) : value, kSmall, value.empty() ? theme().muted : theme().text, kSize - 40);
+    lv_obj_set_style_text_align(figure, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(figure, (kWide - kSize) / 2 + 20, kSize / 2 - 22);
+    lv_obj_t* caption = clipped(o, name, kSmall, theme().muted, kWide);
+    lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(caption, 0, kSize + 2);
 }
 
 // The colours of the lines of a graph, one for each node in the order of the chain.
@@ -784,7 +916,6 @@ void graph_card(lv_obj_t* panel, Graph what) {
     lv_obj_t* o = card(panel, theme().border);
     lv_obj_t* head = head_row(o, 14);
     label(head, text(what == Graph::kLevel ? T::kLevelMinute : T::kDeviationMinute), kMedium, theme().text);
-    if (g_state.chain.simulated) chip(head, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
     lv_obj_t* keys = head_row(o, 20);
     for (const std::size_t i : nodes) {
         lv_obj_t* key = plain(keys);
@@ -834,14 +965,13 @@ void graph_card(lv_obj_t* panel, Graph what) {
     graph_values(*view);
 }
 
-// Marks that come and go with the readings of a node: made up, silent, clipping, or nothing current.
-void node_lamps(lv_obj_t* head, const std::string& node, bool brief = false) {
+// Marks that come and go with the readings of a node: silent, clipping, or nothing current.
+void node_lamps(lv_obj_t* head, const std::string& node) {
     const auto add = [head, &node](Lamp lamp, T words, std::uint32_t mark) {
         lv_obj_t* o = chip(head, text(words), mark, theme().text, theme().card);
         lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
         g_lamps.push_back({o, node, lamp});
     };
-    add(Lamp::kSimulated, brief ? T::kSimulatedShort : T::kSimulated, theme().warning);
     add(Lamp::kSilence, T::kSilence, theme().warning);
     add(Lamp::kClip, T::kClip, theme().bad);
     add(Lamp::kNoData, T::kChainNoData, theme().muted);
@@ -894,7 +1024,6 @@ void animate_meters() {
         const NodeMeters* node = live ? g_feed.current(lamp.node, now) : nullptr;
         bool on = false;
         switch (lamp.lamp) {
-            case Lamp::kSimulated: on = node != nullptr && node->simulated; break;
             case Lamp::kSilence: on = node != nullptr && node->silence; break;
             case Lamp::kClip: {
                 const auto until = g_clip_until.find(lamp.node);
@@ -922,8 +1051,7 @@ void header_meter(lv_obj_t* parent) {
         constexpr int kWide = 140;  // the longest short mark (Japanese) fits whole
         lv_obj_t* o = plain(parent);
         lv_obj_set_size(o, kWide, 48);
-        const bool made_up = g_state.chain.simulated;
-        clipped(o, made_up ? std::string(text(T::kSimulatedShort)) : node.id, kSmall, made_up ? 0xFCD34D : theme().header_text, kWide);
+        clipped(o, node.id, kSmall, theme().header_text, kWide);
         lv_obj_t* left = meter_bar(o, node.id, Channel::kLeft, false, kWide, 10)->bar;
         lv_obj_set_pos(left, 0, 25);
         lv_obj_t* right = meter_bar(o, node.id, Channel::kRight, false, kWide, 10)->bar;
@@ -957,7 +1085,13 @@ lv_obj_t* caution_card(lv_obj_t* panel) {
 void order_button(lv_obj_t* parent, T name, const Order& order) {
     const bool armed = g_pending.armed(order_key(order), lv_tick_get());
     const T words = !armed ? name : order.kind == OrderKind::kStartRf ? T::kConfirmRf : T::kTouchAgain;
-    lv_obj_t* b = button(parent, text(words), armed, [order] { touch_order(order); }, kSmall);
+    const char* sign = order.kind == OrderKind::kStartRf       ? LV_SYMBOL_PLAY
+                       : order.kind == OrderKind::kStopRf       ? LV_SYMBOL_STOP
+                       : order.kind == OrderKind::kRestartNode  ? LV_SYMBOL_REFRESH
+                       : order.kind == OrderKind::kIdentify     ? LV_SYMBOL_EYE_OPEN
+                                                                : LV_SYMBOL_OK;
+    lv_obj_t* b = icon_button(parent, sign, text(words), armed, [order] { touch_order(order); });
+    lv_obj_set_style_min_height(b, 60, 0);
     if (order.kind == OrderKind::kStartRf) {
         lv_obj_set_style_border_color(b, color(theme().bad), 0);
         if (armed) lv_obj_set_style_bg_color(b, color(theme().bad), 0);
@@ -1025,7 +1159,6 @@ void redundancy_card(lv_obj_t* panel) {
     lv_obj_t* o = card(panel, theme().border);
     lv_obj_t* head = head_row(o, 16);
     label(head, text(T::kRedundancy), kMedium, theme().text);
-    if (r.simulated) chip(head, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
     for (const RedundancyChain& chain : r.chains) {
         std::string line = chain.id + "   " + text(chain.manual ? T::kModeManual : T::kModeAuto);
         for (const std::string& lock : chain.locks) line += "   " + reason_words(lock);
@@ -1040,6 +1173,99 @@ void redundancy_card(lv_obj_t* panel) {
         }
     }
     if (r.total > r.chains.size()) card_line(o, std::to_string(r.total - r.chains.size()) + " " + text(T::kMoreEntries), theme().muted);
+}
+
+// What the equipment has at work, from what the server has said.
+Activity activity() {
+    Activity a;
+    a.known = g_state.link == Link::kOk && g_state.chain.ok && !g_has.empty();
+    for (const auto& entry : g_has) {
+        a.input = a.input || entry.second.input;
+        a.mpx = a.mpx || entry.second.mpx;
+    }
+    for (const Node& node : g_state.chain.nodes) a.rds = a.rds || !node.rds_ps.empty();
+    a.nodes = !g_state.nodes.ok || !g_state.nodes.nodes.empty();
+    return a;
+}
+
+bool shown(Menu entry) { return listed(entry, activity(), g_state.settings.show_all_menu); }
+
+// One stage of the chain as a block to touch: its sign, name, how it is and its live meter; it opens the page about it.
+lv_obj_t* stage_block(lv_obj_t* parent, const char* sign, T name, Page to, int width, std::uint32_t edge) {
+    lv_obj_t* b = goes_to(button(parent, "", false, [to] { show(to); }, kSmall), to);
+    lv_obj_set_size(b, width, 128);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_set_style_border_color(b, color(edge), 0);
+    lv_obj_set_style_border_width(b, 3, 0);
+    lv_obj_delete(lv_obj_get_child(b, 0));
+    lv_obj_t* icon = label(b, sign, kSmall, theme().accent);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_48, 0);
+    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 6);
+    lv_obj_t* words = clipped(b, text(name), kSmall, theme().text, width - 16);
+    lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(words, 8, 62);
+    return b;
+}
+
+void stage_meter(lv_obj_t* block, const std::string& node, Channel channel, int width) {
+    MeterView* view = meter_bar(block, node, channel, false, width - 24, 12);
+    lv_obj_remove_flag(view->bar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(view->bar, 9, 91);
+    view->value = label(block, kDash, kSmall, theme().text);
+    lv_obj_set_width(view->value, width - 16);
+    lv_obj_set_style_text_align(view->value, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(view->value, 5, 104);
+}
+
+void chain_diagram(lv_obj_t* panel) {
+    lv_obj_t* o = card(panel, theme().border);
+    card_line(o, text(T::kSignalChain), theme().text, kMedium);
+    lv_obj_t* line = row(o, 0);
+    lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    constexpr int kBlock = 164;
+    // the first node that reports each reading stands for its stage
+    std::size_t input = kMaxShownNodes, mpx = kMaxShownNodes;
+    for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
+        const Has has = has_of(g_state.chain.nodes[i].id);
+        if (has.input && input == kMaxShownNodes) input = i;
+        if (has.mpx && mpx == kMaxShownNodes) mpx = i;
+    }
+    bool first = true;
+    const auto arrow = [&] {
+        if (!first) {
+            lv_obj_t* a = label(line, LV_SYMBOL_RIGHT, kSmall, theme().accent);
+            lv_obj_set_style_text_font(a, &lv_font_montserrat_24, 0);
+        }
+        first = false;
+    };
+    const auto edge = [](std::size_t node) { return node < kMaxShownNodes ? view_color(g_state.node_views[node]) : theme().border; };
+    if (shown(Menu::kAudio)) {
+        arrow();
+        lv_obj_t* b = stage_block(line, LV_SYMBOL_AUDIO, T::kAudio, Page::kAudio, kBlock, edge(input));
+        if (input < kMaxShownNodes) stage_meter(b, g_state.chain.nodes[input].id, Channel::kLeft, kBlock);
+    }
+    if (shown(Menu::kMpx)) {
+        arrow();
+        lv_obj_t* b = stage_block(line, LV_SYMBOL_SHUFFLE, T::kMpx, Page::kMpx, kBlock, edge(mpx));
+        if (mpx < kMaxShownNodes) stage_meter(b, g_state.chain.nodes[mpx].id, Channel::kDeviation, kBlock);
+    }
+    if (shown(Menu::kRds)) {
+        arrow();
+        lv_obj_t* b = stage_block(line, LV_SYMBOL_LIST, T::kRds, Page::kRds, kBlock, edge(mpx));
+        if (mpx < kMaxShownNodes) stage_meter(b, g_state.chain.nodes[mpx].id, Channel::kRds, kBlock);
+    }
+    if (shown(Menu::kTransmitter)) {
+        arrow();
+        std::size_t online = 0;
+        for (const ListedNode& n : g_state.nodes.nodes) online += n.online ? 1u : 0u;
+        const bool known = g_state.nodes.ok && !g_state.nodes.nodes.empty();
+        lv_obj_t* b = stage_block(line, LV_SYMBOL_POWER, T::kTransmitter, Page::kTransmitter, kBlock,
+                                  !known ? theme().border : online == g_state.nodes.nodes.size() ? theme().good : theme().warning);
+        // the server does not say whether RF is on: what is shown is how many nodes answer
+        lv_obj_t* figure = label(b, known ? std::to_string(online) + " / " + std::to_string(g_state.nodes.total) : std::string(kDash), kMedium, theme().text);
+        lv_obj_align(figure, LV_ALIGN_BOTTOM_MID, 0, -8);
+    }
 }
 
 void status_page(lv_obj_t* panel) {
@@ -1071,13 +1297,14 @@ void status_page(lv_obj_t* panel) {
         empty_state(panel, LV_SYMBOL_LIST, text(T::kNoNodes), text(T::kHintNoNodes));
         return;
     }
+    chain_diagram(panel);
     constexpr int kHalf = (kContentWidth - 8) / 2;
     constexpr int kHalfInner = kHalf - 2 * kCardPad - 6;
     lv_obj_t* grid = row(panel, 8);
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
         const Node& node = g_state.chain.nodes[i];
         lv_obj_t* o = node_card(grid, i, kHalf);
-        node_lamps(lv_obj_get_child(o, 0), node.id, true);
+        node_lamps(lv_obj_get_child(o, 0), node.id);
         meter_lines(o, node.id, kHalfInner);
         lv_obj_t* readings = tiles(o);
         constexpr int kLevelWide = 140;   // the longest words for the drift need the rest
@@ -1100,7 +1327,7 @@ void network_card(lv_obj_t* panel) {
     card_line(o, text(T::kNetPaths), theme().text, kMedium);
     if (down) card_line(o, text(T::kPathDown), theme().warning);
     for (const NetworkNode& node : g_state.network.nodes) {
-        card_line(o, node.id + (node.simulated ? std::string("  ") + text(T::kSimulatedShort) : std::string()), theme().text);
+        card_line(o, node.id, theme().text);
         lv_obj_t* readings = tiles(o);
         const auto path = [&](T name, int state) {
             if (state < 0) return;
@@ -1124,23 +1351,16 @@ void audio_page(lv_obj_t* panel) {
         lv_obj_t* o = node_card(panel, i);
         node_lamps(lv_obj_get_child(o, 0), node.id);
         if (has_of(node.id).input) {
-            lv_obj_t* side = row(o, 8);
-            lv_obj_set_flex_flow(side, LV_FLEX_FLOW_ROW);
-            lv_obj_t* bank = meter_bank(side, 2);
-            meter_column(bank, node.id, "L", Channel::kLeft);
-            meter_column(bank, node.id, "R", Channel::kRight);
-            lv_obj_t* figures = plain(side);
-            constexpr int kWide = kInnerWidth - 6 - (2 * kColumnWidth + 22) - 8;
-            constexpr int kHalfWide = (kWide - 8) / 2;
-            lv_obj_set_size(figures, kWide, LV_SIZE_CONTENT);
-            lv_obj_set_flex_flow(figures, LV_FLEX_FLOW_ROW_WRAP);
-            lv_obj_set_style_pad_column(figures, 8, 0);
-            lv_obj_set_style_pad_row(figures, 8, 0);
-            tile(figures, text(T::kLevel), level_line(node), kHalfWide, 74);
-            tile(figures, text(T::kDrift), drift_line(node), kHalfWide, 74);
-            tile(figures, text(T::kReceived), number("%.0f", node.received), kHalfWide, 74);
-            tile(figures, text(T::kLost), number("%.0f", node.lost), kHalfWide, 74);
-            tile(figures, text(T::kReordered), number("%.0f", node.reordered), kHalfWide, 74);
+            lv_obj_t* bank = meter_bank(o, kInnerWidth - 6);
+            vu_meter(bank, node.id, "L", Channel::kLeft, 300);
+            vu_meter(bank, node.id, "R", Channel::kRight, 300);
+            lv_obj_t* figures = tiles(o);
+            constexpr int kThirdWide = (kInnerWidth - 6 - 2 * 8) / 3;
+            tile(figures, text(T::kLevel), level_line(node), kThirdWide, 74);
+            tile(figures, text(T::kDrift), drift_line(node), kThirdWide, 74);
+            tile(figures, text(T::kReceived), number("%.0f", node.received), kThirdWide, 74);
+            tile(figures, text(T::kLost), number("%.0f", node.lost), kThirdWide, 74);
+            tile(figures, text(T::kReordered), number("%.0f", node.reordered), kThirdWide, 74);
             continue;
         }
         level_bar(o, node.level_dbfs);
@@ -1166,20 +1386,15 @@ void mpx_page(lv_obj_t* panel) {
         lv_obj_t* o = node_card(panel, i);
         node_lamps(lv_obj_get_child(o, 0), node.id);
         if (has_of(node.id).mpx) {
-            lv_obj_t* side = row(o, 8);
-            lv_obj_set_flex_flow(side, LV_FLEX_FLOW_ROW);
-            lv_obj_t* bank = meter_bank(side, 3);
-            meter_column(bank, node.id, text(T::kDeviation), Channel::kDeviation);
-            meter_column(bank, node.id, text(T::kPilot), Channel::kPilot);
-            meter_column(bank, node.id, "RDS", Channel::kRds);
-            lv_obj_t* figures = plain(side);
-            constexpr int kWide = kInnerWidth - 6 - (3 * kColumnWidth + 26) - 8;
-            lv_obj_set_size(figures, kWide, LV_SIZE_CONTENT);
-            lv_obj_set_flex_flow(figures, LV_FLEX_FLOW_COLUMN);
-            lv_obj_set_style_pad_row(figures, 8, 0);
-            tile(figures, text(T::kLevel), level_line(node), kWide, 74);
-            tile(figures, text(T::kMpxPower), kDash, kWide, 74);
-            limiter_line(figures, node);
+            lv_obj_t* bank = meter_bank(o, kInnerWidth - 6);
+            ring_meter(bank, node.id, text(T::kDeviation), Channel::kDeviation, 200);
+            ring_meter(bank, node.id, text(T::kPilot), Channel::kPilot, 200);
+            ring_meter(bank, node.id, "RDS", Channel::kRds, 200);
+            lv_obj_t* figures = tiles(o);
+            constexpr int kHalfWide = (kInnerWidth - 6 - 8) / 2;
+            tile(figures, text(T::kLevel), level_line(node), kHalfWide, 74);
+            tile(figures, text(T::kMpxPower), kDash, kHalfWide, 74);
+            limiter_line(o, node);
             continue;
         }
         level_bar(o, node.level_dbfs);
@@ -1295,7 +1510,6 @@ void warning_banner(lv_obj_t* screen) {
     const int width = kPageWidth - 24 - (may_end ? 232 : 0);
     std::string head = std::string(text(warning.test ? T::kWarnTest : T::kWarnAlarm)) + "   " + warning.node_id;
     if (g_state.alerts.total > 1) head += "   +" + std::to_string(g_state.alerts.total - 1);
-    if (warning.simulated) head += std::string("   ") + text(T::kSimulatedShort);
     lv_obj_t* first = clipped(bar, head, kMedium, 0xFFFFFF, width);
     lv_obj_set_pos(first, 12, 8);
     const bool refused = g_state.notice == Notice::kRefused;
@@ -1353,10 +1567,14 @@ void severity_counts(lv_obj_t* parent) {
     lv_obj_t* counts = row(parent, 8);
     for (const Severity severity : {Severity::kCritical, Severity::kWarning, Severity::kInfo}) {
         const auto found = std::count_if(g_state.alarms.active.begin(), g_state.alarms.active.end(), [severity](const Alarm& a) { return a.severity == severity; });
-        if (found == 0) continue;
-        const bool more = g_state.alarms.active_total > g_state.alarms.active.size();
-        const std::string words = std::string(text(severity_text(severity))) + ": " + std::to_string(found) + (more ? "+" : "");
-        chip(counts, words, severity_color(severity), theme().text, theme().card);
+        const bool more = found > 0 && g_state.alarms.active_total > g_state.alarms.active.size();
+        const std::uint32_t mark = found > 0 ? severity_color(severity) : theme().muted;
+        lv_obj_t* o = card(counts, mark, (kContentWidth - 2 * 8) / 3);
+        lv_obj_t* head = head_row(o, 12);
+        lv_obj_t* sign = label(head, severity == Severity::kCritical ? LV_SYMBOL_WARNING : severity == Severity::kWarning ? LV_SYMBOL_BELL : LV_SYMBOL_LIST, kSmall, mark);
+        lv_obj_set_style_text_font(sign, &lv_font_montserrat_48, 0);
+        label(head, std::to_string(found) + (more ? "+" : ""), kLarge, mark);
+        card_line(o, text(severity_text(severity)), theme().muted);
     }
 }
 
@@ -1386,7 +1604,7 @@ void alarms_page(lv_obj_t* panel) {
         lv_obj_t* line = head_row(quiet, 12);
         lv_obj_t* sign = label(line, LV_SYMBOL_OK, kSmall, theme().good);
         lv_obj_set_style_text_font(sign, &lv_font_montserrat_24, 0);
-        label(line, text(T::kNoAlarms), kMedium, theme().good);
+        label(line, text(T::kNoAlarms), kLarge, theme().good);
     }
     for (const Alarm& alarm : g_state.alarms.active) {
         lv_obj_t* o = card(panel, severity_color(alarm.severity));
@@ -1394,9 +1612,8 @@ void alarms_page(lv_obj_t* panel) {
         chip(head, text(severity_text(alarm.severity)), severity_color(alarm.severity), theme().text, theme().card);
         label(head, alarm.node_id, kSmall, theme().text);
         label(head, alarm_name(alarm.code), kSmall, theme().text);
-        bool made_up = false;
-        const std::string message = without_simulated_mark(alarm.message, made_up);
-        if (made_up) chip(head, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
+        bool marked = false;   // the mark of the message is said by the corner of the screen
+        const std::string message = without_simulated_mark(alarm.message, marked);
         if (!message.empty()) card_line(o, message, theme().muted);
         if (const char* advice = alarm_action(alarm.code, language())) card_line(o, advice, theme().text);
         if (alarm.acknowledged) {
@@ -1456,13 +1673,22 @@ void system_page(lv_obj_t* panel) {
               g_state.link == Link::kOk ? theme().good : theme().muted);
     const SystemFigures& f = g_state.system;
     const bool seen = g_state.link == Link::kOk && g_state.session == Session::kSignedIn && role_may_see_system(g_state.operator_role) && f.ok;
-    lv_obj_t* third = tiles(server);
-    tile(third, text(T::kUptime), seen ? duration(f.uptime_s) : std::string(), kThird, 74);
-    tile(third, text(T::kLoad), seen && f.load >= 0 ? number("%.2f", f.load) : std::string(), kThird, 74);
-    tile(third, text(T::kTemperature), seen && !std::isnan(f.temperature_c) ? number("%.1f C", f.temperature_c) : std::string(), kThird, 74);
-    lv_obj_t* fourth = tiles(server);
-    tile(fourth, text(T::kMemory), seen ? gigabytes(f.memory_free) + " / " + gigabytes(f.memory_total) : std::string(), kWide, 74);
-    tile(fourth, text(T::kDisk), seen && f.disk_total > 0 ? gigabytes(f.disk_free) + " / " + gigabytes(f.disk_total) : std::string(), kWide, 74);
+    lv_obj_t* rings = meter_bank(server, kInnerWidth - 6);
+    const double memory = seen && f.memory_total > 0 ? 1.0 - f.memory_free / f.memory_total : NAN;
+    const double disk = seen && f.disk_total > 0 ? 1.0 - f.disk_free / f.disk_total : NAN;
+    const auto share_ink = [](double share) { return share > 0.9 ? theme().bad : share > 0.75 ? theme().warning : theme().accent; };
+    value_ring(rings, text(T::kLoad), seen && f.load >= 0 ? number("%.2f", f.load) : std::string(), seen && f.load >= 0 ? f.load / 4.0 : NAN, share_ink(f.load / 4.0));
+    const bool warm = seen && !std::isnan(f.temperature_c);
+    value_ring(rings, text(T::kTemperature), warm ? number("%.1f C", f.temperature_c) : std::string(), warm ? f.temperature_c / 100.0 : NAN,
+               share_ink(warm ? f.temperature_c / 100.0 : 0));
+    value_ring(rings, text(T::kMemory), seen ? number("%.0f %%", memory * 100) : std::string(), memory, share_ink(memory));
+    value_ring(rings, text(T::kDisk), seen && f.disk_total > 0 ? number("%.0f %%", disk * 100) : std::string(), disk, share_ink(disk));
+    tile(tiles(server), text(T::kUptime), seen ? duration(f.uptime_s) : std::string(), kThird, 74);
+    if (seen) {
+        lv_obj_t* sizes = tiles(server);
+        tile(sizes, text(T::kMemory), gigabytes(f.memory_free) + " / " + gigabytes(f.memory_total), kWide, 74);
+        tile(sizes, text(T::kDisk), f.disk_total > 0 ? gigabytes(f.disk_free) + " / " + gigabytes(f.disk_total) : std::string(), kWide, 74);
+    }
     if (seen) {
         card_line(server, std::string(text(T::kStorage)) + "  " + f.storage + "      " + text(T::kBroker) + "  " + f.broker + "      " + text(T::kUpdates) + "  " + f.updates,
                   theme().text);
@@ -1490,6 +1716,44 @@ void brand_sign(lv_obj_t* bar) {
     }
 }
 
+constexpr int kWaveBars = 9;
+
+// The bars of a wave in silver and blue that move by themselves; the sign of the brand on the start and about screens.
+void wave_step(void* object, std::int32_t at) {
+    lv_obj_t* o = static_cast<lv_obj_t*>(object);
+    const int height = lv_obj_get_style_height(o, LV_PART_MAIN);
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) {
+        lv_obj_t* bar = lv_obj_get_child(o, static_cast<std::int32_t>(i));
+        const double swing = std::sin(at * 6.28318530718 / 1000.0 + i * 0.75);
+        const int tall = static_cast<int>(height * (0.55 + 0.4 * swing));
+        lv_obj_set_height(bar, tall);
+        lv_obj_set_y(bar, (height - tall) / 2);
+    }
+}
+
+lv_obj_t* wave(lv_obj_t* parent, int width, int height) {
+    lv_obj_t* o = plain(parent);
+    lv_obj_set_size(o, width, height);
+    const int step = width / kWaveBars;
+    for (int i = 0; i < kWaveBars; ++i) {
+        lv_obj_t* bar = plain(o);
+        lv_obj_set_size(bar, step * 6 / 10, height / 2);
+        lv_obj_set_x(bar, i * step + step / 5);
+        lv_obj_set_style_radius(bar, step * 3 / 10, 0);
+        shade(bar, 0xF4F7FC, 0x3B82F6);
+    }
+    wave_step(o, 0);
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, o);
+    lv_anim_set_exec_cb(&anim, wave_step);
+    lv_anim_set_values(&anim, 0, 1000);
+    lv_anim_set_duration(&anim, 1600);
+    lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&anim);
+    return o;
+}
+
 // The brand and the state that matters on every page: the server, the chain, the alarms and who is signed in.
 void header(lv_obj_t* screen) {
     lv_obj_t* bar = box(screen, theme().header, false);
@@ -1506,6 +1770,13 @@ void header(lv_obj_t* screen) {
     lv_obj_align(brand, LV_ALIGN_LEFT_MID, 54, 0);
     label(brand, "NEXUS", kMedium, theme().header_text);
     label(brand, "WAVE", kMedium, g_state.settings.theme == 4 ? theme().accent : 0x9CCBFF);
+    // the brand is also the way to the menu of large tiles
+    lv_obj_t* home = goes_to(button(bar, "", false, [] { show(Page::kMenu); }, kSmall), Page::kMenu);
+    lv_obj_delete(lv_obj_get_child(home, 0));
+    lv_obj_set_size(home, 214, kHeaderHeight - 8);
+    lv_obj_set_pos(home, 4, 3);
+    lv_obj_set_style_bg_opa(home, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(home, 0, 0);
 
     lv_obj_t* left = plain(bar);
     lv_obj_set_size(left, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -1539,6 +1810,7 @@ void header(lv_obj_t* screen) {
             lv_label_set_long_mode(who, LV_LABEL_LONG_DOT);
         }
     }
+    if (made_up_data()) chip(right, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
 }
 
 // ---- settings ----
@@ -1736,12 +2008,25 @@ void updates_page(lv_obj_t* panel) {
 
 void about_page(lv_obj_t* panel) {
     title(panel, T::kAbout);
-    lv_obj_t* o = card(panel, theme().border);
-    card_line(o, "NEXUSWAVE-HMI-LOCAL", theme().text, kMedium);
-    card_line(o, std::string(text(T::kVersion)) + "  " + g_state.version, theme().text, kMedium);
-    card_line(o, std::string(text(T::kBoard)) + "  " + g_state.board, theme().text, kMedium);
-    card_line(o, "JuanenRac (Electro Hobby 3D)", theme().muted, kMedium);
-    card_line(o, text(T::kLicense), theme().muted);
+    lv_obj_t* hero_of = box(panel, 0x0A2257, true);
+    shade(hero_of, 0x0A2257, 0x1D4ED8, LV_GRAD_DIR_HOR);
+    lv_obj_set_size(hero_of, kContentWidth, 132);
+    lv_obj_remove_flag(hero_of, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* sign = wave(hero_of, 180, 88);
+    lv_obj_align(sign, LV_ALIGN_LEFT_MID, 22, 0);
+    lv_obj_t* name = label(hero_of, "NEXUSWAVE", kLarge, 0xFFFFFF);
+    lv_obj_set_pos(name, 236, 34);
+    lv_obj_t* under = label(hero_of, "NEXUSWAVE-HMI-LOCAL", kSmall, 0xDDE6F6);
+    lv_obj_set_pos(under, 236, 80);
+    constexpr int kHalf = (kContentWidth - 8) / 2;
+    lv_obj_t* figures = tiles(panel);
+    tile(figures, text(T::kVersion), g_state.version, kHalf, 74, kMedium, 0, true);
+    tile(figures, text(T::kContract), g_state.contract, kHalf, 74, kMedium, 0, true);
+    tile(figures, text(T::kBoard), g_state.board, kContentWidth, 74, kSmall, 0, true);
+    tile(figures, text(T::kServer), g_state.link == Link::kOk && !g_state.server_version.empty() ? "NEXUSWAVE-SERVER " + g_state.server_version : std::string(), kHalf, 74, kSmall, 0, true);
+    tile(figures, text(T::kAuthor), "JuanenRac (Electro Hobby 3D)", kHalf, 74, kSmall, 0, true);
+    tile(figures, text(T::kSource), "github.com/JuanenRac/NEXUSWAVE-HMI-LOCAL", kContentWidth, 74, kSmall, 0, true);
+    card_line(card(panel, theme().border), text(T::kLicense), theme().muted);
     restart_button(panel);
 }
 
@@ -1798,31 +2083,64 @@ void operator_page(lv_obj_t* panel) {
 }
 
 // ---- menu ----
-struct Entry { Page page; T name; const char* icon; };
+bool settings_page(Page page) { return page >= Page::kLanguage && page <= Page::kAbout; }
+bool equipment_page(Page page) { return page == Page::kNetwork || page == Page::kSystem || page == Page::kUpdates || settings_page(page); }
 
 void settings_tabs(lv_obj_t* panel) {
-    static constexpr Entry kTabs[] = {{Page::kLanguage, T::kLanguage, ""}, {Page::kScreen, T::kDevice, ""}, {Page::kServer, T::kServer, ""},
-                                      {Page::kOperator, T::kOperator, ""}, {Page::kAbout, T::kAbout, ""}};
-    lv_obj_t* tabs = row(panel, 6);
-    for (const Entry& entry : kTabs) {
-        const Page page = entry.page;
-        button(tabs, text(entry.name), g_page == page, [page] { show(page); }, kSmall);
+    struct Tab { Page page; T name; const char* icon; };
+    static constexpr Tab kEquipmentTabs[] = {{Page::kNetwork, T::kNetwork, LV_SYMBOL_WIFI}, {Page::kSystem, T::kSystem, LV_SYMBOL_DRIVE},
+                                             {Page::kUpdates, T::kUpdates, LV_SYMBOL_DOWNLOAD}, {Page::kLanguage, T::kSettings, LV_SYMBOL_SETTINGS}};
+    static constexpr Tab kSettingsTabs[] = {{Page::kLanguage, T::kLanguage, LV_SYMBOL_KEYBOARD}, {Page::kScreen, T::kDevice, LV_SYMBOL_IMAGE},
+                                            {Page::kServer, T::kServer, LV_SYMBOL_DRIVE}, {Page::kOperator, T::kOperator, LV_SYMBOL_EDIT},
+                                            {Page::kAbout, T::kAbout, LV_SYMBOL_FILE}};
+    lv_obj_t* tabs = row(panel, 8);
+    for (const Tab& tab : kEquipmentTabs) {
+        const Page page = tab.page;
+        const bool here = page == Page::kLanguage ? settings_page(g_page) : g_page == page;
+        goes_to(icon_button(tabs, tab.icon, text(tab.name), here, [page] { show(page); }), page);
+    }
+    if (!settings_page(g_page)) return;
+    lv_obj_t* second = row(panel, 6);
+    for (const Tab& tab : kSettingsTabs) {
+        const Page page = tab.page;
+        goes_to(icon_button(second, tab.icon, text(tab.name), g_page == page, [page] { show(page); }), page);
     }
 }
 
-// The name of an area of the menu.
-void area(lv_obj_t* side, T name) {
-    lv_obj_t* o = clipped(side, text(name), kSmall, mix(theme().menu_text, theme().menu, 150), kMenuWidth - 24);
-    lv_obj_set_style_pad_left(o, 4, 0);
+Page page_of_entry(Menu entry) {
+    switch (entry) {
+        case Menu::kStatus: return Page::kStatus;
+        case Menu::kAlarms: return Page::kAlarms;
+        case Menu::kAudio: return Page::kAudio;
+        case Menu::kMpx: return Page::kMpx;
+        case Menu::kRds: return Page::kRds;
+        case Menu::kTransmitter: return Page::kTransmitter;
+        case Menu::kEquipment: break;
+    }
+    return g_equipment;
 }
 
-void menu_item(lv_obj_t* side, const Entry& entry) {
-    const Page page = entry.page;
-    const bool here = page == Page::kLanguage ? g_page >= Page::kLanguage
-                      : g_page == page || (page == Page::kRds && g_page == Page::kRdsEdit) ||
-                            (page == Page::kTransmitter && g_page == Page::kPowerEdit);
-    lv_obj_t* b = button(side, "", here, [page] { show(page); }, kSmall);
-    lv_obj_set_size(b, kMenuWidth - 12, 42);
+T name_of_entry(Menu entry) {
+    static constexpr T kNames[] = {T::kStatus, T::kAlarms, T::kAudio, T::kMpx, T::kRds, T::kTransmitter, T::kEquipment};
+    return kNames[static_cast<std::size_t>(entry)];
+}
+
+const char* sign_of_entry(Menu entry) {
+    static constexpr const char* kSigns[] = {LV_SYMBOL_HOME, LV_SYMBOL_BELL, LV_SYMBOL_AUDIO, LV_SYMBOL_SHUFFLE, LV_SYMBOL_LIST, LV_SYMBOL_POWER, LV_SYMBOL_SETTINGS};
+    return kSigns[static_cast<std::size_t>(entry)];
+}
+
+void toggle_show_all() {
+    g_draft = g_state.settings;
+    g_draft.show_all_menu = !g_draft.show_all_menu;
+    save_draft();
+}
+
+constexpr int kItemHeight = 52;
+
+lv_obj_t* side_button(lv_obj_t* side, const char* sign, const std::string& words, bool here, Handler handler, int height = kItemHeight) {
+    lv_obj_t* b = button(side, "", here, std::move(handler), kSmall);
+    lv_obj_set_size(b, kMenuWidth - 12, height);
     lv_obj_set_style_pad_all(b, 0, 0);
     if (!here) {
         lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
@@ -1831,24 +2149,21 @@ void menu_item(lv_obj_t* side, const Entry& entry) {
         lv_obj_set_style_border_color(b, color(mix(0xFFFFFF, theme().accent, 120)), 0);
     }
     const std::uint32_t ink = here ? theme().accent_text : theme().menu_text;
-    lv_obj_t* words = lv_obj_get_child(b, 0);
-    lv_obj_set_style_text_color(words, color(ink), 0);
-    lv_obj_set_width(words, kMenuWidth - 54);
-    lv_obj_set_height(words, lv_font_get_line_height(font(kSmall)));
-    lv_label_set_long_mode(words, LV_LABEL_LONG_DOT);
-    lv_label_set_text(words, text(entry.name));
-    lv_obj_align(words, LV_ALIGN_LEFT_MID, 40, 0);
-    lv_obj_t* icon = label(b, entry.icon, kSmall, ink);
+    lv_obj_t* text_of = lv_obj_get_child(b, 0);
+    lv_obj_set_style_text_color(text_of, color(ink), 0);
+    lv_obj_set_width(text_of, kMenuWidth - 60);
+    lv_obj_set_height(text_of, lv_font_get_line_height(font(kSmall)));
+    lv_label_set_long_mode(text_of, LV_LABEL_LONG_DOT);
+    lv_label_set_text(text_of, words.c_str());
+    lv_obj_align(text_of, LV_ALIGN_LEFT_MID, 46, 0);
+    lv_obj_t* icon = label(b, sign, kSmall, ink);
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
-    lv_obj_align(icon, LV_ALIGN_LEFT_MID, 7, 0);
+    lv_obj_align(icon, LV_ALIGN_LEFT_MID, 9, 0);
+    return b;
 }
 
+// The side column: what is looked at every day, the signal stages that the equipment has and the group of the screen itself.
 void menu(lv_obj_t* screen) {
-    static constexpr Entry kMonitor[] = {{Page::kStatus, T::kStatus, LV_SYMBOL_HOME}, {Page::kAlarms, T::kAlarms, LV_SYMBOL_BELL}};
-    static constexpr Entry kSignal[] = {{Page::kAudio, T::kAudio, LV_SYMBOL_AUDIO}, {Page::kMpx, T::kMpx, LV_SYMBOL_SHUFFLE},
-                                        {Page::kRds, T::kRds, LV_SYMBOL_LIST}, {Page::kTransmitter, T::kTransmitter, LV_SYMBOL_POWER}};
-    static constexpr Entry kDevice[] = {{Page::kNetwork, T::kNetwork, LV_SYMBOL_WIFI}, {Page::kSystem, T::kSystem, LV_SYMBOL_DRIVE},
-                                        {Page::kUpdates, T::kUpdates, LV_SYMBOL_DOWNLOAD}, {Page::kLanguage, T::kSettings, LV_SYMBOL_SETTINGS}};
     lv_obj_t* side = box(screen, theme().menu, false);
     lv_obj_set_style_border_color(side, color(mix(theme().border, theme().menu, 150)), 0);
     lv_obj_set_style_border_width(side, 2, 0);
@@ -1856,17 +2171,96 @@ void menu(lv_obj_t* screen) {
     lv_obj_set_size(side, kMenuWidth, kHeight - kHeaderHeight);
     lv_obj_set_pos(side, 0, kHeaderHeight);
     lv_obj_remove_flag(side, LV_OBJ_FLAG_SCROLLABLE);
-    column(side, 6, 1);
-    area(side, T::kAreaMonitor);
-    for (const Entry& entry : kMonitor) menu_item(side, entry);
-    area(side, T::kAreaSignal);
-    for (const Entry& entry : kSignal) menu_item(side, entry);
-    area(side, T::kAreaDevice);
-    for (const Entry& entry : kDevice) menu_item(side, entry);
+    column(side, 6, 3);
+    const auto divider = [side] {
+        lv_obj_t* line = plain(side);
+        lv_obj_set_size(line, kMenuWidth - 24, 2);
+        lv_obj_set_style_bg_color(line, color(mix(theme().border, theme().menu, 110)), 0);
+        lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    };
+    goes_to(side_button(side, LV_SYMBOL_LIST, text(T::kMenu), false, [] { show(Page::kMenu); }), Page::kMenu);
+    for (const Menu entry : kMenuOrder) {
+        if (entry == Menu::kAudio || entry == Menu::kEquipment) divider();
+        const Page page = page_of_entry(entry);
+        const bool here = entry == Menu::kEquipment ? equipment_page(g_page)
+                          : g_page == page || (page == Page::kRds && g_page == Page::kRdsEdit) || (page == Page::kTransmitter && g_page == Page::kPowerEdit);
+        if (!shown(entry) && !here) continue;
+        std::string words = text(name_of_entry(entry));
+        if (entry == Menu::kAlarms && g_state.link == Link::kOk && g_state.alarms.ok && g_state.alarms.active_total > 0) {
+            words += "  (" + std::to_string(g_state.alarms.active_total) + ")";
+        }
+        goes_to(side_button(side, sign_of_entry(entry), words, here, [page] { show(page); }), page);
+    }
+    if (g_state.settings.show_all_menu || hides_something(activity())) {
+        const bool all = g_state.settings.show_all_menu;
+        lv_obj_t* b = side_button(side, all ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN, text(all ? T::kActiveOnly : T::kShowAll), false, toggle_show_all, 44);
+        lv_obj_set_user_data(b, reinterpret_cast<void*>(kShowAllTag + 0u));
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_border_color(b, color(mix(theme().border, theme().menu, 110)), 0);
+    }
+}
+
+constexpr int kLaunchWide = (kWidth - 2 * 16 - 3 * 12) / 4;
+constexpr int kLaunchHigh = 156;
+
+lv_obj_t* launch_tile(lv_obj_t* grid, const char* sign, T name, const std::string& figure, std::uint32_t edge, Handler handler) {
+    lv_obj_t* b = button(grid, "", false, std::move(handler), kSmall);
+    lv_obj_set_size(b, kLaunchWide, kLaunchHigh);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_set_style_border_color(b, color(edge), 0);
+    lv_obj_set_style_border_width(b, 2, 0);
+    lv_obj_delete(lv_obj_get_child(b, 0));
+    lv_obj_t* icon = label(b, sign, kSmall, theme().accent);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_48, 0);
+    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 14);
+    lv_obj_t* words = clipped(b, text(name), kMedium, theme().text, kLaunchWide - 16);
+    lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(words, 6, 74);
+    lv_obj_t* small = clipped(b, figure, kSmall, theme().muted, kLaunchWide - 16);
+    lv_obj_set_style_text_align(small, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(small, 6, 116);
+    return b;
+}
+
+// Every page as a large tile with its sign, its name and, where there is one, a figure.
+void menu_page(lv_obj_t* panel) {
+    lv_obj_t* grid = row(panel, 12);
+    const bool live = g_state.link == Link::kOk;
+    struct Tile { Page page; Menu entry; T name; const char* sign; };
+    static constexpr Tile kTiles[] = {{Page::kStatus, Menu::kStatus, T::kStatus, LV_SYMBOL_HOME},
+                                      {Page::kAlarms, Menu::kAlarms, T::kAlarms, LV_SYMBOL_BELL},
+                                      {Page::kAudio, Menu::kAudio, T::kAudio, LV_SYMBOL_AUDIO},
+                                      {Page::kMpx, Menu::kMpx, T::kMpx, LV_SYMBOL_SHUFFLE},
+                                      {Page::kRds, Menu::kRds, T::kRds, LV_SYMBOL_LIST},
+                                      {Page::kTransmitter, Menu::kTransmitter, T::kTransmitter, LV_SYMBOL_POWER},
+                                      {Page::kNetwork, Menu::kEquipment, T::kNetwork, LV_SYMBOL_WIFI},
+                                      {Page::kSystem, Menu::kEquipment, T::kSystem, LV_SYMBOL_DRIVE},
+                                      {Page::kUpdates, Menu::kEquipment, T::kUpdates, LV_SYMBOL_DOWNLOAD},
+                                      {Page::kLanguage, Menu::kEquipment, T::kSettings, LV_SYMBOL_SETTINGS},
+                                      {Page::kAbout, Menu::kEquipment, T::kAbout, LV_SYMBOL_FILE}};
+    for (const Tile& t : kTiles) {
+        if (!shown(t.entry)) continue;
+        const Page page = t.page;
+        std::string figure;
+        std::uint32_t edge = theme().border;
+        if (page == Page::kStatus && live) figure = text(view_text(g_state.overall)), edge = view_color(g_state.overall);
+        if (page == Page::kAlarms && live && g_state.alarms.ok) {
+            figure = std::to_string(g_state.alarms.active_total);
+            edge = g_state.alarms.active_total == 0 ? theme().good : theme().warning;
+        }
+        if (page == Page::kNetwork) figure = !g_state.cable_address.empty() ? g_state.cable_address : g_state.wifi_address;
+        if (page == Page::kUpdates || page == Page::kAbout) figure = g_state.version;
+        goes_to(launch_tile(grid, t.sign, t.name, figure, edge, [page] { show(page); }), page);
+    }
+    if (g_state.settings.show_all_menu || hides_something(activity())) {
+        const bool all = g_state.settings.show_all_menu;
+        lv_obj_t* b = launch_tile(grid, all ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN, all ? T::kActiveOnly : T::kShowAll, "", theme().accent, toggle_show_all);
+        lv_obj_set_user_data(b, reinterpret_cast<void*>(kShowAllTag + 0u));
+    }
 }
 
 void page_of(lv_obj_t* panel) {
-    if (g_page >= Page::kLanguage) settings_tabs(panel);
+    if (equipment_page(g_page)) settings_tabs(panel);
     switch (g_page) {
         case Page::kStatus: status_page(panel); break;
         case Page::kAudio: audio_page(panel); break;
@@ -1884,6 +2278,7 @@ void page_of(lv_obj_t* panel) {
         case Page::kServer: server_page(panel); break;
         case Page::kOperator: operator_page(panel); break;
         case Page::kAbout: about_page(panel); break;
+        case Page::kMenu: menu_page(panel); break;
     }
 }
 
@@ -1896,6 +2291,9 @@ std::string fingerprint() {
     };
     const auto number = [&add](double value) { add(std::to_string(value)); };
     number(static_cast<int>(g_page));
+    number(made_up_data());
+    const Activity at_work = activity();
+    number(at_work.known * 16 + at_work.input * 8 + at_work.mpx * 4 + at_work.rds * 2 + at_work.nodes);
     number(static_cast<int>(g_state.link));
     number(g_confirm.armed());
     number(g_pending.waiting(lv_tick_get()));
@@ -1986,6 +2384,7 @@ std::string fingerprint() {
         }
         case Page::kServer:
         case Page::kAbout: add(g_state.server_version); break;
+        case Page::kMenu: add(g_state.cable_address + g_state.wifi_address); break;
         case Page::kUpdates:
             add(g_state.cable_address + g_state.wifi_address + g_state.update_version + g_state.update_reason + g_state.update_trace + g_state.window_code);
             number(static_cast<int>(g_state.update));
@@ -2017,13 +2416,14 @@ void draw() {
     lv_obj_set_style_bg_color(screen, color(theme().background), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     header(g_area);
-    menu(g_area);
+    const bool launcher = g_page == Page::kMenu;
+    if (!launcher) menu(g_area);
     const int below = banner_shown() ? kBannerHeight : 0;
     if (below > 0) warning_banner(g_area);
     g_panel = box(g_area, theme().background, false);   // the last child: the page
     g_panel_page = g_page;
-    lv_obj_set_size(g_panel, kPageWidth, kHeight - kHeaderHeight - below);
-    lv_obj_set_pos(g_panel, kMenuWidth, kHeaderHeight + below);
+    lv_obj_set_size(g_panel, launcher ? kWidth : kPageWidth, kHeight - kHeaderHeight - below);
+    lv_obj_set_pos(g_panel, launcher ? 0 : kMenuWidth, kHeaderHeight + below);
     column(g_panel, 16, 10);
     lv_obj_add_flag(g_panel, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(g_panel, LV_DIR_VER);
@@ -2054,12 +2454,68 @@ void show(Page page) {
         forget_open();
         g_hand_watts.clear();
         g_page = page;
+        if (equipment_page(page)) g_equipment = page;
         watch_page();
         take_document();
     }
     g_page = page;
     hide_keyboard();
     redraw_later();
+}
+
+Page current_page() { return g_page; }
+
+bool splash_shown() { return g_splash != nullptr; }
+
+void splash(int language_of_screen, const std::string& version) {
+    g_state.settings.language = language_of_screen;
+    if (g_splash != nullptr) lv_obj_delete(g_splash);
+    g_splash = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(g_splash);
+    lv_obj_set_size(g_splash, kWidth, kHeight);
+    lv_obj_remove_flag(g_splash, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(g_splash, LV_OBJ_FLAG_CLICKABLE);   // a touch meant for the start screen does not reach a button under it
+    shade(g_splash, 0x0C1E46, 0x1D4ED8);
+    lv_obj_add_event_cb(g_splash, [](lv_event_t* e) {
+        if (lv_event_get_target(e) == g_splash) g_splash = nullptr;
+    }, LV_EVENT_DELETE, nullptr);
+    lv_obj_t* sign = wave(g_splash, 360, 190);
+    lv_obj_align(sign, LV_ALIGN_TOP_MID, 0, 74);
+    lv_obj_t* name = label(g_splash, "NEXUSWAVE", kLarge, 0xFFFFFF);
+    lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 296);
+    lv_obj_t* under = label(g_splash, "HMI  " + version, kSmall, 0xDDE6F6);
+    lv_obj_align(under, LV_ALIGN_TOP_MID, 0, 344);
+    lv_obj_t* bar = lv_bar_create(g_splash);
+    lv_obj_set_size(bar, 620, 22);
+    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 428);
+    lv_bar_set_range(bar, 0, 100);
+    lv_obj_set_style_bg_color(bar, color(0x060D1C), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_color(bar, color(kSilver), LV_PART_MAIN);
+    lv_obj_set_style_border_width(bar, 1, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(bar, color(0x4DA8FF), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_grad_color(bar, color(0xF4F7FC), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_grad_dir(bar, LV_GRAD_DIR_HOR, LV_PART_INDICATOR);
+    lv_obj_set_style_anim_duration(bar, 250, LV_PART_MAIN);
+    lv_obj_t* stage = label(g_splash, "", kMedium, 0xFFFFFF);
+    lv_obj_align(stage, LV_ALIGN_TOP_MID, 0, 470);
+}
+
+void boot_step(Boot stage) {
+    if (g_splash == nullptr) return;
+    static constexpr int kDone[] = {10, 30, 50, 70, 85, 100};
+    static constexpr T kWords[] = {T::kBootScreen, T::kBootTouch, T::kBootPages, T::kNetwork, T::kBootLink, T::kBootReady};
+    const auto at = static_cast<std::size_t>(stage);
+    // the children in the order splash() made them: wave, name, version, bar, stage
+    lv_bar_set_value(lv_obj_get_child(g_splash, 3), kDone[at], LV_ANIM_ON);
+    lv_obj_t* words = lv_obj_get_child(g_splash, 4);
+    lv_label_set_text(words, (std::string(text(kWords[at])) + "  " + std::to_string(kDone[at]) + " %").c_str());
+    lv_obj_align(words, LV_ALIGN_TOP_MID, 0, 470);
+    if (stage == Boot::kReady) {
+        lv_obj_remove_flag(g_splash, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_fade_out(g_splash, 350, 350);
+        lv_obj_delete_delayed(g_splash, 750);
+    }
 }
 
 void choose_node(const std::string& id) {
@@ -2141,6 +2597,7 @@ void meters(const MeterFrame& frame) {
     if (frame.missing) g_without_meters = true;
     if (frame.ok) {
         g_without_meters = !frame.any() && !frame.nodes.empty();
+        for (const NodeMeters& node : frame.nodes) g_made_up_meters = g_made_up_meters || node.simulated;
         for (const NodeMeters& node : frame.nodes) {
             if (node.clipped) g_clip_until[node.id] = now + kClipHeldMs;
             if (!node.has_input && !node.has_mpx) continue;
