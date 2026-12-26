@@ -19,6 +19,7 @@
 #include "themes.hpp"
 #include "fonts/fonts.h"
 #include "splash/art.h"
+#include "src/draw/lv_image_decoder_private.h"   // the decoded picture of a PNG
 
 namespace nexuswave::ui {
 namespace {
