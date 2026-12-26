@@ -1448,8 +1448,9 @@ void listen_card(lv_obj_t* panel) {
     card_line(o, text(T::kListenTitle), theme().text, kMedium);
     const bool allowed = g_state.settings.listen_enabled;
     const bool signed_in = g_state.session == Session::kSignedIn && role_may_listen(g_state.operator_role);
-    // the USB link carries text only
-    const bool usable = allowed && g_points.listen_enabled && g_points.listen_available && signed_in && !g_state.settings.use_usb;
+    // over the USB cable the program on the computer has to carry the sound
+    const bool cable_silent = g_state.settings.use_usb && !g_state.usb_sound;
+    const bool usable = allowed && g_points.listen_enabled && g_points.listen_available && signed_in && !cable_silent;
     lv_obj_t* line = row(o, 8);
     sign_button(line, LV_SYMBOL_POWER, allowed, true, [] {
         g_draft = g_state.settings;
@@ -1480,7 +1481,7 @@ void listen_card(lv_obj_t* panel) {
     card_line(o, std::string(text(T::kVolume)) + " " + std::to_string(g_state.settings.listen_volume) + " %", theme().muted);
     std::string state;
     if (!allowed) state = std::string(text(T::kListenAllow)) + ": " + text(T::kOff);
-    else if (g_state.settings.use_usb) state = text(T::kListenNeedsNetwork);
+    else if (cable_silent) state = text(T::kListenNoCableSound);
     else if (!g_points.listen_enabled) state = text(T::kListenServerOff);
     else if (!g_points.listen_available) state = text(T::kListenNothing);
     else if (!signed_in) state = text(T::kListenSignIn);
@@ -2614,7 +2615,7 @@ std::string fingerprint() {
             number(g_points.ok);
             number(g_points.listen_enabled * 2 + g_points.listen_available);
             number(g_stage * 3 + g_side);
-            number(g_state.settings.listen_enabled * 1000 + g_state.settings.listen_volume + g_state.settings.use_usb * 100000);
+            number(g_state.settings.listen_enabled * 1000 + g_state.settings.listen_volume + g_state.settings.use_usb * 100000 + g_state.usb_sound * 200000);
             number(static_cast<int>(g_state.listening) * 2 + g_state.listen_failed);
             add(g_state.session == Session::kSignedIn ? g_state.operator_role : std::string());
             break;

@@ -29,6 +29,8 @@ constexpr std::uint64_t kPingEveryMs = 2000;
 constexpr std::uint64_t kLostAfterMs = 6000;
 constexpr std::uint32_t kReadTimeoutMs = 4000;
 constexpr std::uint32_t kWriteTimeoutMs = 11000;
+constexpr int kSoundRate = 16000;                          // of the sound that travels: one channel, 16 bit
+constexpr std::size_t kSoundHeld = kSoundRate * 2 / 2;     // half a second at most waits to be heard
 
 inline std::uint32_t crc32(std::string_view data) {
     std::uint32_t crc = 0xFFFFFFFFu;
@@ -59,6 +61,28 @@ inline std::string_view document_of(std::string_view line) {
     return crc32(document) == wanted ? document : std::string_view{};
 }
 
+// The bytes of a base64 text; "" for anything that is not one.
+inline std::string from_base64(std::string_view text) {
+    if (text.empty() || text.size() % 4 != 0) return {};
+    std::string out;
+    out.reserve(text.size() / 4 * 3);
+    std::uint32_t held = 0;
+    int bits = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == '=' && i + 2 >= text.size()) break;
+        const int digit = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+        if (digit < 0) return {};
+        held = ((held << 6) | static_cast<std::uint32_t>(digit)) & 0xFFFFFFu;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += static_cast<char>((held >> bits) & 0xFFu);
+        }
+    }
+    return out;
+}
+
 // Where the piece that starts at `from` ends: `most` bytes at most and never inside a UTF-8 character.
 inline std::size_t piece_end(std::string_view body, std::size_t from, std::size_t most) {
     if (body.size() - from <= most) return body.size();
@@ -85,12 +109,50 @@ public:
         return up_locked(now_ms);
     }
 
+    // Whether the program on the computer carries sound.
+    bool offers_sound() const {
+        const std::lock_guard<std::mutex> hold(lock_);
+        return ready_ && sound_offered_;
+    }
+
+    // Asks for the sound of a point ("stream", "processor", "coder") with the authorization of the signed in account; "" stops. One at a time.
+    bool listen(const std::string& point, const std::string& authorization) {
+        std::uint32_t id = 0;
+        {
+            const std::lock_guard<std::mutex> hold(lock_);
+            id = ++last_id_;
+            sound_id_ = point.empty() ? 0 : id;
+            sound_.clear();
+            sound_end_.clear();
+        }
+        json::Writer w;
+        w.begin_object().field("t", "listen").field("id", static_cast<long long>(id)).field("point", point).field("a", authorization).end_object();
+        return send(w.str());
+    }
+
+    // The sound that arrived since the last call.
+    std::string take_sound() {
+        const std::lock_guard<std::mutex> hold(lock_);
+        std::string out;
+        out.swap(sound_);
+        return out;
+    }
+
+    // Why the sound ended; "" while it goes on.
+    std::string sound_end() const {
+        const std::lock_guard<std::mutex> hold(lock_);
+        return sound_end_;
+    }
+
     void tick(std::uint64_t now_ms) {
         std::string frame;
         {
             const std::lock_guard<std::mutex> hold(lock_);
             if (ready_ && !up_locked(now_ms)) {
                 ready_ = false;
+                if (sound_id_ != 0) sound_end_ = "link_lost";
+                sound_id_ = 0;
+                sound_.clear();
                 for (auto& entry : waiting_) entry.second.done = true, entry.second.reply = Reply{};
                 changed_.notify_all();
             }
@@ -175,9 +237,24 @@ private:
         if (type == "ready") {
             if (root.integer_or("v", 0, 0, 1000) != 1) return;
             ready_ = true;
+            sound_offered_ = root.integer_or("audio", 0, 0, 1) == 1;
             heard_ = now_ms;
         } else if (type == "pong") {
             heard_ = now_ms;
+        } else if (type == "audio" || type == "audio_end") {
+            heard_ = now_ms;
+            if (sound_id_ == 0 || root.integer_or("id", 0, 0, 0xFFFFFFFFll) != static_cast<long long>(sound_id_)) return;
+            if (type == "audio_end") {
+                sound_end_ = root.string_or("reason", "unavailable").substr(0, 40);
+                sound_id_ = 0;
+                sound_.clear();
+                return;
+            }
+            const std::string piece = from_base64(root.string_or("d", ""));
+            if (piece.empty() || piece.size() % 2 != 0) return;
+            // what is too old to be of use is dropped
+            if (sound_.size() + piece.size() > kSoundHeld) sound_.clear();
+            sound_ += piece;
         } else if (type == "res") {
             heard_ = now_ms;
             const auto found = waiting_.find(static_cast<std::uint32_t>(root.integer_or("id", 0, 0, 0xFFFFFFFFll)));
@@ -207,6 +284,9 @@ private:
     bool ready_ = false;
     std::uint64_t heard_ = 0, said_ = 0;
     std::uint32_t last_id_ = 0;
+    bool sound_offered_ = false;
+    std::uint32_t sound_id_ = 0;   // 0: nothing is listened to
+    std::string sound_, sound_end_;
 };
 
 }  // namespace nexuswave::usb

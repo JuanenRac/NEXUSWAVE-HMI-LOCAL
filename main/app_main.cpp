@@ -778,6 +778,14 @@ void listen_task(void*) {
     std::uint8_t* buffer = nullptr;
     ListenPoint playing = ListenPoint::kNone;
     std::int64_t from = 0;
+    ListenPoint asked = ListenPoint::kNone;   // over the USB cable
+    std::uint32_t quiet_since = 0;
+    const auto give_up = [] {
+        change([](ui::State& s) {
+            s.listening = ListenPoint::kNone;
+            s.listen_failed = true;
+        });
+    };
     for (;;) {
         Settings settings;
         std::string token;
@@ -794,9 +802,43 @@ void listen_task(void*) {
             playing = wanted;
             from = 0;
         }
+        // over the cable the computer is told when to stop
+        if (asked != ListenPoint::kNone && (wanted == ListenPoint::kNone || token.empty() || !settings.use_usb)) {
+            g_usb.listen("", "");
+            asked = ListenPoint::kNone;
+        }
         if (wanted == ListenPoint::kNone || token.empty()) {
             speaker_stop();
             vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        if (settings.use_usb) {
+            const std::uint32_t now = static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
+            if (asked != wanted) {
+                if (!g_usb.offers_sound() || !g_usb.listen(listen_name(wanted), "Bearer " + token)) {
+                    give_up();
+                    continue;
+                }
+                asked = wanted;
+                quiet_since = now;
+            }
+            const std::string sound = g_usb.take_sound();
+            bool failed = !g_usb.sound_end().empty() || now - quiet_since > 4000;
+            if (!failed && !sound.empty()) {
+                quiet_since = now;
+                failed = speaker_start(usb::kSoundRate, 1, settings.listen_volume) != ESP_OK;
+                if (!failed) {
+                    speaker_volume(settings.listen_volume);
+                    failed = speaker_write(reinterpret_cast<const std::uint8_t*>(sound.data()), sound.size()) != ESP_OK;
+                }
+            }
+            if (failed) {
+                g_usb.listen("", "");
+                asked = ListenPoint::kNone;
+                give_up();
+            } else if (sound.empty()) {
+                vTaskDelay(pdMS_TO_TICKS(20));
+            }
             continue;
         }
         if (buffer == nullptr) buffer = static_cast<std::uint8_t*>(heap_caps_malloc(kPieceMaxBytes, MALLOC_CAP_SPIRAM));
@@ -819,10 +861,7 @@ void listen_task(void*) {
             failed = speaker_write(sound.samples + at, std::min(kSlice, sound.bytes - at)) != ESP_OK;
         }
         if (failed) {
-            change([](ui::State& s) {
-                s.listening = ListenPoint::kNone;
-                s.listen_failed = true;
-            });
+            give_up();
             continue;
         }
         from = piece.from + kPieceMs;
@@ -1078,6 +1117,7 @@ void refresh(lv_timer_t*) {
         g_state.cable_address = cable;
         g_state.wifi_address = radio;
         g_state.usb_up = g_usb.up(now_ms());
+        g_state.usb_sound = g_usb.offers_sound();
         // a session given over the cable ends with it: the next computer on the cable never gets it
         if (!g_state.usb_up && g_token_server.compare(0, kUsbScheme.size(), kUsbScheme) == 0) forget_session(g_state);
         g_state.clock_minute = clock::minute(g_state.clock, now_ms());
