@@ -247,6 +247,12 @@ void check_meters() {
     wait_ms(kMeterStaleMs + 1000);
     run();
     expect(ui::redraws() == drawn, "stale meter readings drew the page again");
+    // the measuring points and the listening appear once the server answers about them
+    ui::points(parse_points("{\"simulated\":true,\"listen\":{\"enabled\":true,\"available\":true},\"points\":[{\"id\":\"processor_input\",\"channels\":"
+                            "[{\"name\":\"left\",\"peak_dbfs\":-6,\"rms_dbfs\":-18},{\"name\":\"right\",\"peak_dbfs\":-7,\"rms_dbfs\":-19}]}]}",
+                            1));
+    run();
+    expect(ui::redraws() > drawn, "the measuring points did not draw the page");
 }
 
 // The same, with the operator actions on and an operator signed in.

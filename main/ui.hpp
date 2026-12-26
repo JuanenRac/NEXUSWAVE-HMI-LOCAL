@@ -12,6 +12,7 @@
 #include "redundancy_api.hpp"
 #include "alerts_api.hpp"
 #include "edit_api.hpp"
+#include "listen.hpp"
 #include "lvgl.h"
 #include "meters.hpp"
 #include "operator_api.hpp"
@@ -93,6 +94,8 @@ struct State {
     std::string operator_name, operator_role;
     EditView edit;
     CardView card;
+    ListenPoint listening = ListenPoint::kNone;   // the point that sounds on the speaker
+    bool listen_failed = false;
     Notice notice = Notice::kNone;
     std::string notice_reason;   // the short word of a refusal, shown as it is
     // the screen itself
@@ -123,6 +126,7 @@ struct Actions {
     std::function<void()> card_cancel;   // drops the preview and what was said
     std::function<void(bool)> watch_processor;   // the page of the audio processor is on the glass: its readings are wanted often
     std::function<void(const std::string& body)> change_processor;   // called only after two touches, by an account that may
+    std::function<void(ListenPoint)> listen;   // kNone: stop
 };
 
 // kLanguage to kAbout are the tabs of Settings; kMenu is the page of large tiles that reaches every other one.
@@ -146,6 +150,8 @@ Page current_page();
 void update(const State& state);
 // The last answer about the level meters. The bars move by themselves; the page is drawn again only when what it holds changes.
 void meters(const MeterFrame& frame);
+// The last answer about the measuring points; one that is not ok takes their cards away.
+void points(const PointsFrame& frame);
 // How many times a page has been drawn: the simulator checks that the meters do not draw it again.
 std::uint32_t redraws();
 // For the simulator and the pictures.

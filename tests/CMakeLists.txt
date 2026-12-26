@@ -57,3 +57,7 @@ add_test(NAME usb_link COMMAND test_usb_link)
 # The settings file of the microSD card.
 add_executable(test_settings_file test_settings_file.cpp)
 add_test(NAME settings_file COMMAND test_settings_file)
+
+# The measuring points of the audio path and the listening.
+add_executable(test_listen test_listen.cpp)
+add_test(NAME listen COMMAND test_listen)

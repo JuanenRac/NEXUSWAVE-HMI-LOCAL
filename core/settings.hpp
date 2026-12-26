@@ -27,6 +27,9 @@ struct Address {
 };
 
 // Everything that leaves the screen or changes its program starts off.
+// The loudest the speaker is driven: under the top of the codec, for its 3 W.
+inline constexpr int kMaxListenVolume = 70;
+
 struct Settings {
     int language = 0;
     int theme = kDefaultTheme;
@@ -52,6 +55,8 @@ struct Settings {
     int rds_profile = 3;             // complete: what the screen showed before there were profiles
     bool card_enabled = false;       // the settings can be saved to and read from a microSD card
     bool card_passwords = false;     // ... and that file may carry the Wi-Fi password and the token, encrypted with a passphrase
+    bool listen_enabled = false;     // listening on the speaker of the screen: off as shipped, and it still needs a signed in account and the switch of the server
+    int listen_volume = 40;          // 0 to kMaxListenVolume, in percent of the codec
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -130,6 +135,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("show_all_menu", s.show_all_menu);
     w.field("rds_profile", s.rds_profile);
     w.field("card_enabled", s.card_enabled).field("card_passwords", s.card_passwords);
+    w.field("listen_enabled", s.listen_enabled).field("listen_volume", s.listen_volume);
     w.end_object();
     return w.str();
 }
@@ -187,6 +193,8 @@ inline Settings settings_from_json(std::string_view text) {
     s.rds_profile = whole("rds_profile", s.rds_profile, 0, kRdsProfileCount - 1);
     s.card_enabled = root.bool_or("card_enabled", false);
     s.card_passwords = root.bool_or("card_passwords", false);
+    s.listen_enabled = root.bool_or("listen_enabled", false);
+    s.listen_volume = whole("listen_volume", s.listen_volume, 0, kMaxListenVolume);
     return s;
 }
 

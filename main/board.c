@@ -189,6 +189,8 @@ esp_err_t board_lvgl_start(lv_display_t** display) {
 }
 
 // ---- I2C and touch ----
+i2c_master_bus_handle_t board_i2c_bus(void) { return s_i2c; }
+
 esp_err_t board_i2c_start(char* found, size_t size) {
   snprintf(found, size, "none");
   const i2c_master_bus_config_t config = {

@@ -38,6 +38,8 @@ CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
 # the header of the page that receives a package carries its signature file
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=4096
 
+# the codec of the speaker uses the same I2C driver as the touch: the old one must not be linked in
+CONFIG_CODEC_I2C_BACKWARD_COMPATIBLE=n
 CONFIG_LV_COLOR_DEPTH_16=y
 # the memory of LVGL comes from the external RAM first (main/board.c)
 CONFIG_LV_USE_CUSTOM_MALLOC=y

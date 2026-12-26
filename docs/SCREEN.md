@@ -149,3 +149,11 @@ Writing the copy back at address 0 returns the board to what it was.
 * Over the network the server is read over plain HTTP.
 * The firmware of the ESP32-C6 is not updated by this program; it uses the one already on the board.
 * No image is published in a release yet.
+
+## Measuring points and listening
+
+With a server that offers `GET /api/v1/audio/points`, the Audio page starts with two cards. The first chooses with sign buttons the audio processor or the stereo coder, and their input, output or both; after the coder the three figures of the composite signal are shown. The second listens on the speaker of the board: what arrives by the network, after the processor or after the stereo coder, one at a time, with stop and volume buttons.
+
+Listening is **off as shipped** and needs four things: its button on this screen, the switch of the server, a signed in administrator, technician or operator (so the operator actions on), and a server that has sound. No node sends its audio yet: the only sound is made up by the simulation of the server and marked as simulated. The volume goes from 0 to 70 % of the codec (40 % from the factory). Leaving the page or signing out stops it. It works over the network; the USB cable link carries text only.
+
+The speaker (3 W, 4 ohm) is driven by the ES8311 codec of the board and its amplifier (I2S on GPIO 13, 12, 10 and 9, amplifier on GPIO 11, as in the maker's schematic and example). **Nothing of this has been heard on a board.**

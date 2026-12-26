@@ -5,6 +5,7 @@
 // touched twice; nothing here switches RF on by itself. Operator actions and both ways of updating start off.
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -20,7 +21,9 @@
 #include "contract_version.hpp"
 #include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
+#include "speaker.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "esp_random.h"
@@ -623,6 +626,7 @@ void server_task(void*) {
 
 // The level meters have a task and a pace of their own, apart from the readings that redraw the pages.
 void meter_task(void*) {
+    std::uint32_t points_at = 0;
     for (;;) {
         Settings settings;
         bool linked = false;
@@ -639,6 +643,24 @@ void meter_task(void*) {
             });
         }
         const std::string url = server_url(settings, kMetersPath);
+        // the measuring points are asked for only while their page is on the glass, once a second: the server limits the requests of one address
+        const std::uint32_t now = static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
+        if (linked && !url.empty() && now - points_at >= kPointsWaitMs) {
+            bool on_audio = false;
+            if (lvgl_port_lock(0)) {
+                on_audio = ui::current_page() == ui::Page::kAudio;
+                lvgl_port_unlock();
+            }
+            if (on_audio) {
+                points_at = now;
+                const Answer answer = get(server_url(settings, kPointsPath), authorization(settings));
+                // one that did not arrive leaves what there is to grow old; a server without the points takes the cards away
+                if ((answer.status == 200 || answer.status == 404) && lvgl_port_lock(0)) {
+                    ui::points(parse_points(answer.body, static_cast<double>(now)));
+                    lvgl_port_unlock();
+                }
+            }
+        }
         if (linked && !url.empty()) {
             const Answer answer = get(url, authorization(settings));
             MeterFrame frame = answer.status == 200 ? parse_meters(answer.body) : MeterFrame{};
@@ -652,6 +674,107 @@ void meter_task(void*) {
             }
         }
         vTaskDelay(pdMS_TO_TICKS(wait));
+    }
+}
+
+// ---- listening on the speaker ----
+// The point asked for; the task below follows it and nothing else starts or stops the speaker.
+void listen_to(ListenPoint point) {
+    change([point](ui::State& s) {
+        s.listening = point;
+        s.listen_failed = false;
+    });
+}
+
+struct Piece {
+    int status = 0;          // 0: no answer
+    std::size_t size = 0;
+    std::int64_t from = 0;   // the moment the piece starts, on the clock of the server
+};
+
+esp_err_t on_piece_header(esp_http_client_event_t* event) {
+    if (event->event_id == HTTP_EVENT_ON_HEADER && event->user_data != nullptr && strcasecmp(event->header_key, "x-nexuswave-from") == 0) {
+        *static_cast<std::int64_t*>(event->user_data) = std::strtoll(event->header_value, nullptr, 10);
+    }
+    return ESP_OK;
+}
+
+// One piece of sound into `buffer`. As any request here, no redirect is followed.
+Piece fetch_piece(const std::string& url, const std::string& authorization, std::uint8_t* buffer, std::size_t room) {
+    Piece piece;
+    esp_http_client_config_t config{};
+    config.url = url.c_str();
+    config.timeout_ms = 4000;
+    config.disable_auto_redirect = true;
+    config.event_handler = on_piece_header;
+    config.user_data = &piece.from;
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == nullptr) return piece;
+    esp_http_client_set_header(client, "Authorization", authorization.c_str());
+    if (esp_http_client_open(client, 0) == ESP_OK && esp_http_client_fetch_headers(client) >= 0) {
+        piece.status = esp_http_client_get_status_code(client);
+        while (piece.status == 200 && piece.size < room) {
+            const int got = esp_http_client_read(client, reinterpret_cast<char*>(buffer) + piece.size, static_cast<int>(room - piece.size));
+            if (got <= 0) break;
+            piece.size += static_cast<std::size_t>(got);
+        }
+    }
+    esp_http_client_cleanup(client);
+    return piece;
+}
+
+void listen_task(void*) {
+    std::uint8_t* buffer = nullptr;
+    ListenPoint playing = ListenPoint::kNone;
+    std::int64_t from = 0;
+    for (;;) {
+        Settings settings;
+        std::string token;
+        ListenPoint wanted = ListenPoint::kNone;
+        change([&](ui::State& s) {
+            settings = s.settings;
+            const bool may = s.settings.listen_enabled && s.session == ui::Session::kSignedIn && role_may_listen(s.operator_role) &&
+                             g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
+            if (!may) s.listening = ListenPoint::kNone;
+            wanted = s.listening;
+            if (may) token = g_token;
+        });
+        if (wanted != playing) {
+            playing = wanted;
+            from = 0;
+        }
+        if (wanted == ListenPoint::kNone || token.empty()) {
+            speaker_stop();
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        if (buffer == nullptr) buffer = static_cast<std::uint8_t*>(heap_caps_malloc(kPieceMaxBytes, MALLOC_CAP_SPIRAM));
+        const std::string url = server_url(settings, listen_path(wanted, from).c_str());
+        const Piece piece = buffer == nullptr || url.empty() ? Piece{} : fetch_piece(url, "Bearer " + token, buffer, kPieceMaxBytes);
+        // the moment asked for was left behind: begin again from now
+        if (piece.status == 400 && from > 0) {
+            from = 0;
+            continue;
+        }
+        const Sound sound = piece.status == 200 ? parse_wav(buffer, piece.size) : Sound{};
+        bool failed = !sound.ok || piece.from <= 0 || speaker_start(sound.rate, sound.channels, settings.listen_volume) != ESP_OK;
+        if (!failed) speaker_volume(settings.listen_volume);
+        // in small slices, so that "stop" is heard at once
+        constexpr std::size_t kSlice = 2048;
+        for (std::size_t at = 0; !failed && at < sound.bytes; at += kSlice) {
+            bool still = false;
+            change([&](ui::State& s) { still = s.listening == wanted; });
+            if (!still) break;
+            failed = speaker_write(sound.samples + at, std::min(kSlice, sound.bytes - at)) != ESP_OK;
+        }
+        if (failed) {
+            change([](ui::State& s) {
+                s.listening = ListenPoint::kNone;
+                s.listen_failed = true;
+            });
+            continue;
+        }
+        from = piece.from + kPieceMs;
     }
 }
 
@@ -972,6 +1095,7 @@ extern "C" void app_main(void) {
         actions.restart = [] { post([] { esp_restart(); }); };
         actions.sign_in = sign_in;
         actions.sign_out = sign_out;
+        actions.listen = listen_to;
         actions.order = give_order;
         actions.watch = watch_edit;
         actions.save_edit = save_edit;
@@ -996,5 +1120,6 @@ extern "C" void app_main(void) {
     // tools/check_task_stacks.py holds what each of these needs below their sizes: the meters task draws whole pages
     xTaskCreate(server_task, "server", 12288, nullptr, 3, nullptr);
     xTaskCreate(meter_task, "meters", 16384, nullptr, 3, nullptr);
+    xTaskCreate(listen_task, "listen", 12288, nullptr, 3, nullptr);
     boot(ui::Boot::kReady);
 }

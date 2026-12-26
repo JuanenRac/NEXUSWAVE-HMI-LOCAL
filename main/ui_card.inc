@@ -26,6 +26,8 @@ std::string card_name(card::Key key) {
         case card::Key::Redundancy: return text(T::kRedundancy);
         case card::Key::MenuAll: return text(T::kShowAll);
         case card::Key::RdsProfile: return std::string(text(T::kRds)) + " - " + text(T::kRdsProfile);
+        case card::Key::ListenOn: return text(T::kListenAllow);
+        case card::Key::ListenVolume: return text(T::kVolume);
     }
     return {};
 }
