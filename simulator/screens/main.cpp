@@ -151,7 +151,7 @@ processor::State made_up_processor(bool enabled, bool bypass) {
     const std::string on = enabled ? "true" : "false", by = bypass ? "true" : "false", acting = enabled && !bypass ? "true" : "false";
     std::string spectrum;
     for (int i = 0; i < 24; ++i) spectrum += (i > 0 ? "," : "") + std::to_string(-14 - i - (i % 3) * 4);
-    return processor::parse("{\"available\":true,\"simulated\":true,\"enabled\":" + on + ",\"bypass\":" + by + ",\"processing\":" + acting +
+    processor::State made = processor::parse("{\"available\":true,\"simulated\":true,\"enabled\":" + on + ",\"bypass\":" + by + ",\"processing\":" + acting +
         ",\"preset\":\"music\",\"settings\":{\"agc\":true,\"multiband\":true,\"limiter\":true,\"true_peak\":false},"
         "\"presets\":[{\"name\":\"safe\"},{\"name\":\"speech\"},{\"name\":\"music\"}],"
         "\"meters\":{\"input\":{\"left\":{\"peak_dbfs\":-9.0,\"rms_dbfs\":-19.0},\"right\":{\"peak_dbfs\":-7.5,\"rms_dbfs\":-18.0}},"
@@ -159,6 +159,9 @@ processor::State made_up_processor(bool enabled, bool bypass) {
         "\"agc_gain_db\":3.5,\"band_reduction_db\":[4.0,2.5,1.0],\"limiter_reduction_db\":1.8,"
         "\"lufs\":{\"momentary\":-10.2,\"short_term\":-10.8},\"mpx\":{\"deviation_khz\":68.0,\"pilot_percent\":9.0,\"rds_percent\":2.6},"
         "\"spectrum_db\":[" + spectrum + "]}}");
+    made.values = {0.0, -18.0, 9.0, 12.0, -55.0, 500.0, 3000.0, 200.0, 3500.0, -18.0, 3.0, 20.0, 200.0, 3.0,
+                   -18.0, 2.5, 15.0, 150.0, 2.0, -20.0, 2.0, 5.0, 100.0, 2.0, 0.0, -1.0, 1.5, 100.0};
+    return made;
 }
 
 ui::State made_up() {
@@ -695,6 +698,33 @@ void draw_editing(const std::string& directory, const std::string& prefix, const
     ui::update(state);
 }
 
+// What the screen changes as Studio does: the FM frequency, the RDS station, and the cable that needs no account.
+void draw_as_studio(const std::string& directory, const std::string& prefix, const ui::State& state) {
+    ui::State admin = signed_in(state);
+    ui::update(admin);
+    ui::show(ui::Page::kTransmitter);
+    ui::choose_node("tx-control-sim");
+    scroll_to_end();
+    picture(directory, prefix + "transmitter-frequency");
+    ui::State station = editing(state, edit::Target::kRds);
+    station.station = {"tx-control-sim", true,
+                       "nexuswave-rds=1\npi=C201\nps=NEXUS\nradiotext=Laboratory test signal\npty=10\ntp=1\nta=0\nmusic=1\nstereo=1\naf=89.1,100.5\n"};
+    ui::update(station);
+    ui::show(ui::Page::kRdsEdit);
+    ui::update(station);
+    picture(directory, prefix + "station");
+    ui::State cabled = signed_in(state);
+    cabled.settings.use_usb = cabled.usb_up = cabled.usb_open = cabled.cable = true;
+    cabled.operator_name.clear();
+    cabled.operator_role = "technician";
+    ui::show(ui::Page::kStatus);
+    ui::update(cabled);
+    ui::show(ui::Page::kOperator);
+    picture(directory, prefix + "operator-cable");
+    ui::show(ui::Page::kStatus);
+    ui::update(state);
+}
+
 // No change of the processor leaves without permission, nor with one touch.
 void check_processor() {
     static int sent = 0;
@@ -831,6 +861,7 @@ int main(int argc, char** argv) {
         picture(directory, prefix + "warning-banner-off");
         ui::update(state);
         draw_editing(directory, prefix, state);
+        draw_as_studio(directory, prefix, state);
         // the reception of a package, open, with one received
         state.settings.update_github = state.settings.update_package = true;
         state.window_open = true;
