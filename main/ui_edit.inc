@@ -108,8 +108,8 @@ T problem_text(edit::Problem problem) {
 bool edit_open(lv_obj_t* panel) {
     if (!connected(panel)) return false;
     const bool wanted = g_page == Page::kRdsEdit ? g_state.settings.edit_rds : g_state.settings.edit_power;
-    if (!wanted || !g_state.settings.operator_actions) return note(panel, T::kEditOff), false;
-    if (g_state.session != Session::kSignedIn) return note(panel, T::kSignInFirst), false;
+    if (!wanted || !actions_on(g_state)) return note(panel, T::kEditOff), false;
+    if (g_state.session != Session::kSignedIn) return note(panel, sign_note()), false;
     if (!edit::role_may_edit(g_state.operator_role)) return note(panel, T::kEditRole), false;
     return true;
 }
@@ -516,6 +516,7 @@ void edit_page(lv_obj_t* panel) {
     note(panel, rds ? T::kRdsSendNote : T::kPowerSimNote);
     if (rds) rds_profile_row(panel);
     if (!edit_open(panel) || !edit_nodes(panel)) return;
+    if (rds) station_card(panel);
     const std::string key = std::to_string(static_cast<int>(page_target(g_page))) + " " + g_node;
     if (key != g_work_key) {
         note(panel, g_state.edit.too_large && g_state.edit.node == g_node ? T::kNotEditable : T::kReading);
@@ -530,5 +531,6 @@ void edit_page(lv_obj_t* panel) {
 std::string edit_print() {
     const EditView& e = g_state.edit;
     return std::to_string(g_edit_serial) + " " + std::to_string(static_cast<int>(e.save)) + e.reason + e.doc.written + e.doc.slot + e.doc.ps + e.doc.radiotext +
-           edit::shown(e.doc.level_w) + (e.too_large ? "L" : "") + (e.server_now_ms > 0 ? "c" : "") + g_work_key;
+           edit::shown(e.doc.level_w) + (e.too_large ? "L" : "") + (e.server_now_ms > 0 ? "c" : "") + g_work_key +
+           (g_state.station.loaded ? g_state.station.node + g_state.station.text : std::string()) + std::to_string(static_cast<int>(g_state.notice));
 }

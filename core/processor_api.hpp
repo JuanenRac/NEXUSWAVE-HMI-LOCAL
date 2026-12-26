@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "json.hpp"
+#include "processor_params.hpp"
 
 namespace nexuswave::processor {
 
@@ -37,6 +38,7 @@ struct State {
     bool enabled = false, bypass = false, processing = false;
     bool agc = false, multiband = false, limiter = false, true_peak = false;
     double input_gain_db = NAN, output_gain_db = NAN, ceiling_db = NAN;
+    std::array<double, kParamCount> values{};   // every adjustment, in the order of kParams; only meaningful while `ok`
     std::string preset;   // "" while the settings are those of no preset
     std::vector<std::string> presets;
     Meters meters;
@@ -145,6 +147,7 @@ inline State parse(std::string_view text) {
     s.input_gain_db = detail::figure(*settings, "input_gain_db", -24, 24);
     s.output_gain_db = detail::figure(*settings, "output_gain_db", -24, 12);
     s.ceiling_db = detail::figure(*settings, "ceiling_db", -12, 0);
+    for (std::size_t i = 0; i < kParamCount; ++i) s.values[i] = detail::figure(*settings, kParams[i].name, kParams[i].low, kParams[i].high);
     const std::string preset = root.string_or("preset", "");
     if (preset_name(preset)) s.preset = preset;
     for (const json::Value& item : presets->items) {

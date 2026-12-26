@@ -22,7 +22,7 @@ STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 def glyphs() -> dict[str, str]:
     """The characters beyond Latin that each of ja and zh needs, and "names": those of the language names."""
-    source = "".join((ROOT / "core" / name).read_text(encoding="utf-8") for name in ("screen_text.hpp", "alarm_text.hpp", "processor_text.hpp"))
+    source = "".join((ROOT / "core" / name).read_text(encoding="utf-8") for name in ("screen_text.hpp", "alarm_text.hpp", "processor_text.hpp", "processor_params.hpp"))
     rows = [STRING.findall(line) for line in source.splitlines() if line.startswith('    {"')]
     rows = [row for row in rows if len(row) == 8]
     names = STRING.findall(re.search(r"kLanguageNames\{([^}]*)\}", source).group(1))

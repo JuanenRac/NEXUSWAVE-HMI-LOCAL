@@ -256,7 +256,7 @@ inline Alarms parse_alarms(std::string_view text) {
 }
 
 // ---- orders ----
-enum class OrderKind { kAcknowledge, kIdentify, kRestartNode, kStartRf, kStopRf, kEndWarning, kSwitchEws, kSwitchTmc, kSwitchOperatorStart };
+enum class OrderKind { kAcknowledge, kIdentify, kRestartNode, kStartRf, kStopRf, kEndWarning, kSwitchEws, kSwitchTmc, kSwitchOperatorStart, kFrequency };
 
 struct Order {
     OrderKind kind = OrderKind::kIdentify;
@@ -268,9 +268,32 @@ inline bool is_switch(OrderKind kind) { return kind == OrderKind::kSwitchEws || 
 // The switches of the server are changed with PUT; every other order with POST.
 inline bool order_uses_put(OrderKind kind) { return is_switch(kind); }
 
+inline std::string frequency_code(std::string_view typed);
+
 inline bool valid_order(const Order& o) {
+    if (o.kind == OrderKind::kFrequency) return valid_node_id(o.node_id) && !o.code.empty() && frequency_code(o.code) == o.code;
     if (is_switch(o.kind)) return o.node_id.empty() && (o.code == "on" || o.code == "off");
     return valid_node_id(o.node_id) && (o.kind != OrderKind::kAcknowledge || valid_alarm_code(o.code));
+}
+
+// A frequency as it is sent: 87.50 to 108.00 MHz with two decimals; "" when what was typed is not one. A comma is taken as the point.
+inline std::string frequency_code(std::string_view typed) {
+    int hundredths = 0, decimals = -1;
+    if (typed.empty() || typed.size() > 6) return "";
+    for (const char c : typed) {
+        if ((c == '.' || c == ',') && decimals < 0) {
+            decimals = 0;
+        } else if (c >= '0' && c <= '9' && decimals < 2) {
+            hundredths = hundredths * 10 + (c - '0');
+            if (decimals >= 0) ++decimals;
+        } else {
+            return "";
+        }
+    }
+    for (int i = decimals < 0 ? 0 : decimals; i < 2; ++i) hundredths *= 10;
+    if (hundredths < 8750 || hundredths > 10800) return "";
+    const int cents = hundredths % 100;
+    return std::to_string(hundredths / 100) + (cents < 10 ? ".0" : ".") + std::to_string(cents);
 }
 
 // What two touches must agree on.
@@ -286,7 +309,8 @@ inline const char* command_name(OrderKind kind) {
         case OrderKind::kEndWarning:
         case OrderKind::kSwitchEws:
         case OrderKind::kSwitchTmc:
-        case OrderKind::kSwitchOperatorStart: break;
+        case OrderKind::kSwitchOperatorStart:
+        case OrderKind::kFrequency: break;
     }
     return "";
 }
@@ -297,11 +321,14 @@ inline std::string order_path(const Order& o) {
     if (o.kind == OrderKind::kAcknowledge) return "/api/v1/alarms/acknowledge";
     if (is_switch(o.kind)) return "/api/v1/rds-alerts";
     if (o.kind == OrderKind::kEndWarning) return "/api/v1/nodes/" + o.node_id + "/rds-warning/end";
+    if (o.kind == OrderKind::kFrequency) return "/api/v1/nodes/" + o.node_id + "/frequency";
     return "/api/v1/nodes/" + o.node_id + "/commands";
 }
 
 inline std::string order_body(const Order& o) {
     if (!valid_order(o)) return "";
+    // the code was checked: digits and one point
+    if (o.kind == OrderKind::kFrequency) return "{\"frequency_mhz\":" + o.code + ",\"confirm\":true}";
     json::Writer w;
     w.begin_object();
     if (o.kind == OrderKind::kAcknowledge) {
@@ -359,7 +386,7 @@ inline bool role_may_order(std::string_view role) { return role == "admin" || ro
 // Restarting a node is left to administrators and technicians and the switches of warnings to administrators; the server refuses them to the others.
 inline bool role_may_send(std::string_view role, OrderKind kind) {
     if (is_switch(kind)) return role == "admin";
-    return role_may_order(role) && (kind != OrderKind::kRestartNode || role != "operator");
+    return role_may_order(role) && ((kind != OrderKind::kRestartNode && kind != OrderKind::kFrequency) || role != "operator");
 }
 inline bool role_may_see_system(std::string_view role) { return role == "admin" || role == "technician"; }
 

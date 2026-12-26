@@ -11,15 +11,18 @@
 #include <utility>
 
 #include "alarm_text.hpp"
+#include "cable_door.hpp"
 #include "confirm_action.hpp"
 #include "history.hpp"
 #include "menu_model.hpp"
 #include "operator_action.hpp"
 #include "processor_text.hpp"
 #include "screen_text.hpp"
+#include "station_api.hpp"
 #include "themes.hpp"
 #include "fonts/fonts.h"
 #include "splash/art.h"
+#include "rds_logo.hpp"
 #include "src/draw/lv_image_decoder_private.h"   // the decoded picture of a PNG
 
 namespace nexuswave::ui {
@@ -1144,14 +1147,19 @@ void order_button(lv_obj_t* parent, T name, const Order& order) {
     }
 }
 
+// What to do to be let in: on a cable locked with a PIN, give the PIN.
+T sign_note() {
+    return g_state.settings.use_usb && g_state.usb_open && g_state.settings.usb_lock == cable::kLockPin ? T::kPinFirst : T::kSignInFirst;
+}
+
 // Why there are no buttons, when there are none.
 bool orders_open(lv_obj_t* panel) {
-    if (!g_state.settings.operator_actions) {
+    if (!actions_on(g_state)) {
         note(panel, T::kActionsOff);
         return false;
     }
     if (g_state.session != Session::kSignedIn) {
-        note(panel, T::kSignInFirst);
+        note(panel, sign_note());
         return false;
     }
     if (!role_may_order(g_state.operator_role)) {
@@ -1245,8 +1253,14 @@ lv_obj_t* stage_block(lv_obj_t* parent, const char* sign, T name, Page to, int w
     lv_obj_set_style_border_color(b, color(edge), 0);
     lv_obj_set_style_border_width(b, 3, 0);
     lv_obj_delete(lv_obj_get_child(b, 0));
-    lv_obj_t* icon = label(b, sign, kSmall, theme().accent);
-    lv_obj_set_style_text_font(icon, &lv_font_montserrat_48, 0);
+    lv_obj_t* icon = nullptr;
+    if (sign == nullptr) {   // the RDS symbol
+        icon = lv_image_create(b);
+        lv_image_set_src(icon, rds_logo());
+    } else {
+        icon = label(b, sign, kSmall, theme().accent);
+        lv_obj_set_style_text_font(icon, &lv_font_montserrat_48, 0);
+    }
     lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 2);
     lv_obj_t* words = clipped(b, text(name), kSmall, theme().text, width - 16);
     lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
@@ -1270,7 +1284,7 @@ void chain_diagram(lv_obj_t* panel) {
     lv_obj_t* line = row(o, 10);
     lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   // fewer stages stay together
-    constexpr int kBlock = 164;
+    constexpr int kBlock = 158;   // the RDS one is 24 wider, and the row is as wide as four of 164
     // the first node that reports each reading stands for its stage
     std::size_t input = kMaxShownNodes, mpx = kMaxShownNodes;
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
@@ -1299,15 +1313,15 @@ void chain_diagram(lv_obj_t* panel) {
     }
     if (shown(Menu::kRds)) {
         arrow();
-        lv_obj_t* b = stage_block(line, LV_SYMBOL_LIST, T::kRds, Page::kRds, kBlock, edge(mpx));
-        if (mpx < kMaxShownNodes) stage_meter(b, g_state.chain.nodes[mpx].id, Channel::kRds, kBlock);
+        lv_obj_t* b = stage_block(line, nullptr, T::kMuxRds, Page::kRds, kBlock + 24, edge(mpx));
+        if (mpx < kMaxShownNodes) stage_meter(b, g_state.chain.nodes[mpx].id, Channel::kRds, kBlock + 24);
     }
     if (shown(Menu::kTransmitter)) {
         arrow();
         std::size_t online = 0;
         for (const ListedNode& n : g_state.nodes.nodes) online += n.online ? 1u : 0u;
         const bool known = g_state.nodes.ok && !g_state.nodes.nodes.empty();
-        lv_obj_t* b = stage_block(line, LV_SYMBOL_POWER, T::kTransmitter, Page::kTransmitter, kBlock,
+        lv_obj_t* b = stage_block(line, LV_SYMBOL_POWER, T::kModulator, Page::kTransmitter, kBlock,
                                   !known ? theme().border : online == g_state.nodes.nodes.size() ? theme().good : theme().warning);
         // the server does not say whether RF is on: what is shown is how many nodes answer
         lv_obj_t* figure = label(b, known ? std::to_string(online) + " / " + std::to_string(g_state.nodes.total) : std::string(kDash), kMedium, theme().text);
@@ -1591,10 +1605,13 @@ void rds2_card(lv_obj_t* panel) {
     card_line(o, text(T::kRds2Off), theme().muted);
 }
 
+void changed();   // ui_edit.inc: the page is drawn again
+#include "ui_studio.inc"
 #include "ui_edit.inc"
 
 void rds_page(lv_obj_t* panel) {
     title(panel, T::kRds);
+    lv_image_set_src(lv_image_create(panel), rds_logo());
     note(panel, T::kRdsNote);
     rds_profile_row(panel);
     rds2_card(panel);
@@ -1661,6 +1678,7 @@ void transmitter_page(lv_obj_t* panel) {
                 order_button(second, T::kStopRf, {OrderKind::kStopRf, chosen->id, ""});
                 order_button(second, T::kStartRf, {OrderKind::kStartRf, chosen->id, ""});
                 if (role_may_send(g_state.operator_role, OrderKind::kRestartNode)) order_button(second, T::kRestartNode, {OrderKind::kRestartNode, chosen->id, ""});
+                frequency_card(panel, chosen->id);
             }
         }
     }
@@ -2180,7 +2198,7 @@ void server_page(lv_obj_t* panel) {
         field(pace, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
         field(pace, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
         button(form, text(T::kSave), true, save_draft);
-        if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+        if (!actions_on(g_state)) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
         return;
     }
     lv_obj_t* first = row(form);
@@ -2190,7 +2208,7 @@ void server_page(lv_obj_t* panel) {
     field(form, T::kReadToken, g_draft.read_token, 720, true, 128, [](const char* v) { g_draft.read_token = v; });
     field(form, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
     sign_button(form, LV_SYMBOL_SAVE, std::string(text(T::kSave)), true, save_draft);
-    if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+    if (!actions_on(g_state)) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
 }
 
 void install_button(lv_obj_t* parent) {
@@ -2310,6 +2328,12 @@ void switch_setting(lv_obj_t* parent, T name, bool Settings::*what) {
 
 void operator_page(lv_obj_t* panel) {
     title(panel, T::kOperatorActions);
+    protection_card(panel);
+    // the cable needs no account: there is nothing to sign in to
+    if (g_state.cable) {
+        note(panel, T::kCableFree);
+        return;
+    }
     const bool on = g_state.settings.operator_actions;
     lv_obj_t* form = card(panel, theme().border);
     button(form, std::string(text(T::kOperatorActions)) + ": " + text(on ? T::kOn : T::kOff), on, [] {
@@ -2569,6 +2593,7 @@ std::string fingerprint() {
     number(at_work.processor * 32 + at_work.known * 16 + at_work.input * 8 + at_work.mpx * 4 + at_work.rds * 2 + at_work.nodes);
     number(static_cast<int>(g_state.link));
     number(g_state.usb_up * 2 + g_state.server_healthy);
+    number(g_state.usb_open * 4 + g_state.cable * 2 + g_state.pin_refused);
     number(g_confirm.armed());
     number(g_pending.waiting(lv_tick_get()));
     number(static_cast<int>(g_state.session));
@@ -2888,7 +2913,7 @@ void update(const State& state) {
     if (server_url(state.settings, "") != server_url(g_state.settings, "")) forget_meters();
     g_state = state;
     // An operator who walked away is signed out; reading stays open and an order needs a new sign in.
-    if (state.session == Session::kSignedIn && operator_idle_expired(lv_display_get_inactive_time(nullptr), state.settings.operator_idle_minutes) && g_actions.sign_out) {
+    if (state.session == Session::kSignedIn && !(state.cable && state.settings.usb_lock == cable::kLockNone) && operator_idle_expired(lv_display_get_inactive_time(nullptr), state.settings.operator_idle_minutes) && g_actions.sign_out) {
         g_pending.clear();
         g_actions.sign_out();
     }

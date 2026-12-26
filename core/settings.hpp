@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "cable_door.hpp"
 #include "json.hpp"
 
 namespace nexuswave {
@@ -49,6 +50,8 @@ struct Settings {
     int operator_idle_minutes = 15;  // the operator is signed out after this long without a touch; 0: never
     bool edit_rds = true;            // changing the live texts of the RDS from the screen; still needs the operator actions and an administrator or technician
     bool edit_power = true;          // the same for the power timetable
+    int usb_lock = cable::kLockNone;   // who may change things over the USB cable: anyone at the screen, who knows the PIN, or a signed in account
+    std::string usb_pin;               // 4 to 8 digits; only kept on the screen, never written to a card
     bool show_warnings = true;       // the banner of an emergency warning that is on, on every page of this screen
     bool show_redundancy = true;     // the card of the main and backup chains on the status page (read only)
     bool show_all_menu = false;      // the menu lists every page, also those for which the equipment reports nothing at work
@@ -130,6 +133,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("operator_actions", s.operator_actions);
     w.field("operator_idle_minutes", s.operator_idle_minutes);
     w.field("edit_rds", s.edit_rds).field("edit_power", s.edit_power);
+    w.field("usb_lock", s.usb_lock).field("usb_pin", s.usb_pin);
     w.field("show_warnings", s.show_warnings);
     w.field("show_redundancy", s.show_redundancy);
     w.field("show_all_menu", s.show_all_menu);
@@ -187,6 +191,11 @@ inline Settings settings_from_json(std::string_view text) {
     s.operator_idle_minutes = whole("operator_idle_minutes", s.operator_idle_minutes, 0, 240);
     s.edit_rds = root.bool_or("edit_rds", true);
     s.edit_power = root.bool_or("edit_power", true);
+    s.usb_lock = whole("usb_lock", s.usb_lock, 0, cable::kLockCount - 1);
+    const std::string pin = root.string_or("usb_pin", "");
+    if (cable::valid_pin(pin)) s.usb_pin = pin;
+    // a PIN lock whose PIN is lost must not open: it asks for an account
+    if (s.usb_lock == cable::kLockPin && s.usb_pin.empty()) s.usb_lock = cable::kLockAccount;
     s.show_warnings = root.bool_or("show_warnings", true);
     s.show_redundancy = root.bool_or("show_redundancy", true);
     s.show_all_menu = root.bool_or("show_all_menu", false);

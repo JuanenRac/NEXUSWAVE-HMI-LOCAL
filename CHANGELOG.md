@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Over the USB cable the screen changes things with no account, as shipped: a PIN or a user account can be asked for in Settings, Operator. Network screens sign in as before, and every change keeps its two touches. Needs a server with `NEXUSWAVE_SCREEN_TOKEN`.
+- Editing as in Studio: every adjustment of the audio processor, the RDS station (PI, PS, RadioText, programme type, alternative frequencies, traffic flags, music and stereo) and the FM frequency of the transmitter. Host tests and simulator only; not tried on a board.
+- Signal chain: the stage before the amplifier is the modulator, and the RDS box is "MUX Stereo + RDS" with the RDS symbol.
+
 - Project manifest: maturity `functional` and evidence `bench`. The notes and the README files say what has been seen on real hardware and what is still simulated.
 - Clock: the source of the time is chosen, internet (NTP) or the time of the computer, which is shown with a small sign when the computer has not synchronised it.
 - Listening works with the USB cable as data source: the screen link program sends the sound (16 kHz, one channel) and the speaker of the board plays it, with the same switches, account and volume limit. Host tests only; not tried on a board.

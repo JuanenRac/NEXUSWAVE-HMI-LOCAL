@@ -57,6 +57,13 @@ struct CardView {
     std::shared_ptr<const card::Loaded> preview;   // a good file, waiting for "Apply"
 };
 
+// The RDS settings the server sent last to a node, as read for the page that changes them.
+struct StationView {
+    std::string node;       // of which node; "": none read
+    bool loaded = false;    // the server answered
+    std::string text;       // "" when nothing was sent yet
+};
+
 struct State {
     Settings settings;   // what is saved now
     std::string version, board;
@@ -66,6 +73,10 @@ struct State {
     Link link = Link::kNotSet;
     bool usb_up = false;          // the screen link program answers on the USB cable
     bool usb_sound = false;       // and it carries sound
+    bool usb_open = false;        // and it lets the screen change things without signing in
+    bool cable = false;           // the session in use is that of the cable: no account
+    bool pin_refused = false;     // the last PIN typed was not taken
+    StationView station;          // the RDS settings of the station being edited
     bool server_healthy = false;  // the server answered its liveness check
     std::string server_version;
     Chain chain;
@@ -107,9 +118,12 @@ struct State {
     std::uint32_t uptime_seconds = 0, free_memory_kb = 0;
 };
 
+// Whether this screen may change anything at all: switched on in its settings, or on the cable that needs no account.
+inline bool actions_on(const State& s) { return s.settings.operator_actions || s.cable; }
+
 // An order may leave only with the actions switched on, a signed in account that may give orders and a server that answers.
 inline bool can_order(const State& s) {
-    return s.settings.operator_actions && s.session == Session::kSignedIn && role_may_order(s.operator_role) && s.link == Link::kOk;
+    return actions_on(s) && s.session == Session::kSignedIn && role_may_order(s.operator_role) && s.link == Link::kOk;
 }
 
 struct Actions {
@@ -133,6 +147,9 @@ struct Actions {
     std::function<void(const std::string& body)> change_processor;   // called only after two touches, by an account that may
     std::function<void(ListenPoint)> listen;   // kNone: stop
     std::function<void(const std::string& body)> change_clock;   // the time zone or the internet time, as the JSON of what changes
+    std::function<void(const std::string& pin)> unlock;   // the PIN of the cable, as typed
+    // Called only after two touches: the RDS settings of a station, sent to its node.
+    std::function<void(const std::string& node, const std::string& settings)> send_station;
 };
 
 // kLanguage to kAbout are the tabs of Settings; kMenu is the page of large tiles that reaches every other one.
