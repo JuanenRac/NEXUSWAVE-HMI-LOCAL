@@ -9,8 +9,8 @@
 
 namespace nexuswave {
 
-enum class Menu { kStatus, kAlarms, kAudio, kMpx, kRds, kTransmitter, kEquipment };
-inline constexpr std::array<Menu, 7> kMenuOrder{Menu::kStatus, Menu::kAlarms, Menu::kAudio, Menu::kMpx, Menu::kRds, Menu::kTransmitter, Menu::kEquipment};
+enum class Menu { kStatus, kAlarms, kAudio, kProcessor, kMpx, kRds, kTransmitter, kEquipment };
+inline constexpr std::array<Menu, 8> kMenuOrder{Menu::kStatus, Menu::kAlarms, Menu::kAudio, Menu::kProcessor, Menu::kMpx, Menu::kRds, Menu::kTransmitter, Menu::kEquipment};
 
 // What the server says is there. `known` is false until it has said so; the rest means nothing then.
 struct Activity {
@@ -19,12 +19,14 @@ struct Activity {
     bool mpx = false;     // a node reports its composite signal
     bool rds = false;     // a node has a station name, or a composite that carries RDS
     bool nodes = false;   // there is some node to give orders to
+    bool processor = false;   // the server has an audio processor
 };
 
 inline bool listed(Menu entry, const Activity& activity, bool show_all) {
     if (show_all || !activity.known) return true;
     switch (entry) {
         case Menu::kAudio: return activity.input;
+        case Menu::kProcessor: return activity.processor;
         case Menu::kMpx: return activity.mpx;
         case Menu::kRds: return activity.rds || activity.mpx;
         case Menu::kTransmitter: return activity.nodes;

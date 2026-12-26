@@ -323,6 +323,8 @@ void scan() {
 }
 
 // ---- server ----
+std::atomic<bool> g_processor_shown{false};   // its page is on the glass
+
 // One request. No redirect is followed, so a token is never carried to another address, and at most `limit` bytes of the answer are kept.
 esp_err_t on_header(esp_http_client_event_t* event) {
     if (event->event_id == HTTP_EVENT_ON_HEADER && event->user_data != nullptr && strcasecmp(event->header_key, "Date") == 0) {
@@ -459,6 +461,53 @@ void save_edit(edit::Target target, const std::string& node, const std::string& 
     if (!queued) done(ui::SaveState::kRefused, "not_sent");
 }
 
+// The audio processor of the server; an answer that fails or is not understood leaves it not ok.
+processor::State read_processor(const Settings& settings) {
+    const Answer answer = get(server_url(settings, processor::kPath), authorization(settings), json::kMaxText);
+    return answer.status == 200 && !answer.cut ? processor::parse(answer.body) : processor::State{};
+}
+
+// Called only after the two touches of the screen.
+void change_processor(const std::string& body) {
+    const auto may = [](const ui::State& s) {
+        return s.settings.operator_actions && s.session == ui::Session::kSignedIn && processor::role_may_change(s.operator_role) && s.link == ui::Link::kOk &&
+               s.processor.available && !g_token.empty() && g_token_server == server_url(s.settings, "") && s.update != ui::Update::kInstalling;
+    };
+    bool allowed = false;
+    change([&](ui::State& s) {
+        allowed = may(s);
+        s.notice = ui::Notice::kNone;
+    });
+    if (!allowed) return;
+    const std::uint64_t touched = now_ms();
+    const bool queued = post([body, touched, may] {
+        std::string token, server;
+        change([&](ui::State& s) {
+            if (!may(s)) return;
+            token = g_token;
+            server = g_token_server;
+        });
+        if (token.empty() || now_ms() - touched > kOrderTooOldMs) return notice(ui::Notice::kRefused, "not_sent");
+        const Answer answer = request(server + processor::kPath, "Bearer " + token, &body, json::kMaxText, HTTP_METHOD_PUT);
+        if (answer.status == 200) {
+            const processor::State after = processor::parse(answer.body);
+            change([&](ui::State& s) {
+                if (after.ok) s.processor = after;
+            });
+            return notice(ui::Notice::kSent, "");
+        }
+        if (answer.status == 401) {
+            change([&](ui::State& s) {
+                if (g_token == token) forget_session(s);
+            });
+        }
+        const std::string word = parse_error(answer.body);
+        // no answer does not say that nothing happened
+        notice(ui::Notice::kRefused, answer.status == 0 ? "no_answer" : word.empty() ? std::to_string(answer.status) : word);
+    });
+    if (!queued) notice(ui::Notice::kRefused, "not_sent");
+}
+
 void server_task(void*) {
     ChainStatus status(0, {});
     Chain last;
@@ -506,6 +555,7 @@ void server_task(void*) {
         Redundancy redundancy;
         Orders orders;
         SystemFigures figures;
+        processor::State processor_now;
         std::string token, role;
         change([&](ui::State& s) {
             if (g_token_server == server_url(settings, "")) token = g_token;
@@ -523,6 +573,7 @@ void server_task(void*) {
                 const Answer redundancy_answer = get(server_url(settings, "/api/v1/redundancy"), reader, kMaxListBytes);
                 if (redundancy_answer.status == 200) redundancy = parse_redundancy(redundancy_answer.body);
             }
+            processor_now = read_processor(settings);
             const Answer alert_answer = get(server_url(settings, "/api/v1/rds-alerts"), reader, kMaxListBytes);
             if (alert_answer.status == 200) alerts = parse_alerts(alert_answer.body);
             if (alert_answer.status == 404) alerts = Alerts{};   // a server without these functions
@@ -548,6 +599,7 @@ void server_task(void*) {
             s.alarms = alarms;
             s.network = network;
             s.redundancy = redundancy;
+            s.processor = processor_now;
             s.alerts = link == ui::Link::kOk ? alerts : Alerts{};
             // a session that ended while these were being read gets none of them back
             const bool same = !token.empty() && g_token == token;
@@ -572,6 +624,13 @@ void meter_task(void*) {
             linked = s.link == ui::Link::kOk;
         });
         std::uint32_t wait = 500;
+        // the bars of the audio processor move while its page is on the glass
+        if (linked && g_processor_shown) {
+            const processor::State read = read_processor(settings);
+            change([&](ui::State& s) {
+                if (server_url(s.settings, "") == server_url(settings, "")) s.processor = read;
+            });
+        }
         const std::string url = server_url(settings, kMetersPath);
         if (linked && !url.empty()) {
             const Answer answer = get(url, authorization(settings));
@@ -869,6 +928,8 @@ extern "C" void app_main(void) {
         actions.card_import = card_import;
         actions.card_apply = card_apply;
         actions.card_cancel = [] { card_say(T::kCount, false); };
+        actions.watch_processor = [](bool shown) { g_processor_shown = shown; };
+        actions.change_processor = change_processor;
         ui::create(g_state, std::move(actions));
         lvgl_port_unlock();
     }
