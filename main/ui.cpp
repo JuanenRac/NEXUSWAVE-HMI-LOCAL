@@ -1284,7 +1284,7 @@ void chain_diagram(lv_obj_t* panel) {
     lv_obj_t* line = row(o, 10);
     lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   // fewer stages stay together
-    constexpr int kBlock = 164;
+    constexpr int kBlock = 158;   // the RDS one is 24 wider, and the row is as wide as four of 164
     // the first node that reports each reading stands for its stage
     std::size_t input = kMaxShownNodes, mpx = kMaxShownNodes;
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
