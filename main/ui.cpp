@@ -1993,12 +1993,20 @@ void server_page(lv_obj_t* panel) {
     lv_obj_t* source = row(form, 8);
     label(source, text(T::kDataSource), kMedium, theme().text);
     for (const bool usb : {true, false}) {
-        button(source, text(usb ? T::kByUsb : T::kByNetwork), g_state.settings.use_usb == usb, [usb] {
+        const bool chosen = g_state.settings.use_usb == usb;
+        lv_obj_t* b = button(source, "", chosen, [usb] {
             g_draft = g_state.settings;
             g_draft.use_usb = usb;
             save_draft();
         }, kSmall);
+        lv_obj_set_size(b, 72, 52);
+        lv_obj_t* sign = lv_obj_get_child(b, 0);
+        lv_obj_set_style_text_font(sign, &lv_font_montserrat_24, 0);
+        lv_label_set_text(sign, usb ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
+        lv_obj_center(sign);
     }
+    // the words of the chosen sign, as its help
+    label(source, text(g_state.settings.use_usb ? T::kByUsb : T::kByNetwork), kSmall, theme().muted);
     if (g_state.settings.use_usb) {
         card_line(form, text(g_state.usb_up ? T::kUsbLinked : T::kUsbSilent), g_state.usb_up ? theme().good : theme().warning);
         wrapped(form, text(T::kUsbNote), kSmall, theme().muted, 720);
