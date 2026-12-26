@@ -559,6 +559,11 @@ void empty_state(lv_obj_t* panel, const char* sign, const std::string& words, co
 // What is wrong with the server and what to do about it.
 void offline_state(lv_obj_t* panel) {
     const bool network = !g_state.cable_address.empty() || !g_state.wifi_address.empty();
+    if (g_state.settings.use_usb) {
+        const T hint = g_state.link == Link::kRefused ? T::kHintRefused : g_state.link == Link::kBad ? T::kHintBad : T::kUsbHint;
+        empty_state(panel, LV_SYMBOL_USB, text(link_text(g_state.link)), text(hint), text(T::kServer), Page::kServer);
+        return;
+    }
     if (!network) {
         empty_state(panel, LV_SYMBOL_WIFI, text(T::kNotConnected), text(T::kHintNoNetwork), text(T::kNetwork), Page::kNetwork);
         return;
@@ -1821,7 +1826,19 @@ void header(lv_obj_t* screen) {
     lv_obj_set_style_pad_column(left, 8, 0);
     lv_obj_align(left, LV_ALIGN_LEFT_MID, 228, 0);
     const bool live = g_state.link == Link::kOk;
-    chip(left, text(link_text(g_state.link)), live ? theme().good : theme().warning, theme().text, theme().card);
+    const bool cable = g_state.settings.use_usb;
+    const bool reached = cable ? g_state.usb_up : !g_state.cable_address.empty() || !g_state.wifi_address.empty();
+    const std::uint32_t state_ink = live ? theme().good : reached ? theme().warning : theme().bad;
+    lv_obj_t* link = goes_to(button(left, "", false, [] { show(Page::kServer); }, kSmall), Page::kServer);
+    lv_obj_set_size(link, 56, kHeaderHeight - 20);
+    lv_obj_set_style_pad_all(link, 0, 0);
+    lv_obj_set_style_border_color(link, color(state_ink), 0);
+    lv_obj_set_style_border_width(link, 2, 0);
+    lv_obj_t* link_sign = lv_obj_get_child(link, 0);
+    lv_obj_set_style_text_font(link_sign, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(link_sign, color(state_ink), 0);
+    lv_label_set_text(link_sign, cable ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
+    lv_obj_center(link_sign);
     if (live) chip(left, text(view_text(g_state.overall)), view_color(g_state.overall), theme().text, theme().card);
 
     lv_obj_t* right = plain(bar);
@@ -1968,6 +1985,25 @@ void server_page(lv_obj_t* panel) {
     if (g_state.link == Link::kOk && !g_state.server_version.empty()) state += "  (NEXUSWAVE-SERVER " + g_state.server_version + ")";
     lv_obj_t* form = card(panel, g_state.link == Link::kOk ? theme().good : theme().muted);
     card_line(form, state, g_state.link == Link::kOk ? theme().good : theme().muted, kMedium);
+    lv_obj_t* source = row(form, 8);
+    label(source, text(T::kDataSource), kMedium, theme().text);
+    for (const bool usb : {true, false}) {
+        button(source, text(usb ? T::kByUsb : T::kByNetwork), g_state.settings.use_usb == usb, [usb] {
+            g_draft = g_state.settings;
+            g_draft.use_usb = usb;
+            save_draft();
+        }, kSmall);
+    }
+    if (g_state.settings.use_usb) {
+        card_line(form, text(g_state.usb_up ? T::kUsbLinked : T::kUsbSilent), g_state.usb_up ? theme().good : theme().warning);
+        wrapped(form, text(T::kUsbNote), kSmall, theme().muted, 720);
+        lv_obj_t* pace = row(form);
+        field(pace, T::kRefresh, std::to_string(g_draft.poll_seconds), 190, false, 2, [](const char* v) { g_draft.poll_seconds = std::atoi(v); });
+        field(pace, T::kMeterRefresh, std::to_string(g_draft.meter_refresh_ms), 390, false, 4, [](const char* v) { g_draft.meter_refresh_ms = std::atoi(v); });
+        button(form, text(T::kSave), true, save_draft);
+        if (!g_state.settings.operator_actions) wrapped(panel, text(T::kReadOnly), kSmall, theme().muted, 720);
+        return;
+    }
     lv_obj_t* first = row(form);
     field(first, T::kServerHost, g_draft.server_host, 390, false, 63, [](const char* v) { g_draft.server_host = v; });
     field(first, T::kPort, std::to_string(g_draft.server_port), 130, false, 5, [](const char* v) { g_draft.server_port = std::atoi(v); });
@@ -2066,9 +2102,20 @@ void about_page(lv_obj_t* panel) {
     tile(figures, text(T::kVersion), g_state.version, kHalf, 74, kMedium, 0, true);
     tile(figures, text(T::kContract), g_state.contract, kHalf, 74, kMedium, 0, true);
     tile(figures, text(T::kBoard), g_state.board, kContentWidth, 74, kSmall, 0, true);
-    tile(figures, text(T::kServer), g_state.link == Link::kOk && !g_state.server_version.empty() ? "NEXUSWAVE-SERVER " + g_state.server_version : std::string(), kHalf, 74, kSmall, 0, true);
     tile(figures, text(T::kAuthor), "JuanenRac (Electro Hobby 3D)", kHalf, 74, kSmall, 0, true);
     tile(figures, text(T::kSource), "github.com/JuanenRac/NEXUSWAVE-HMI-LOCAL", kContentWidth, 74, kSmall, 0, true);
+    label(panel, text(T::kEquipment), kMedium, theme().text);
+    lv_obj_t* equipment = tiles(panel);
+    const bool live = g_state.link == Link::kOk;
+    // what cannot be shown says why
+    const std::string missing = std::string(kDash) + "  (" + text(link_text(g_state.link)) + ")";
+    const Settings& s = g_state.settings;
+    tile(equipment, text(T::kDataSource), text(s.use_usb ? T::kByUsb : T::kByNetwork), kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kServer), s.use_usb ? std::string("NEXUSWAVE-SERVER (USB)") : s.server_host.empty() ? missing : server_url(s, ""), kHalf, 74, kSmall, 0, true);
+    tile(equipment, std::string(text(T::kServer)) + " - " + text(T::kVersion), live && !g_state.server_version.empty() ? g_state.server_version : missing, kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kHealth), live && g_state.server_healthy ? std::string(text(T::kHealthy)) : missing, kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kNodes), live ? std::to_string(g_state.chain.total) : missing, kHalf, 74, kSmall, 0, true);
+    tile(equipment, text(T::kUptime), duration(g_state.uptime_seconds), kHalf, 74, kSmall, 0, true);
     card_line(card(panel, theme().border), text(T::kLicense), theme().muted);
     restart_button(panel);
 }
@@ -2122,7 +2169,7 @@ void operator_page(lv_obj_t* panel) {
     }, kSmall);
     if (g_state.session == Session::kRefused) wrapped(form, text(T::kWrongLogin), kMedium, theme().bad, 720);
     if (g_state.session == Session::kCodeRequired) wrapped(form, text(T::kNeedCode), kMedium, theme().warning, 720);
-    wrapped(form, text(T::kPlainHttp), kSmall, theme().muted, 720);
+    if (!g_state.settings.use_usb) wrapped(form, text(T::kPlainHttp), kSmall, theme().muted, 720);
 }
 
 // ---- menu ----
@@ -2338,6 +2385,7 @@ std::string fingerprint() {
     const Activity at_work = activity();
     number(at_work.known * 16 + at_work.input * 8 + at_work.mpx * 4 + at_work.rds * 2 + at_work.nodes);
     number(static_cast<int>(g_state.link));
+    number(g_state.usb_up * 2 + g_state.server_healthy);
     number(g_confirm.armed());
     number(g_pending.waiting(lv_tick_get()));
     number(static_cast<int>(g_state.session));
@@ -2425,8 +2473,12 @@ std::string fingerprint() {
             add(std::isnan(s.temperature_c) ? std::string() : std::to_string(s.temperature_c));
             break;
         }
-        case Page::kServer:
-        case Page::kAbout: add(g_state.server_version); break;
+        case Page::kServer: add(g_state.server_version); break;
+        case Page::kAbout:
+            add(g_state.server_version);
+            number(g_state.uptime_seconds / 60);
+            number(static_cast<double>(g_state.chain.total));
+            break;
         case Page::kMenu: add(g_state.cable_address + g_state.wifi_address); break;
         case Page::kScreen:
             number(g_state.card.serial);

@@ -154,6 +154,7 @@ ui::State made_up() {
     s.cable_address = "192.0.2.20";
     s.link = ui::Link::kOk;
     s.server_version = "0.0.0";
+    s.settings.use_usb = false;
     s.settings.server_host = "nexuswave.local";
     s.chain.ok = true;
     s.chain.simulated = true;

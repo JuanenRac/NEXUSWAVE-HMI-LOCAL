@@ -43,6 +43,13 @@ add_test(NAME edit_api COMMAND test_edit_api)
 add_executable(test_menu test_menu.cpp)
 add_test(NAME menu COMMAND test_menu)
 
+# The link with the computer of the server over the USB cable.
+find_package(Threads REQUIRED)
+add_executable(test_usb_link test_usb_link.cpp)
+target_include_directories(test_usb_link PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../core")
+target_link_libraries(test_usb_link PRIVATE Threads::Threads)
+add_test(NAME usb_link COMMAND test_usb_link)
+
 # The settings file of the microSD card.
 add_executable(test_settings_file test_settings_file.cpp)
 add_test(NAME settings_file COMMAND test_settings_file)

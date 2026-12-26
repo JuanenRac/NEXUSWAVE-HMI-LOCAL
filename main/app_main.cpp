@@ -18,6 +18,7 @@
 #include "board.h"
 #include "chain_status.hpp"
 #include "contract_version.hpp"
+#include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
@@ -38,6 +39,7 @@
 #include "ui.hpp"
 #include "upload_server.hpp"
 #include "upload_window.hpp"
+#include "usb_link.hpp"
 
 namespace {
 
@@ -58,6 +60,40 @@ std::string g_token_server;   // the server that gave it: it is sent nowhere els
 constexpr std::uint64_t kOrderTooOldMs = 3000;   // an order that could not leave soon after its second touch is dropped, never sent later
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000u; }
+
+// ---- the USB cable to the computer of the server (the native USB Serial/JTAG port; the console stays on the UART) ----
+// Writes in pieces and waits 50 ms at most for room: without a reader the bytes are dropped.
+bool usb_write(const std::string& data) {
+    for (std::size_t sent = 0; sent < data.size();) {
+        const std::size_t piece = data.size() - sent < 1024 ? data.size() - sent : 1024;
+        const int took = usb_serial_jtag_write_bytes(data.data() + sent, piece, pdMS_TO_TICKS(50));
+        if (took <= 0) return false;
+        sent += static_cast<std::size_t>(took);
+    }
+    return true;
+}
+
+usb::Link g_usb{usb_write};
+
+void usb_task(void*) {
+    static char buffer[512];
+    for (;;) {
+        const int got = usb_serial_jtag_read_bytes(buffer, sizeof buffer, pdMS_TO_TICKS(20));
+        if (got > 0) g_usb.feed(buffer, static_cast<std::size_t>(got), now_ms());
+        g_usb.tick(now_ms());
+    }
+}
+
+void start_usb() {
+    usb_serial_jtag_driver_config_t config = {};
+    config.rx_buffer_size = 32768;  // an answer comes in many frames, one after another
+    config.tx_buffer_size = 8192;
+    if (usb_serial_jtag_driver_install(&config) != ESP_OK) {
+        ESP_LOGE(TAG, "the USB link did not start");
+        return;
+    }
+    xTaskCreate(usb_task, "usb", 8192, nullptr, 6, nullptr);
+}
 
 // Slow work (network, flash) runs in one task of its own, never in the drawing task.
 bool post(std::function<void()> job) {
@@ -334,6 +370,16 @@ esp_err_t on_header(esp_http_client_event_t* event) {
 Answer request(const std::string& url, const std::string& authorization, const std::string* body, std::size_t limit,
                esp_http_client_method_t method = HTTP_METHOD_POST) {
     Answer answer;
+    if (url.compare(0, kUsbScheme.size(), kUsbScheme) == 0) {
+        const char* verb = body == nullptr ? "GET" : method == HTTP_METHOD_PUT ? "PUT" : "POST";
+        usb::Reply reply = g_usb.request(verb, url.substr(kUsbScheme.size()), authorization, body, limit, now_ms(),
+                                         body == nullptr ? usb::kReadTimeoutMs : usb::kWriteTimeoutMs);
+        answer.status = reply.status;
+        answer.body = std::move(reply.body);
+        answer.server_ms = reply.date_ms;
+        answer.cut = reply.cut;
+        return answer;
+    }
     esp_http_client_config_t config{};
     config.url = url.c_str();
     config.timeout_ms = 4000;
@@ -499,6 +545,7 @@ void server_task(void*) {
                 }
             }
         }
+        const bool healthy = link == ui::Link::kOk && get(server_url(settings, "/healthz"), "").status == 200;
         // the rest of what the pages show; an answer that fails or is not understood shows as no data
         NodeList nodes;
         Alarms alarms;
@@ -544,6 +591,7 @@ void server_task(void*) {
         const std::uint64_t now = now_ms();
         change([&](ui::State& s) {
             s.link = link;
+            s.server_healthy = healthy;
             s.nodes = nodes;
             s.alarms = alarms;
             s.network = network;
@@ -784,7 +832,7 @@ void refresh(lv_timer_t*) {
         judged_at = now_ms();
         const bool has_address = cable[0] != '\0' || radio[0] != '\0';
         bool needs_address = false;
-        change([&](ui::State& s) { needs_address = !s.settings.wifi_ssid.empty() || (s.has_cable && s.settings.cable_address.fixed) || !s.settings.server_host.empty(); });
+        change([&](ui::State& s) { needs_address = !s.settings.wifi_ssid.empty() || (s.has_cable && s.settings.cable_address.fixed) || (!s.settings.use_usb && !s.settings.server_host.empty()); });
         const std::uint32_t up_s = static_cast<std::uint32_t>(now_ms() / 1000u);
         post([needs_address, has_address, up_s] {
             if (ota::judge_running_image(needs_address, has_address, up_s)) settled = true;
@@ -796,6 +844,9 @@ void refresh(lv_timer_t*) {
         const std::lock_guard<std::mutex> hold(g_lock);
         g_state.cable_address = cable;
         g_state.wifi_address = radio;
+        g_state.usb_up = g_usb.up(now_ms());
+        // a session given over the cable ends with it: the next computer on the cable never gets it
+        if (!g_state.usb_up && g_token_server.compare(0, kUsbScheme.size(), kUsbScheme) == 0) forget_session(g_state);
         g_state.window_seconds = g_window.seconds_left(now_ms());
         g_state.uptime_seconds = static_cast<std::uint32_t>(now_ms() / 1000u);
         g_state.free_memory_kb = static_cast<std::uint32_t>(esp_get_free_heap_size() / 1024u);
@@ -875,6 +926,7 @@ extern "C" void app_main(void) {
     boot(ui::Boot::kNetwork);
     start_network(g_state.settings);
     boot(ui::Boot::kLink);
+    start_usb();
     // the timer starts after the network layer: it asks for the addresses
     if (lvgl_port_lock(0)) {
         lv_timer_create(refresh, 200, nullptr);

@@ -42,6 +42,7 @@ enum class T : std::size_t {
     kMenu, kEquipment, kShowAll, kActiveOnly, kSignalChain, kBootScreen, kBootTouch, kBootPages, kBootLink, kBootReady, kAuthor, kSource, kContract,
     kCardTitle, kCardEnabled, kCardPasswords, kCardPass, kCardExport, kCardImport, kCardWorking, kCardExported, kCardExportedPass, kCardImported, kCardNoCard, kCardUnreadable, kCardNoFile, kCardWriteFailed, kCardInvalid, kCardFamily, kCardVersion, kCardDamaged, kCardNeedsPass, kCardWrongPass, kCardShortPass, kCardSecretsOff, kCardUnchanged, kCardChangedMeanwhile, kCardPreview, kCardApply, kCardTaken, kCardForgotten, kCardKept, kCardNever, kCardStale,
     kRdsProfile, kRdsBasic, kRdsIntermediate, kRdsAdvanced, kRdsComplete, kRds2Title, kRds2Off,
+    kDataSource, kByUsb, kByNetwork, kUsbNote, kUsbHint, kUsbLinked, kUsbSilent, kHealth, kHealthy,
     kCount
 };
 
@@ -374,6 +375,15 @@ inline constexpr Row kTexts[] = {
     {"Complete", "Completo", "Vollständig", "Complet", "Completo", "完全", "完整", "Completo"},
     {"RDS2 additional carriers", "Portadoras adicionales RDS2", "Zusätzliche RDS2-Träger", "Porteuses RDS2 supplémentaires", "Portanti RDS2 aggiuntive", "RDS2追加キャリア", "RDS2附加副载波", "Portadoras adicionais RDS2"},
     {"Off. No node or server takes RDS2 yet, so nothing here can be changed or sent.", "Apagado. Ningún nodo ni servidor acepta todavía RDS2: aquí no se puede cambiar ni enviar nada.", "Aus. Noch übernimmt kein Knoten oder Server RDS2; hier kann nichts geändert oder gesendet werden.", "Désactivé. Aucun nœud ni serveur ne prend encore le RDS2 : rien ne peut être modifié ni envoyé ici.", "Spento. Nessun nodo o server accetta ancora RDS2: qui non si può cambiare né inviare nulla.", "オフです。RDS2 に対応するノードやサーバーはまだないため、ここでは何も変更も送信もできません。", "关闭。目前没有节点或服务器支持 RDS2，这里无法更改或发送任何内容。", "Desligado. Ainda nenhum nó ou servidor aceita RDS2: aqui não se pode alterar nem enviar nada."},
+    {"Data source", "Origen de los datos", "Datenquelle", "Source des données", "Origine dei dati", "データの取得元", "数据来源", "Origem dos dados"},
+    {"USB cable", "Cable USB", "USB-Kabel", "Câble USB", "Cavo USB", "USBケーブル", "USB 数据线", "Cabo USB"},
+    {"Network", "Red", "Netzwerk", "Réseau", "Rete", "ネットワーク", "网络", "Rede"},
+    {"The data travel over the USB cable to the computer of the server. No address and no token are needed here.", "Los datos viajan por el cable USB hasta el ordenador del servidor. Aquí no hacen falta dirección ni token.", "Die Daten laufen über das USB-Kabel zum Rechner des Servers. Hier sind weder Adresse noch Token nötig.", "Les données passent par le câble USB vers l'ordinateur du serveur. Aucune adresse ni jeton à saisir ici.", "I dati passano dal cavo USB al computer del server. Qui non servono indirizzo né token.", "データはUSBケーブルでサーバーのコンピューターに送られます。ここではアドレスもトークンも不要です。", "数据通过 USB 数据线传到服务器所在的电脑。这里无需地址和令牌。", "Os dados seguem pelo cabo USB até ao computador do servidor. Aqui não são precisos endereço nem token."},
+    {"Check the USB cable and that the screen link program runs on the computer of the server.", "Revisa el cable USB y que el programa de enlace de la pantalla funcione en el ordenador del servidor.", "USB-Kabel prüfen und ob das Verbindungsprogramm auf dem Rechner des Servers läuft.", "Vérifiez le câble USB et que le programme de liaison tourne sur l'ordinateur du serveur.", "Controlla il cavo USB e che il programma di collegamento sia in funzione sul computer del server.", "USBケーブルと、サーバーのコンピューターで接続プログラムが動いていることを確認してください。", "请检查 USB 数据线，并确认服务器电脑上的连接程序正在运行。", "Verifique o cabo USB e se o programa de ligação está a funcionar no computador do servidor."},
+    {"USB link: connected", "Enlace USB: conectado", "USB-Verbindung: verbunden", "Liaison USB : connectée", "Collegamento USB: connesso", "USB接続: 接続中", "USB 连接：已连接", "Ligação USB: ligada"},
+    {"USB link: no data", "Enlace USB: sin datos", "USB-Verbindung: keine Daten", "Liaison USB : sans données", "Collegamento USB: nessun dato", "USB接続: データなし", "USB 连接：无数据", "Ligação USB: sem dados"},
+    {"Health", "Salud", "Zustand", "Santé", "Salute", "状態", "健康状态", "Estado de saúde"},
+    {"Good", "Correcta", "Gut", "Bonne", "Buona", "正常", "正常", "Boa"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 
