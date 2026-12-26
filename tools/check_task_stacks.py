@@ -35,6 +35,7 @@ TASKS = {
     "work": (("main/app_main.cpp", r'xTaskCreate\(worker, "work", (\d+)'), r"::worker\(", [r"_Function_handler<.*>::_M_invoke\(", r"card_export_job", r"card_import_job"]),
     "server": (("main/app_main.cpp", r'xTaskCreate\(server_task, "server", (\d+)'), r"::server_task\(", [r"::on_header\("]),
     "meters": (("main/app_main.cpp", r'xTaskCreate\(meter_task, "meters", (\d+)'), r"::meter_task\(", [r"::on_header\("]),
+    "listen": (("main/app_main.cpp", r'xTaskCreate\(listen_task, "listen", (\d+)'), r"::listen_task\(", [r"::on_piece_header\("]),
     "httpd": (("main/upload_server.cpp", r"config\.stack_size = (\d+)"), r"^httpd_thread$", [r"upload::.*::receive\(", r"upload::.*::page\("]),
 }
 

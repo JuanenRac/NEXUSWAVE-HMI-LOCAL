@@ -37,7 +37,7 @@ inline bool passphrase_usable(std::string_view passphrase) { return passphrase.s
 // The settings that travel, in the order of the file.
 enum class Key {
     Language, Theme, Brightness, WifiName, WifiAddress, CableAddress, ServerHost, ServerPort, Poll, Stale, MeterRefresh, UpdateGithub, UpdatePackage,
-    OperatorActions, OperatorIdle, EditRds, EditPower, Warnings, Redundancy, MenuAll, RdsProfile
+    OperatorActions, OperatorIdle, EditRds, EditPower, Warnings, Redundancy, MenuAll, RdsProfile, ListenOn, ListenVolume
 };
 
 enum class Kind { kFlag, kNumber, kWords, kAddress };
@@ -79,6 +79,8 @@ inline const std::vector<Field>& fields() {
         {Key::Redundancy, "show_redundancy", Kind::kFlag, &Settings::show_redundancy, nullptr, nullptr, nullptr, 0, 0, false},
         {Key::MenuAll, "show_all_menu", Kind::kFlag, &Settings::show_all_menu, nullptr, nullptr, nullptr, 0, 0, false},
         {Key::RdsProfile, "rds_profile", Kind::kNumber, nullptr, &Settings::rds_profile, nullptr, nullptr, 0, kRdsProfileCount - 1, false},
+        {Key::ListenOn, "listen_enabled", Kind::kFlag, &Settings::listen_enabled, nullptr, nullptr, nullptr, 0, 0, true},
+        {Key::ListenVolume, "listen_volume", Kind::kNumber, nullptr, &Settings::listen_volume, nullptr, nullptr, 0, kMaxListenVolume, false},
     };
     return list;
 }

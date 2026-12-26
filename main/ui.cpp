@@ -96,6 +96,11 @@ struct Movement {
 };
 
 MeterFeed g_feed;
+// The measuring points of the audio path: their readings live apart from those of the nodes.
+MeterFeed g_point_feed;
+PointsFrame g_points;
+int g_stage = 0;   // 0 the audio processor, 1 the stereo coder
+int g_side = 2;    // 0 input, 1 output, 2 both
 std::map<std::string, Has> g_has;   // what each node has reported since the server was set
 bool g_without_meters = false;      // the server answered and had none
 bool g_made_up_meters = false;      // some node says its readings are simulated
@@ -126,6 +131,8 @@ Has has_of(const std::string& node) {
 
 void forget_meters() {
     g_feed.clear();
+    g_point_feed.clear();
+    g_points = PointsFrame{};
     g_has.clear();
     g_without_meters = false;
     g_made_up_meters = false;
@@ -994,7 +1001,8 @@ void animate_meters() {
     const bool live = g_state.link == Link::kOk;
     record_history(now);
     for (MeterView* view : g_meters) {
-        const NodeMeters* node = live ? g_feed.current(view->node, now) : nullptr;
+        const MeterFeed& feed = !view->node.empty() && view->node.front() == '@' ? g_point_feed : g_feed;
+        const NodeMeters* node = live ? feed.current(view->node, now) : nullptr;
         const Reading reading = reading_of(node, view->channel);
         const Scale& scale = scale_of(view->channel);
         Movement& movement = g_movement[view->node + "|" + std::to_string(static_cast<int>(view->channel))];
@@ -1356,8 +1364,116 @@ void network_card(lv_obj_t* panel) {
     }
 }
 
+// A button that shows only a sign; the one in use is filled, one that cannot be used is faint.
+lv_obj_t* sign_button(lv_obj_t* parent, const char* sign, bool in_use, bool usable, Handler handler) {
+    lv_obj_t* b = icon_button(parent, sign, std::string(), in_use, std::move(handler));
+    if (!usable) {
+        lv_obj_add_state(b, LV_STATE_DISABLED);
+        lv_obj_set_style_opa(b, LV_OPA_40, 0);
+    }
+    return b;
+}
+
+// The meters at the input and the output of the audio processor and of the stereo coder.
+void points_card(lv_obj_t* panel) {
+    lv_obj_t* o = card(panel, theme().border);
+    lv_obj_t* choice = row(o, 8);
+    const auto stage = [choice](const char* sign, int which) {
+        sign_button(choice, sign, g_stage == which, true, [which] {
+            g_stage = which;
+            redraw_later();
+        });
+    };
+    const auto side = [choice](const char* sign, int which) {
+        sign_button(choice, sign, g_side == which, true, [which] {
+            g_side = which;
+            redraw_later();
+        });
+    };
+    stage(LV_SYMBOL_SETTINGS, 0);
+    stage(LV_SYMBOL_SHUFFLE, 1);
+    side(LV_SYMBOL_DOWNLOAD, 0);
+    side(LV_SYMBOL_UPLOAD, 1);
+    side(LV_SYMBOL_LOOP, 2);
+    const T sides[] = {T::kPointInput, T::kPointOutput, T::kPointBoth};
+    card_line(o, std::string(text(g_stage == 0 ? T::kPointProcessor : T::kPointCoder)) + " - " + text(sides[g_side]), theme().text);
+    constexpr int kWide = kInnerWidth - 6;
+    if (g_side != 1) {
+        // what enters the coder is what left the processor
+        const char* point = g_stage == 0 ? kPointProcessorIn : kPointCoderIn;
+        card_line(o, text(g_stage == 0 ? T::kPointInput : T::kPointCoderIn), theme().muted);
+        meter_row(o, point, "L", Channel::kLeft, kWide);
+        meter_row(o, point, "R", Channel::kRight, kWide);
+    }
+    if (g_side != 0) {
+        card_line(o, text(T::kPointOutput), theme().muted);
+        if (g_stage == 0) {
+            meter_row(o, kPointProcessorOut, "L", Channel::kLeft, kWide);
+            meter_row(o, kPointProcessorOut, "R", Channel::kRight, kWide);
+        } else {   // after the coder there is one composite signal
+            meter_row(o, kPointCoderOut, text(T::kDeviation), Channel::kDeviation, kWide);
+            meter_row(o, kPointCoderOut, text(T::kPilot), Channel::kPilot, kWide);
+            meter_row(o, kPointCoderOut, "RDS", Channel::kRds, kWide);
+        }
+    }
+}
+
+// Listening on the speaker of the screen.
+void listen_card(lv_obj_t* panel) {
+    lv_obj_t* o = card(panel, theme().border);
+    card_line(o, text(T::kListenTitle), theme().text, kMedium);
+    const bool allowed = g_state.settings.listen_enabled;
+    const bool signed_in = g_state.session == Session::kSignedIn && role_may_listen(g_state.operator_role);
+    // the USB link carries text only
+    const bool usable = allowed && g_points.listen_enabled && g_points.listen_available && signed_in && !g_state.settings.use_usb;
+    lv_obj_t* line = row(o, 8);
+    sign_button(line, LV_SYMBOL_POWER, allowed, true, [] {
+        g_draft = g_state.settings;
+        g_draft.listen_enabled = !g_draft.listen_enabled;
+        save_draft();
+    });
+    const auto source = [line, usable](const char* sign, ListenPoint point) {
+        const bool playing = g_state.listening == point;
+        sign_button(line, sign, playing, usable, [point, playing] {
+            if (g_actions.listen) g_actions.listen(playing ? ListenPoint::kNone : point);
+        });
+    };
+    source(LV_SYMBOL_WIFI, ListenPoint::kStream);
+    source(LV_SYMBOL_SETTINGS, ListenPoint::kProcessor);
+    source(LV_SYMBOL_SHUFFLE, ListenPoint::kCoder);
+    sign_button(line, LV_SYMBOL_STOP, false, g_state.listening != ListenPoint::kNone, [] {
+        if (g_actions.listen) g_actions.listen(ListenPoint::kNone);
+    });
+    const auto volume = [line](const char* sign, int step) {
+        sign_button(line, sign, false, true, [step] {
+            g_draft = g_state.settings;
+            g_draft.listen_volume = clamped(g_draft.listen_volume + step, 0, kMaxListenVolume);
+            save_draft();
+        });
+    };
+    volume(LV_SYMBOL_MINUS, -10);
+    volume(LV_SYMBOL_PLUS, 10);
+    card_line(o, std::string(text(T::kVolume)) + " " + std::to_string(g_state.settings.listen_volume) + " %", theme().muted);
+    std::string state;
+    if (!allowed) state = std::string(text(T::kListenAllow)) + ": " + text(T::kOff);
+    else if (g_state.settings.use_usb) state = text(T::kListenNeedsNetwork);
+    else if (!g_points.listen_enabled) state = text(T::kListenServerOff);
+    else if (!g_points.listen_available) state = text(T::kListenNothing);
+    else if (!signed_in) state = text(T::kListenSignIn);
+    else if (g_state.listen_failed) state = text(T::kListenFailed);
+    else if (g_state.listening == ListenPoint::kStream) state = std::string(text(T::kListenPlaying)) + ": " + text(T::kListenStream);
+    else if (g_state.listening == ListenPoint::kProcessor) state = std::string(text(T::kListenPlaying)) + ": " + text(T::kListenAfterProc);
+    else if (g_state.listening == ListenPoint::kCoder) state = std::string(text(T::kListenPlaying)) + ": " + text(T::kListenAfterCoder);
+    else state = text(T::kListenPick);
+    card_line(o, state, theme().muted);
+}
+
 void audio_page(lv_obj_t* panel) {
     title(panel, T::kAudio);
+    if (g_points.ok && g_state.link == Link::kOk) {
+        points_card(panel);
+        listen_card(panel);
+    }
     if (!chain_list(panel)) return;
     if (g_without_meters) note(panel, T::kNoMeters);
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
@@ -2453,6 +2569,14 @@ std::string fingerprint() {
             }
             break;
         case Page::kAudio:
+            chain();
+            number(g_points.ok);
+            number(g_points.listen_enabled * 2 + g_points.listen_available);
+            number(g_stage * 3 + g_side);
+            number(g_state.settings.listen_enabled * 1000 + g_state.settings.listen_volume + g_state.settings.use_usb * 100000);
+            number(static_cast<int>(g_state.listening) * 2 + g_state.listen_failed);
+            add(g_state.session == Session::kSignedIn ? g_state.operator_role : std::string());
+            break;
         case Page::kMpx:
         case Page::kRds: chain(); break;
         case Page::kRdsEdit:
@@ -2571,6 +2695,8 @@ void show(Page page) {
         // what was not sent is dropped with the page
         g_work_key.clear();
         forget_open();
+        // the button that stops the sound is on the audio page: leaving it stops
+        if (g_page == Page::kAudio && g_actions.listen) g_actions.listen(ListenPoint::kNone);
         g_hand_watts.clear();
         g_page = page;
         if (equipment_page(page)) g_equipment = page;
@@ -2736,6 +2862,15 @@ void meters(const MeterFrame& frame) {
             has.input = has.input || node.has_input;
             has.mpx = has.mpx || node.has_mpx;
         }
+    }
+    if (!keyboard_open()) draw();
+}
+
+void points(const PointsFrame& frame) {
+    g_points = frame;
+    if (frame.ok) {
+        g_point_feed.take(frame.meters, lv_tick_get());
+        g_made_up_meters = g_made_up_meters || frame.simulated;
     }
     if (!keyboard_open()) draw();
 }

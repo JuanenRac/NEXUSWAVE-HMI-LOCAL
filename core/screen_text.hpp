@@ -43,6 +43,7 @@ enum class T : std::size_t {
     kCardTitle, kCardEnabled, kCardPasswords, kCardPass, kCardExport, kCardImport, kCardWorking, kCardExported, kCardExportedPass, kCardImported, kCardNoCard, kCardUnreadable, kCardNoFile, kCardWriteFailed, kCardInvalid, kCardFamily, kCardVersion, kCardDamaged, kCardNeedsPass, kCardWrongPass, kCardShortPass, kCardSecretsOff, kCardUnchanged, kCardChangedMeanwhile, kCardPreview, kCardApply, kCardTaken, kCardForgotten, kCardKept, kCardNever, kCardStale,
     kRdsProfile, kRdsBasic, kRdsIntermediate, kRdsAdvanced, kRdsComplete, kRds2Title, kRds2Off,
     kDataSource, kByUsb, kByNetwork, kUsbNote, kUsbHint, kUsbLinked, kUsbSilent, kHealth, kHealthy,
+    kPointProcessor, kPointCoder, kPointInput, kPointOutput, kPointBoth, kPointCoderIn, kListenTitle, kListenAllow, kVolume, kListenServerOff, kListenSignIn, kListenNothing, kListenPlaying, kListenStream, kListenAfterProc, kListenAfterCoder, kListenFailed, kListenPick, kListenNeedsNetwork,
     kCount
 };
 
@@ -384,6 +385,25 @@ inline constexpr Row kTexts[] = {
     {"USB link: no data", "Enlace USB: sin datos", "USB-Verbindung: keine Daten", "Liaison USB : sans données", "Collegamento USB: nessun dato", "USB接続: データなし", "USB 连接：无数据", "Ligação USB: sem dados"},
     {"Health", "Salud", "Zustand", "Santé", "Salute", "状態", "健康状态", "Estado de saúde"},
     {"Good", "Correcta", "Gut", "Bonne", "Buona", "正常", "正常", "Boa"},
+    {"Audio processor", "Procesador de audio", "Audioprozessor", "Processeur audio", "Processore audio", "音声プロセッサー", "音频处理器", "Processador de áudio"},
+    {"Stereo coder", "Codificador estéreo", "Stereocoder", "Codeur stéréo", "Codificatore stereo", "ステレオコーダー", "立体声编码器", "Codificador estéreo"},
+    {"Input", "Entrada", "Eingang", "Entrée", "Ingresso", "入力", "输入", "Entrada"},
+    {"Output", "Salida", "Ausgang", "Sortie", "Uscita", "出力", "输出", "Saída"},
+    {"Input and output", "Entrada y salida", "Eingang und Ausgang", "Entrée et sortie", "Ingresso e uscita", "入力と出力", "输入和输出", "Entrada e saída"},
+    {"Coder input", "Entrada del codificador", "Eingang des Coders", "Entrée du codeur", "Ingresso del codificatore", "コーダー入力", "编码器输入", "Entrada do codificador"},
+    {"Listening", "Escucha", "Mithören", "Écoute", "Ascolto", "試聴", "监听", "Escuta"},
+    {"Listen on this screen", "Escuchar en esta pantalla", "Auf diesem Bildschirm mithören", "Écouter sur cet écran", "Ascolta su questo schermo", "この画面で試聴", "在本屏幕监听", "Ouvir neste ecrã"},
+    {"Volume", "Volumen", "Lautstärke", "Volume", "Volume", "音量", "音量", "Volume"},
+    {"Listening is off on the server", "La escucha está apagada en el servidor", "Das Mithören ist am Server aus", "L'écoute est désactivée sur le serveur", "L'ascolto è disattivato sul server", "サーバーの試聴は切です", "服务器上的监听已关闭", "A escuta está desligada no servidor"},
+    {"Sign in as operator to listen", "Inicia sesión como operador para escuchar", "Zum Mithören als Bediener anmelden", "Connectez-vous comme opérateur pour écouter", "Accedi come operatore per ascoltare", "試聴するには操作者でサインイン", "以操作员身份登录后监听", "Inicie sessão como operador para ouvir"},
+    {"Nothing sends audio to listen to", "Nada envía audio que escuchar", "Nichts sendet Audio zum Mithören", "Rien n'envoie d'audio à écouter", "Niente invia audio da ascoltare", "聞ける音声がありません", "没有可监听的音频", "Nada envia áudio para ouvir"},
+    {"Playing", "Sonando", "Wiedergabe", "Lecture", "In riproduzione", "再生中", "正在播放", "A reproduzir"},
+    {"What arrives by the network", "Lo que llega por la red", "Was über das Netz ankommt", "Ce qui arrive par le réseau", "Ciò che arriva dalla rete", "ネットワークから届く音", "网络传来的音频", "O que chega pela rede"},
+    {"After the processor", "Después del procesador", "Hinter dem Prozessor", "Après le processeur", "Dopo il processore", "プロセッサー後", "处理器之后", "Depois do processador"},
+    {"After the stereo coder", "Después del codificador estéreo", "Hinter dem Stereocoder", "Après le codeur stéréo", "Dopo il codificatore stereo", "ステレオコーダー後", "立体声编码器之后", "Depois do codificador estéreo"},
+    {"The sound could not be played", "No se pudo reproducir el sonido", "Der Ton konnte nicht wiedergegeben werden", "Impossible de lire le son", "Impossibile riprodurre il suono", "音を再生できませんでした", "无法播放声音", "Não foi possível reproduzir o som"},
+    {"Choose what to listen to", "Elige qué escuchar", "Wähle, was zu hören ist", "Choisissez quoi écouter", "Scegli cosa ascoltare", "聞く音を選んでください", "选择要监听的内容", "Escolha o que ouvir"},
+    {"Listening needs the network: the USB cable carries no sound", "Para escuchar hace falta la red: el cable USB no lleva sonido", "Zum Mithören ist das Netzwerk nötig: das USB-Kabel überträgt keinen Ton", "L'écoute demande le réseau : le câble USB ne transporte pas le son", "Per ascoltare serve la rete: il cavo USB non porta il suono", "試聴にはネットワークが必要です。USBケーブルは音声を送りません", "监听需要网络：USB 数据线不传输声音", "Para ouvir é preciso a rede: o cabo USB não leva som"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 
