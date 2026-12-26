@@ -19,6 +19,7 @@ add_executable(test_update test_update.cpp)
 add_executable(test_operator test_operator.cpp)
 add_executable(test_update_safety test_update_safety.cpp)
 add_executable(test_history test_history.cpp)
+add_executable(test_alarm_text test_alarm_text.cpp)
 
 enable_testing()
 add_test(NAME core COMMAND test_core)
@@ -32,6 +33,7 @@ add_test(NAME update COMMAND test_update)
 add_test(NAME operator COMMAND test_operator)
 add_test(NAME update_safety COMMAND test_update_safety)
 add_test(NAME history COMMAND test_history)
+add_test(NAME alarm_text COMMAND test_alarm_text)
 
 # What the screen changes of the RDS and of the power timetable.
 add_executable(test_edit_api test_edit_api.cpp)

@@ -10,6 +10,7 @@
 #include <map>
 #include <utility>
 
+#include "alarm_text.hpp"
 #include "confirm_action.hpp"
 #include "history.hpp"
 #include "operator_action.hpp"
@@ -41,6 +42,7 @@ std::string g_drawn;          // what the drawn page was made from
 int g_address_of = 1;         // which fixed address the network page edits: 0 cable, 1 Wi-Fi
 ConfirmAction g_confirm(kConfirmWindowMs);
 PendingOrder g_pending;
+int g_history_filter = 0;                  // the alarm history: 0 everything, else one severity
 std::string g_node;                      // the node the transmitter page acts on
 std::string g_login_name, g_login_password, g_login_code;   // what is being typed; cleared on leaving the page
 lv_obj_t* g_panel = nullptr;             // the scrolling part of the page
@@ -1010,6 +1012,36 @@ void hero(lv_obj_t* parent, int width, int height) {
 }
 
 // The key readings at a glance, one card per node of the chain and the last minute of their level.
+// The words of a code of the main and backup catalogue; an unknown one is shown as it is.
+std::string reason_words(const std::string& code) {
+    const char* words = reason_text(code, language());
+    return words != nullptr ? std::string(words) : code;
+}
+
+// The main and backup chains of the server, to look at: which leg is on air, how each one is and why. Nothing is drawn without chains or when switched off.
+void redundancy_card(lv_obj_t* panel) {
+    const Redundancy& r = g_state.redundancy;
+    if (!g_state.settings.show_redundancy || !r.ok || r.chains.empty()) return;
+    lv_obj_t* o = card(panel, theme().border);
+    lv_obj_t* head = head_row(o, 16);
+    label(head, text(T::kRedundancy), kMedium, theme().text);
+    if (r.simulated) chip(head, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
+    for (const RedundancyChain& chain : r.chains) {
+        std::string line = chain.id + "   " + text(chain.manual ? T::kModeManual : T::kModeAuto);
+        for (const std::string& lock : chain.locks) line += "   " + reason_words(lock);
+        card_line(o, line, chain.locks.empty() ? theme().text : theme().warning);
+        for (const RedundancyLeg& leg : chain.legs) {
+            const bool on_air = leg.backup == chain.on_backup;
+            std::string words = std::string(text(leg.backup ? T::kLegBackup : T::kLegMain)) + (on_air ? std::string(" (") + text(T::kLegOnAir) + ")" : std::string()) +
+                                ": " + reason_words(leg.health);
+            for (const std::string& reason : leg.reasons) words += "  -  " + reason_words(reason);
+            const std::uint32_t ink = leg.health == "failed" ? theme().bad : leg.health == "degraded" ? theme().warning : leg.health == "ok" ? theme().good : theme().muted;
+            card_line(o, words, ink);
+        }
+    }
+    if (r.total > r.chains.size()) card_line(o, std::to_string(r.total - r.chains.size()) + " " + text(T::kMoreEntries), theme().muted);
+}
+
 void status_page(lv_obj_t* panel) {
     title(panel, T::kStatus);
     constexpr int kHero = 316;
@@ -1054,6 +1086,7 @@ void status_page(lv_obj_t* panel) {
         clipped(o, "RDS  " + node.rds_pi + "  " + (node.rds_ps.empty() ? std::string(kDash) : node.rds_ps), kSmall, theme().text, kHalfInner);
     }
     more_nodes(panel);
+    redundancy_card(panel);
     graph_card(panel, Graph::kLevel);
 }
 
@@ -1309,12 +1342,31 @@ void warning_card(lv_obj_t* panel) {
 }
 
 // ---- alarms and history ----
-// The title of the alarms the server and the services raise by themselves; any other code is shown as it is.
+// The title of an alarm of the catalogue in the language of the screen; any other code is shown as it is.
 std::string alarm_name(const std::string& code) {
-    if (code == "report_attention") return text(T::kReportAttention);
-    if (code == "report_failed") return text(T::kReportFailed);
-    if (code == "network_path_down") return text(T::kPathDown);
-    return code;
+    const char* title = alarm_title(code, language());
+    return title != nullptr ? std::string(title) : code;
+}
+
+// How many of the active alarms on the screen are of each severity; "+" when the server holds more than are listed.
+void severity_counts(lv_obj_t* parent) {
+    lv_obj_t* counts = row(parent, 8);
+    for (const Severity severity : {Severity::kCritical, Severity::kWarning, Severity::kInfo}) {
+        const auto found = std::count_if(g_state.alarms.active.begin(), g_state.alarms.active.end(), [severity](const Alarm& a) { return a.severity == severity; });
+        if (found == 0) continue;
+        const bool more = g_state.alarms.active_total > g_state.alarms.active.size();
+        const std::string words = std::string(text(severity_text(severity))) + ": " + std::to_string(found) + (more ? "+" : "");
+        chip(counts, words, severity_color(severity), theme().text, theme().card);
+    }
+}
+
+// The history can be narrowed to one severity; the button goes through all of them.
+void history_filter(lv_obj_t* parent) {
+    const char* shown = text(g_history_filter == 0 ? T::kAllAlarms : severity_text(static_cast<Severity>(g_history_filter - 1)));
+    button(parent, shown, g_history_filter != 0, [] {
+        g_history_filter = (g_history_filter + 1) % 4;
+        redraw_later();
+    }, kSmall);
 }
 
 void alarms_page(lv_obj_t* panel) {
@@ -1328,6 +1380,7 @@ void alarms_page(lv_obj_t* panel) {
         return;
     }
     label(panel, std::string(text(T::kActiveAlarms)) + "  (" + std::to_string(g_state.alarms.active_total) + ")", kMedium, theme().text);
+    severity_counts(panel);
     if (g_state.alarms.active.empty()) {
         lv_obj_t* quiet = card(panel, theme().good);
         lv_obj_t* line = head_row(quiet, 12);
@@ -1341,7 +1394,11 @@ void alarms_page(lv_obj_t* panel) {
         chip(head, text(severity_text(alarm.severity)), severity_color(alarm.severity), theme().text, theme().card);
         label(head, alarm.node_id, kSmall, theme().text);
         label(head, alarm_name(alarm.code), kSmall, theme().text);
-        if (!alarm.message.empty()) card_line(o, alarm.message, theme().muted);
+        bool made_up = false;
+        const std::string message = without_simulated_mark(alarm.message, made_up);
+        if (made_up) chip(head, text(T::kSimulatedShort), theme().warning, theme().warning, theme().card);
+        if (!message.empty()) card_line(o, message, theme().muted);
+        if (const char* advice = alarm_action(alarm.code, language())) card_line(o, advice, theme().text);
         if (alarm.acknowledged) {
             card_line(o, text(T::kAcknowledged), theme().muted);
         } else if (open) {
@@ -1353,8 +1410,10 @@ void alarms_page(lv_obj_t* panel) {
     }
     lv_obj_t* past_card = card(panel, theme().border);
     card_line(past_card, text(T::kHistory), theme().text, kMedium);
+    if (!g_state.alarms.history.empty()) history_filter(past_card);
     if (g_state.alarms.history.empty()) card_line(past_card, text(T::kNoHistory), theme().muted);
     for (const PastAlarm& past : g_state.alarms.history) {
+        if (g_history_filter != 0 && static_cast<int>(past.severity) != g_history_filter - 1) continue;
         const T change = past.change == Change::kRaised ? T::kRaised : past.change == Change::kCleared ? T::kCleared : T::kAcknowledged;
         card_line(past_card, utc(past.at_ms) + "   " + past.node_id + "   " + alarm_name(past.code) + "   " + text(change),
                   past.change == Change::kRaised ? severity_color(past.severity) : theme().muted);
@@ -1533,6 +1592,7 @@ void screen_page(lv_obj_t* panel) {
         g_draft.brightness = static_cast<int>(lv_slider_get_value(static_cast<lv_obj_t*>(lv_event_get_target(e))));
         save_draft();
     }, LV_EVENT_RELEASED, nullptr);
+    switch_setting(row(panel, 8), T::kRedundancy, &Settings::show_redundancy);
 }
 
 void network_page(lv_obj_t* panel) {
@@ -1876,6 +1936,16 @@ std::string fingerprint() {
         case Page::kStatus:
             chain();
             nodes();
+            number(g_state.redundancy.ok * 2 + g_state.redundancy.simulated);
+            number(static_cast<double>(g_state.redundancy.total));
+            for (const RedundancyChain& c : g_state.redundancy.chains) {
+                add(c.id + std::to_string(c.on_backup * 2 + c.manual));
+                for (const std::string& lock : c.locks) add(lock);
+                for (const RedundancyLeg& leg : c.legs) {
+                    add(leg.health);
+                    for (const std::string& reason : leg.reasons) add(reason);
+                }
+            }
             break;
         case Page::kAudio:
         case Page::kMpx:
@@ -1892,6 +1962,7 @@ std::string fingerprint() {
             for (const SentOrder& o : g_state.orders.list) add(o.node_id + o.name + o.status);
             break;
         case Page::kAlarms:
+            number(g_history_filter);
             for (const Alarm& a : g_state.alarms.active) add(a.node_id + a.code + a.message + std::to_string(static_cast<int>(a.severity) * 2 + a.acknowledged));
             number(static_cast<double>(g_state.alarms.history_total));
             for (const PastAlarm& p : g_state.alarms.history) add(p.node_id + p.code + utc(p.at_ms) + std::to_string(static_cast<int>(p.change)));

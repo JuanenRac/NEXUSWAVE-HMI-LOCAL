@@ -33,6 +33,12 @@ Two pages change something: **Edit live texts** (from the RDS page) and **Power 
 
 Routes: `GET` and `PUT /api/v1/nodes/{node_id}/rds-live` and `.../power-schedule`.
 
+## Alarms and main and backup
+
+Every alarm of the system has its title and what to do in the language of the screen; the list starts with how many are critical, warning and information, and the history can be narrowed to one severity. A message made from simulated data carries a mark.
+
+The Status page shows the main and backup chains of the server, to look at only: the leg on air, the health of each leg and why. The card can be switched off under Settings, Theme (on from the factory). Choosing a leg stays in Studio.
+
 ## Emergency warnings (EWS) and traffic messages (TMC)
 
 While a warning is on, a strip on top of every page says so: red for an alarm, amber for a test, with the node, when it began, its time limit, how many more there are and a mark when it is simulated. The strip can be switched off for this screen (on from the factory).
@@ -57,7 +63,7 @@ The readings come from `GET /api/v1/chain?detail=meters`, asked every 500 ms (Se
 
 Password and token fields have a button that shows what is typed. The networks found by a search are listed with their signal strength. |
 
-Figures come from `GET /api/v1/chain`, `info`, `nodes`, `alarms`, and with a signed in operator `commands` and `system`, with the read token when one is set. An answer that does not follow the contract shows as no data. Simulated values are marked as such. Long lists are cut to what fits (32 active alarms, 30 history entries, 64 nodes, 8 orders) and the page says how many more there are.
+Figures come from `GET /api/v1/chain`, `info`, `nodes`, `alarms`, `redundancy`, and with a signed in operator `commands` and `system`, with the read token when one is set. An answer that does not follow the contract shows as no data. Simulated values are marked as such. Long lists are cut to what fits (32 active alarms, 30 history entries, 64 nodes, 8 orders) and the page says how many more there are.
 
 ## Orders
 

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Alarms page: every alarm of the system is named in the language of the screen, active and in the history, and each active one says what to do.
+- Alarms page: the mark of simulated data that ends an alarm message is shown as a mark in the language of the screen instead of an English word.
+- Status page: the main and backup chains of the server, read only: the leg on air, the health of each leg and why, locks and whether the choice is automatic. It can be switched off on this screen. Screen simulator and host tests only, not run on a board.
+- Alarms page: the history can be narrowed to one severity.
+- Alarms page: the number of active critical, warning and information alarms above the list.
 - Network paths on the audio page: which path brings packets, the packets each one missed, their difference and the playout time error, with a warning while a path is silent (from a server that offers them). Not tried with two real networks.
 - The alarms of the scheduled reports and of one network path down are named in the language of the screen.
 - Screen pictures of the README taken again from the current screen simulator (made-up data), with new ones of the live RDS editor and the emergency warning.

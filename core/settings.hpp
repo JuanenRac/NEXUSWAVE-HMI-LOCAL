@@ -43,6 +43,7 @@ struct Settings {
     bool edit_rds = true;            // changing the live texts of the RDS from the screen; still needs the operator actions and an administrator or technician
     bool edit_power = true;          // the same for the power timetable
     bool show_warnings = true;       // the banner of an emergency warning that is on, on every page of this screen
+    bool show_redundancy = true;     // the card of the main and backup chains on the status page (read only)
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -116,6 +117,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("operator_idle_minutes", s.operator_idle_minutes);
     w.field("edit_rds", s.edit_rds).field("edit_power", s.edit_power);
     w.field("show_warnings", s.show_warnings);
+    w.field("show_redundancy", s.show_redundancy);
     w.end_object();
     return w.str();
 }
@@ -166,6 +168,7 @@ inline Settings settings_from_json(std::string_view text) {
     s.edit_rds = root.bool_or("edit_rds", true);
     s.edit_power = root.bool_or("edit_power", true);
     s.show_warnings = root.bool_or("show_warnings", true);
+    s.show_redundancy = root.bool_or("show_redundancy", true);
     return s;
 }
 
