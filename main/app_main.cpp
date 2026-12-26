@@ -516,6 +516,8 @@ processor::State read_processor(const Settings& settings) {
     return answer.status == 200 && !answer.cut ? processor::parse(answer.body) : processor::State{};
 }
 
+void notice(ui::Notice what, const std::string& reason);
+
 // The clock of the server and, once, the time zones that can be chosen. An answer that fails keeps the last one: it grows old by itself.
 void read_clock(const Settings& settings) {
     const Answer answer = get(server_url(settings, clock::kPath), authorization(settings), json::kMaxText);
