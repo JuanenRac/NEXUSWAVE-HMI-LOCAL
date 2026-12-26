@@ -42,3 +42,7 @@ add_test(NAME edit_api COMMAND test_edit_api)
 # The side menu: what it lists for what the equipment has at work, and that no page is out of reach.
 add_executable(test_menu test_menu.cpp)
 add_test(NAME menu COMMAND test_menu)
+
+# The settings file of the microSD card.
+add_executable(test_settings_file test_settings_file.cpp)
+add_test(NAME settings_file COMMAND test_settings_file)

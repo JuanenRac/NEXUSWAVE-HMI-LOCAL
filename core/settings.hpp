@@ -12,6 +12,9 @@ namespace nexuswave {
 
 constexpr int kLanguageCount = 8;
 constexpr int kThemeCount = 5;
+// How much of the RDS pages is shown: basic, intermediate, advanced, complete and rds2 (complete and the RDS2 part). It grants and switches nothing.
+constexpr int kRdsProfileCount = 5;
+constexpr int kRds2Profile = 4;
 // The white, silver and blue set ("NEXUSWAVE") is the one a new screen starts with, and the one a damaged record falls back to.
 constexpr int kDefaultTheme = 0;
 constexpr int kDefaultServerPort = 18190;   // NEXUSWAVE_PORT of the server
@@ -45,6 +48,9 @@ struct Settings {
     bool show_warnings = true;       // the banner of an emergency warning that is on, on every page of this screen
     bool show_redundancy = true;     // the card of the main and backup chains on the status page (read only)
     bool show_all_menu = false;      // the menu lists every page, also those for which the equipment reports nothing at work
+    int rds_profile = 3;             // complete: what the screen showed before there were profiles
+    bool card_enabled = false;       // the settings can be saved to and read from a microSD card
+    bool card_passwords = false;     // ... and that file may carry the Wi-Fi password and the token, encrypted with a passphrase
 };
 
 // Four numbers 0..255 separated by dots, without signs or spaces.
@@ -120,6 +126,8 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("show_warnings", s.show_warnings);
     w.field("show_redundancy", s.show_redundancy);
     w.field("show_all_menu", s.show_all_menu);
+    w.field("rds_profile", s.rds_profile);
+    w.field("card_enabled", s.card_enabled).field("card_passwords", s.card_passwords);
     w.end_object();
     return w.str();
 }
@@ -172,6 +180,9 @@ inline Settings settings_from_json(std::string_view text) {
     s.show_warnings = root.bool_or("show_warnings", true);
     s.show_redundancy = root.bool_or("show_redundancy", true);
     s.show_all_menu = root.bool_or("show_all_menu", false);
+    s.rds_profile = whole("rds_profile", s.rds_profile, 0, kRdsProfileCount - 1);
+    s.card_enabled = root.bool_or("card_enabled", false);
+    s.card_passwords = root.bool_or("card_passwords", false);
     return s;
 }
 

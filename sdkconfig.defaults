@@ -52,5 +52,8 @@ CONFIG_LV_FONT_MONTSERRAT_24=y
 CONFIG_LV_FONT_MONTSERRAT_48=y
 # the pictures of the start screen are kept as PNG and unpacked into PSRAM while it is shown
 CONFIG_LV_USE_LODEPNG=y
+# long file names on the microSD card (the settings file)
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_LV_USE_SYSMON=n
 CONFIG_LV_USE_PERF_MONITOR=n

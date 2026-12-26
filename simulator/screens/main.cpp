@@ -453,8 +453,81 @@ void draw_splash(const std::string& directory, const std::string& prefix, int la
         }
     }
     ui::boot_step(ui::Boot::kReady);
-    for (int i = 0; i < 80; ++i) wait_ms(20);
+    if (language != 0) {   // a quick start: the screen is still there after less than 3 s
+        for (int i = 0; i < 80; ++i) wait_ms(20);
+        expect(ui::splash_shown(), "the start screen left before 3 s");
+    }
+    for (int i = 0; i < 100; ++i) wait_ms(20);
     expect(!ui::splash_shown(), "the start screen stayed");
+}
+
+// The profiles of the RDS pages: basic hides what the others add, rds2 adds its part.
+void draw_rds_profiles(const std::string& directory, const std::string& prefix, ui::State state) {
+    for (const int profile : {0, kRds2Profile}) {
+        state.settings.rds_profile = profile;
+        ui::update(state);
+        ui::show(ui::Page::kRds);
+        picture(directory, prefix + (profile == 0 ? "rds-basic" : "rds-rds2"));
+        ui::show(ui::Page::kRdsEdit);
+        picture(directory, prefix + (profile == 0 ? "rds-edit-basic" : "rds-edit-rds2"));
+        scroll_to_end();
+        picture(directory, prefix + (profile == 0 ? "rds-edit-basic-end" : "rds-edit-rds2-end"));
+    }
+}
+
+// The microSD card on the screen page: off, on, what is said and what a file would change.
+void draw_card(const std::string& directory, const std::string& prefix, ui::State state) {
+    std::uint32_t serial = 100;
+    const auto show = [&](const char* name) {
+        state.card.serial = ++serial;
+        ui::update(state);
+        ui::show(ui::Page::kScreen);
+        scroll_to_end();
+        picture(directory, prefix + name);
+    };
+    show("card-off");
+    state.settings.card_enabled = true;
+    show("card-on");
+    state.settings.card_passwords = true;
+    const struct { T note; bool failed; const char* name; } said[] = {
+        {T::kCardExportedPass, false, "card-saved"}, {T::kCardNoCard, true, "card-no-card"}, {T::kCardDamaged, true, "card-damaged"},
+        {T::kCardFamily, true, "card-family"}, {T::kCardNeedsPass, true, "card-needs-pass"}, {T::kCardSecretsOff, true, "card-secrets-off"}};
+    for (const auto& one : said) {
+        state.card.note = one.note;
+        state.card.failed = one.failed;
+        show(one.name);
+    }
+    Settings now = state.settings;
+    now.wifi_ssid = "studio";
+    now.wifi_password = "password1";
+    Settings other = now;
+    other.language = (now.language + 1) % kLanguageCount;
+    other.theme = 2;
+    other.brightness = 55;
+    other.wifi_ssid = "outside";
+    other.server_host = "nexuswave.example";
+    other.cable_address = {true, "192.0.2.5", "255.255.255.0", "192.0.2.1", ""};
+    other.operator_actions = true;
+    now.operator_actions = false;
+    now.cable_address = {};
+    const std::uint8_t salt[card::kSaltBytes] = {1};
+    const std::uint8_t nonce[cardcrypto::kNonceBytes] = {2};
+    auto loaded = std::make_shared<card::Loaded>(card::load(now, card::export_text(other, "", salt, nonce), ""));
+    expect(loaded->why == card::Why::None && !loaded->changes.empty(), "the file of the preview was not taken");
+    state.card.note = T::kCount;
+    state.card.preview = loaded;
+    state.card.serial = ++serial;
+    ui::update(state);
+    ui::show(ui::Page::kScreen);
+    picture(directory, prefix + "card-preview");
+    state.card.preview.reset();
+    state.card.note = T::kCardImported;
+    state.card.failed = false;
+    show("card-after");
+    state.card = {};
+    state.settings.card_enabled = state.settings.card_passwords = false;
+    state.card.serial = ++serial;
+    ui::update(state);
 }
 
 // The menu with part of the equipment at work, and with everything listed.
@@ -648,6 +721,9 @@ int main(int argc, char** argv) {
         picture(directory, prefix + "transmitter-node");
         ui::touch_order({OrderKind::kStartRf, "tx-control-sim", ""});
         picture(directory, prefix + "transmitter-confirm");
+        draw_card(directory, prefix, state);
+        draw_rds_profiles(directory, prefix, signed_in(state));
+        ui::update(state);
         // a warning that is on: the banner above the pages, the switches of the server and the longest refusal
         ui::update(warned(state));
         ui::show(ui::Page::kStatus);
