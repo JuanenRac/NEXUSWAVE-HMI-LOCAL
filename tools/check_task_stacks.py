@@ -32,7 +32,7 @@ TASKS = {
     "main": (("sdkconfig", "CONFIG_ESP_MAIN_TASK_STACK_SIZE"), r"^app_main$", [r"::flex_update\(", r"^flex_update$", r"::keyboard_", r"^lv_keyboard_constructor", r"^decoder_open$", r"^decoder_info$"]),
     "taskLVGL": (("main/board.c", r"port\.task_stack = (\d+)"), r"lvgl_port_task",
                  [r"::refresh\(", r"animate_meters", r"::on_click\(", r"paint_meter", r"::on_field\(", r"^flex_update$", r"stage_tick"]),
-    "work": (("main/app_main.cpp", r'xTaskCreate\(worker, "work", (\d+)'), r"::worker\(", [r"_Function_handler<.*>::_M_invoke\("]),
+    "work": (("main/app_main.cpp", r'xTaskCreate\(worker, "work", (\d+)'), r"::worker\(", [r"_Function_handler<.*>::_M_invoke\(", r"card_export_job", r"card_import_job"]),
     "server": (("main/app_main.cpp", r'xTaskCreate\(server_task, "server", (\d+)'), r"::server_task\(", [r"::on_header\("]),
     "meters": (("main/app_main.cpp", r'xTaskCreate\(meter_task, "meters", (\d+)'), r"::meter_task\(", [r"::on_header\("]),
     "httpd": (("main/upload_server.cpp", r"config\.stack_size = (\d+)"), r"^httpd_thread$", [r"upload::.*::receive\(", r"upload::.*::page\("]),

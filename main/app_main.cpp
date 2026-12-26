@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -32,6 +33,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "ota.hpp"
+#include "sd_card.hpp"
 #include "server_api.hpp"
 #include "ui.hpp"
 #include "upload_server.hpp"
@@ -180,6 +182,117 @@ void save(const Settings& wanted) {
             esp_restart();
         }
     });
+}
+
+// ---- the microSD card: mounted only while the work task reads or writes it ----
+Settings g_card_base;   // what the preview was compared with; under g_lock
+
+void card_say(T note, bool failed, std::shared_ptr<const card::Loaded> preview = nullptr) {
+    change([&](ui::State& s) {
+        s.card.busy = false;
+        s.card.note = note;
+        s.card.failed = failed;
+        s.card.preview = std::move(preview);
+        ++s.card.serial;
+    });
+}
+
+// Takes the card for one export or import: false while it is off or another one runs.
+bool card_begin() {
+    bool taken = false;
+    change([&](ui::State& s) {
+        if (!s.settings.card_enabled || s.card.busy) return;
+        s.card.busy = taken = true;
+        s.card.note = T::kCount;
+        s.card.preview.reset();
+        ++s.card.serial;
+    });
+    return taken;
+}
+
+T card_word(card::Why why) {
+    switch (why) {
+        case card::Why::Family: return T::kCardFamily;
+        case card::Why::Version: return T::kCardVersion;
+        case card::Why::Damaged: return T::kCardDamaged;
+        case card::Why::NeedsPassphrase: return T::kCardNeedsPass;
+        case card::Why::WrongPassphrase: return T::kCardWrongPass;
+        case card::Why::Unchanged: return T::kCardUnchanged;
+        case card::Why::None:
+        case card::Why::Invalid: break;
+    }
+    return T::kCardInvalid;
+}
+
+// Not inlined: tools/check_task_stacks.py counts these two on the work task, which reaches them through a std::function.
+__attribute__((noinline)) void card_export_job(const std::string& passphrase) {
+    Settings settings;
+    change([&](ui::State& s) { settings = s.settings; });
+    std::uint8_t salt[card::kSaltBytes];
+    std::uint8_t nonce[cardcrypto::kNonceBytes];
+    esp_fill_random(salt, sizeof salt);
+    esp_fill_random(nonce, sizeof nonce);
+    const std::string text = card::export_text(settings, passphrase, salt, nonce);
+    bool written = false;
+    const sdcard::Open opened = sdcard::with_card([&](const std::string& root) { written = !text.empty() && card::write_file(root + card::kFileName, text); });
+    if (opened != sdcard::Open::Ok) {
+        card_say(opened == sdcard::Open::NoCard ? T::kCardNoCard : T::kCardUnreadable, true);
+    } else if (!written) {
+        card_say(T::kCardWriteFailed, true);
+    } else {
+        card_say(passphrase.empty() ? T::kCardExported : T::kCardExportedPass, false);
+    }
+}
+
+__attribute__((noinline)) void card_import_job(const std::string& passphrase) {
+    std::string text;
+    card::Read read = card::Read::NoFile;
+    const sdcard::Open opened = sdcard::with_card([&](const std::string& root) { read = card::read_file(root + card::kFileName, text); });
+    if (opened != sdcard::Open::Ok) {
+        card_say(opened == sdcard::Open::NoCard ? T::kCardNoCard : T::kCardUnreadable, true);
+        return;
+    }
+    if (read != card::Read::Ok) {
+        card_say(read == card::Read::NoFile ? T::kCardNoFile : read == card::Read::TooBig ? T::kCardInvalid : T::kCardUnreadable, true);
+        return;
+    }
+    Settings base;
+    change([&](ui::State& s) {
+        base = s.settings;
+        g_card_base = base;
+    });
+    auto loaded = std::make_shared<card::Loaded>(card::load(base, text, passphrase));
+    if (loaded->why != card::Why::None) {
+        card_say(card_word(loaded->why), loaded->why != card::Why::Unchanged);
+        return;
+    }
+    card_say(T::kCount, false, std::move(loaded));
+}
+
+void card_export(const std::string& passphrase) {
+    bool passwords = false;
+    change([&](ui::State& s) { passwords = s.settings.card_passwords; });
+    if (!passphrase.empty() && !passwords) return card_say(T::kCardSecretsOff, true);
+    if (!passphrase.empty() && !card::passphrase_usable(passphrase)) return card_say(T::kCardShortPass, true);
+    if (card_begin() && !post([passphrase] { card_export_job(passphrase); })) card_say(T::kCardWriteFailed, true);
+}
+
+void card_import(const std::string& passphrase) {
+    if (card_begin() && !post([passphrase] { card_import_job(passphrase); })) card_say(T::kCardUnreadable, true);
+}
+
+// Applies what the preview showed, only over the settings it was compared with.
+void card_apply() {
+    std::shared_ptr<const card::Loaded> preview;
+    bool same = false;
+    change([&](ui::State& s) {
+        preview = s.card.preview;
+        same = preview != nullptr && card::same_settings(s.settings, g_card_base);
+    });
+    if (preview == nullptr) return;
+    if (!same) return card_say(T::kCardChangedMeanwhile, true);
+    card_say(T::kCardImported, false);
+    save(preview->next);
 }
 
 // ---- network ----
@@ -671,7 +784,7 @@ void refresh(lv_timer_t*) {
         judged_at = now_ms();
         const bool has_address = cable[0] != '\0' || radio[0] != '\0';
         bool needs_address = false;
-        change([&](ui::State& s) { needs_address = !s.settings.wifi_ssid.empty() || s.settings.cable_address.fixed || !s.settings.server_host.empty(); });
+        change([&](ui::State& s) { needs_address = !s.settings.wifi_ssid.empty() || (s.has_cable && s.settings.cable_address.fixed) || !s.settings.server_host.empty(); });
         const std::uint32_t up_s = static_cast<std::uint32_t>(now_ms() / 1000u);
         post([needs_address, has_address, up_s] {
             if (ota::judge_running_image(needs_address, has_address, up_s)) settled = true;
@@ -714,12 +827,15 @@ extern "C" void app_main(void) {
     g_state.settings = stored ? load_settings() : Settings{};
     g_state.version = app->version;
     g_state.board = ota::board();
+#if CONFIG_NW_ETHERNET
+    g_state.has_cable = true;
+#endif
     g_state.contract = nexuswave::kContractVersion;
     g_state.update_trace = ota::take_trail();
 
     g_work = xQueueCreate(8, sizeof(std::function<void()>*));
     // the task writes the flash: its stack stays in the internal memory
-    xTaskCreate(worker, "work", 8192, nullptr, 4, nullptr);
+    xTaskCreate(worker, "work", 12288, nullptr, 4, nullptr);
 
     lv_display_t* display = nullptr;
     char devices[128];
@@ -749,6 +865,10 @@ extern "C" void app_main(void) {
         actions.order = give_order;
         actions.watch = watch_edit;
         actions.save_edit = save_edit;
+        actions.card_export = card_export;
+        actions.card_import = card_import;
+        actions.card_apply = card_apply;
+        actions.card_cancel = [] { card_say(T::kCount, false); };
         ui::create(g_state, std::move(actions));
         lvgl_port_unlock();
     }

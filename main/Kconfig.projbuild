@@ -98,7 +98,10 @@ menu "NEXUSWAVE screen: board"
 
     config NW_ETHERNET
         bool "Start the cable network (IP101)"
-        default y
+        default n
+        help
+            Off as shipped: the screen built into the equipment gets its data over USB or Wi-Fi, not over its own network socket.
+            The code stays for a panel of its own on the network.
 
     config NW_OTA_PAUSE_MS
         int "Milliseconds of pause after each block of an update written to the flash"

@@ -4,7 +4,7 @@ Firmware for the Guition JC1060P470C (ESP32-P4 with ESP32-C6, 7-inch 1024 x 600 
 
 ## What it does
 
-A start screen shows the logo of the brand in motion and, under it, a bar that follows what is being started. The drawing is `main/splash/logo.svg`; `tools/make_splash.py` cuts it into the layers of `main/splash/`, which the firmware keeps as PNG and unpacks while the screen is shown. Then: a bar on top with the server, the chain, the alarms and the signed in account, a short menu with icons on the left and one page at a time.
+A start screen shows the logo of the brand in motion and, under it, a bar that follows what is being started; it stays at least 3 s. The drawing is `main/splash/logo.svg`; `tools/make_splash.py` cuts it into the layers of `main/splash/`, which the firmware keeps as PNG and unpacks while the screen is shown. Then: a bar on top with the server, the chain, the alarms and the signed in account, a short menu with icons on the left and one page at a time.
 
 The side column holds the menu of large tiles (also reached from the brand), status, alarms, the signal stages and one group for the screen itself (network, system, updates, settings). Of the signal stages only those that the equipment has at work are listed: audio when a node reports its input, MPX when one reports the composite, RDS when one has a station name or a composite, transmitter when there is a node. While the screen does not know, all are listed, and "Show all" lists everything and is kept. The alarms page is always there, also for the alarms of something that is not listed.
 
@@ -38,6 +38,10 @@ Two pages change something: **Edit live texts** (from the RDS page) and **Power 
 * Sources and messages can only be switched on and off; they are added and set up in Studio. A programme too large for the screen is left to Studio.
 
 Routes: `GET` and `PUT /api/v1/nodes/{node_id}/rds-live` and `.../power-schedule`.
+
+## Profiles of the RDS pages
+
+The RDS page and the page that changes the live texts have a profile: **basic** (the switch of the live texts, the station names and the radiotexts), **intermediate** (also which parts are on and the frequency), **advanced** and **complete** (also the sources, the messages and the timetable) and **rds2** (the same and the RDS2 part, which only says that no node or server takes RDS2 yet). The profile only chooses what is shown: what is hidden is kept and sent back as it was, and who may change anything does not change. It is complete as shipped and is kept with the settings of the screen.
 
 ## Alarms and main and backup
 
@@ -83,6 +87,19 @@ An operator account may do everything on these pages but restart a node, which i
 * The server does not report whether RF is on, so the screen does not claim it. No answer to an order does not mean that nothing happened.
 * The password and the session travel over plain HTTP: use a trusted network.
 
+## Settings on a microSD card
+
+The last section of the theme page (Settings) saves the settings of the screen to the card (`/nexuswave-settings.json`) and imports them on the same or another screen. Both switches are off as shipped:
+
+- **Use the microSD card**: nothing touches the card while it is off. The card is mounted only for one export or import and released after it. FAT32 only (exFAT cards are not read).
+- **Passwords in the copy**: with it on, a passphrase of 10 characters or more may be typed for an export or an import; it is not kept. The Wi-Fi password and the read token are then encrypted (PBKDF2-HMAC-SHA256 and ChaCha20-Poly1305). Without a passphrase the file holds neither.
+
+The file holds the language, theme, brightness, name of the Wi-Fi network, the fixed addresses, the server and its port, the reading times, the update switches and what the screen offers and shows. It never holds the account or session of an operator. It is strict: a version, a kind of equipment and a SHA-256 over the settings (it finds damage, it is not a signature). A file that is broken, too large, of another version or of another equipment changes nothing.
+
+An import shows every change with its old and new value; only **Apply** writes them, and not if a setting changed meanwhile. A file can close something but never open it: the update ways, the operator actions, the changes of RDS and power and a longer sign out time stay as the screen has them. A file with another server makes the screen forget its token unless the file brings one; another network name forgets the Wi-Fi password the same way. A change of the network restarts the screen, as when it is saved by hand. The file is written to a temporary name, read back and then put in place, so that a card pulled out leaves the earlier one.
+
+Anyone at the screen can use these, as they can the rest of the settings. The settings are also kept in the flash of the board, which is not encrypted.
+
 ## Updates
 
 Both ways are **off** until they are switched on on the Updates page. Only an image with a valid `.sig.json` is installed: Ed25519 over the component (which names the board), the version and the SHA-256, with the public key in `core/update_trust.hpp`. The image must be this program, for this board and newer than the one that runs. Installing needs two touches. A new image is kept after one minute of running and, when a network or a server is set up, once the cable or Wi-Fi has an address; with none after 5 minutes (a build option), or if it restarts before being kept, the previous one comes back.
@@ -97,6 +114,10 @@ Signing, on the computer that holds the private key:
 ```
 node tools/sign_firmware.mjs --key /path/outside/the/repository.pem nexuswave-hmi-local-X.Y.Z-jc1060-rev3-newpanel.bin
 ```
+
+## The cable socket
+
+The network socket of the display is off as shipped (`CONFIG_NW_ETHERNET`): the screen uses Wi-Fi, and offers no cable. The code stays for a panel of its own on the network; a firmware built with it shows the address of the cable and takes a fixed one.
 
 ## Writing it by cable
 

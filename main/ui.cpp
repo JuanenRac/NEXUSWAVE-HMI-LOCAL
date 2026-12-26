@@ -34,6 +34,7 @@ constexpr int kCardPad = 14;
 constexpr int kInnerWidth = kContentWidth - 2 * kCardPad - 2;   // what a card holds
 constexpr const char* kDash = "\xE2\x80\x94";               // a reading that is not there
 constexpr std::uint32_t kConfirmWindowMs = 5000;
+constexpr std::uint32_t kSplashShortestMs = 3000;
 
 State g_state;
 Actions g_actions;
@@ -48,6 +49,7 @@ PendingOrder g_pending;
 int g_history_filter = 0;                  // the alarm history: 0 everything, else one severity
 std::string g_node;                      // the node the transmitter page acts on
 std::string g_login_name, g_login_password, g_login_code;   // what is being typed; cleared on leaving the page
+std::string g_card_pass;                  // the passphrase of the card file, while it is typed
 lv_obj_t* g_panel = nullptr;             // the scrolling part of the page
 Page g_panel_page = Page::kStatus;
 Page g_equipment = Page::kSystem;   // the page of the screen's own group that was looked at last
@@ -1412,11 +1414,40 @@ void mpx_page(lv_obj_t* panel) {
     graph_card(panel, Graph::kDeviation);
 }
 
+std::string rds_profile_name(int profile) {
+    static constexpr T kNames[kRds2Profile] = {T::kRdsBasic, T::kRdsIntermediate, T::kRdsAdvanced, T::kRdsComplete};
+    return profile >= 0 && profile < kRds2Profile ? std::string(text(kNames[profile])) : std::string("RDS2");
+}
+
+// The profile of the RDS pages, chosen on the screen and kept with its settings.
+void rds_profile_row(lv_obj_t* panel) {
+    lv_obj_t* line = head_row(panel, 8);
+    label(line, text(T::kRdsProfile), kSmall, theme().muted);
+    for (int i = 0; i < kRdsProfileCount; ++i) {
+        button(line, rds_profile_name(i), g_state.settings.rds_profile == i, [i] {
+            g_draft = g_state.settings;
+            g_draft.rds_profile = i;
+            save_draft();
+        }, kSmall);
+    }
+}
+
+// The RDS2 part, shown with the rds2 profile only. No node takes it yet: it says so and offers nothing.
+void rds2_card(lv_obj_t* panel) {
+    if (g_state.settings.rds_profile != kRds2Profile) return;
+    lv_obj_t* o = card(panel, theme().muted);
+    card_line(o, text(T::kRds2Title), theme().text, kMedium);
+    card_line(o, "66.5 kHz   71.25 kHz   76 kHz", theme().muted);
+    card_line(o, text(T::kRds2Off), theme().muted);
+}
+
 #include "ui_edit.inc"
 
 void rds_page(lv_obj_t* panel) {
     title(panel, T::kRds);
     note(panel, T::kRdsNote);
+    rds_profile_row(panel);
+    rds2_card(panel);
     goes_to(icon_button(panel, LV_SYMBOL_EDIT, text(T::kEditLive), false, [] { show(Page::kRdsEdit); }), Page::kRdsEdit);
     if (!chain_list(panel)) return;
     for (std::size_t i = 0; i < g_state.chain.nodes.size(); ++i) {
@@ -1667,7 +1698,7 @@ void system_page(lv_obj_t* panel) {
     tile(first, text(T::kFreeMemory), std::to_string(g_state.free_memory_kb) + " KB", kThird, 74);
     lv_obj_t* second = tiles(own);
     constexpr int kWide = (kInnerWidth - 6 - 8) / 2;
-    tile(second, text(T::kCable), g_state.cable_address, kWide, 74);
+    if (g_state.has_cable) tile(second, text(T::kCable), g_state.cable_address, kWide, 74);
     tile(second, text(T::kWifi), g_state.wifi_address, kWide, 74);
     card_line(own, std::string(text(T::kBoard)) + "  " + g_state.board, theme().muted);
 
@@ -1839,7 +1870,10 @@ void language_page(lv_obj_t* panel) {
     }
 }
 
+#include "ui_card.inc"
+
 void screen_page(lv_obj_t* panel) {
+    if (g_state.card.preview) return card_preview_page(panel);
     title(panel, T::kTheme);
     lv_obj_t* list = row(panel);
     for (int i = 0; i < kThemeCount; ++i) {
@@ -1873,13 +1907,14 @@ void screen_page(lv_obj_t* panel) {
         save_draft();
     }, LV_EVENT_RELEASED, nullptr);
     switch_setting(row(panel, 8), T::kRedundancy, &Settings::show_redundancy);
+    card_section(panel);
 }
 
 void network_page(lv_obj_t* panel) {
     title(panel, T::kNetwork);
     constexpr int kHalf = (kContentWidth - 8) / 2;
     lv_obj_t* addresses = tiles(panel);
-    tile(addresses, text(T::kCable), g_state.cable_address, kHalf, 74, kMedium, 0, true);
+    if (g_state.has_cable) tile(addresses, text(T::kCable), g_state.cable_address, kHalf, 74, kMedium, 0, true);
     tile(addresses, text(T::kWifi), g_state.wifi_address, kHalf, 74, kMedium, 0, true);
 
     lv_obj_t* radio = card(panel, theme().border);
@@ -1905,7 +1940,7 @@ void network_page(lv_obj_t* panel) {
     lv_obj_t* fixed = card(panel, theme().border);
     lv_obj_t* which = head_row(fixed, 8);
     label(which, text(T::kFixedAddress), kMedium, theme().text);
-    for (int i = 0; i < 2; ++i) {
+    for (int i = g_state.has_cable ? 0 : 1; i < 2; ++i) {
         button(which, text(i == 0 ? T::kCable : T::kWifi), g_address_of == i, [i] {
             g_address_of = i;
             redraw_later();
@@ -2393,6 +2428,9 @@ std::string fingerprint() {
         case Page::kServer:
         case Page::kAbout: add(g_state.server_version); break;
         case Page::kMenu: add(g_state.cable_address + g_state.wifi_address); break;
+        case Page::kScreen:
+            number(g_state.card.serial);
+            break;
         case Page::kUpdates:
             add(g_state.cable_address + g_state.wifi_address + g_state.update_version + g_state.update_reason + g_state.update_trace + g_state.window_code);
             number(static_cast<int>(g_state.update));
@@ -2447,6 +2485,7 @@ void forget_typing() {
     g_login_name.clear();
     g_login_password.clear();
     g_login_code.clear();
+    g_card_pass.clear();
 }
 
 }  // namespace
@@ -2457,6 +2496,8 @@ void show(Page page) {
         g_confirm = ConfirmAction(kConfirmWindowMs);
         g_pending.clear();
         forget_typing();
+        // a file that was read and not applied is dropped with the page
+        if (g_state.card.preview && g_actions.card_cancel) g_actions.card_cancel();
         // what was not sent is dropped with the page
         g_work_key.clear();
         forget_open();
@@ -2522,9 +2563,11 @@ void boot_step(Boot stage) {
     lv_label_set_text(g_start.words, (std::string(text(kWords[at])) + "  " + std::to_string(kDone[at]) + " %").c_str());
     lv_obj_align(g_start.words, LV_ALIGN_TOP_MID, 0, 546);
     if (stage == Boot::kReady) {
-        lv_obj_remove_flag(g_splash, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_fade_out(g_splash, 350, 350);
-        lv_obj_delete_delayed(g_splash, 750);
+        // it stays at least kSplashShortestMs from the moment it appeared, however quick the start was; a touch does not pass through it meanwhile
+        const std::uint32_t shown = lv_tick_elaps(g_start.from);
+        const std::uint32_t wait = std::max<std::uint32_t>(350, shown + 350 < kSplashShortestMs ? kSplashShortestMs - 350 - shown : 0);
+        lv_obj_fade_out(g_splash, 350, wait);
+        lv_obj_delete_delayed(g_splash, wait + 400);
     }
 }
 

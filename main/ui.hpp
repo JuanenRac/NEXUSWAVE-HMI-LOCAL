@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,9 @@
 #include "meters.hpp"
 #include "operator_api.hpp"
 #include "server_api.hpp"
+#include "screen_text.hpp"
 #include "settings.hpp"
+#include "settings_file.hpp"
 
 namespace nexuswave::ui {
 
@@ -42,11 +45,21 @@ struct WifiNetwork {
     int rssi = 0;
 };
 
+// The microSD card: what is being done with it, what became of it and what a file that was read would change.
+struct CardView {
+    std::uint32_t serial = 0;   // one more with every change of what follows
+    bool busy = false;
+    T note = T::kCount;         // kCount: nothing to say
+    bool failed = false;
+    std::shared_ptr<const card::Loaded> preview;   // a good file, waiting for "Apply"
+};
+
 struct State {
     Settings settings;   // what is saved now
     std::string version, board;
     std::string contract;   // the version of the contract with the server
     std::string cable_address, wifi_address;   // "" while there is none
+    bool has_cable = false;   // the firmware starts the cable network (CONFIG_NW_ETHERNET, off as shipped): only then is the cable offered
     Link link = Link::kNotSet;
     std::string server_version;
     Chain chain;
@@ -75,6 +88,7 @@ struct State {
     Session session = Session::kSignedOut;
     std::string operator_name, operator_role;
     EditView edit;
+    CardView card;
     Notice notice = Notice::kNone;
     std::string notice_reason;   // the short word of a refusal, shown as it is
     // the screen itself
@@ -99,6 +113,10 @@ struct Actions {
     std::function<void(edit::Target, const std::string& node)> watch;   // what the screen is editing; kNone: nothing
     // Called only after two touches. `base` is what the server had when the change began: it is not written over another one.
     std::function<void(edit::Target, const std::string& node, const std::string& base, const std::string& body)> save_edit;
+    std::function<void(const std::string& passphrase)> card_export;   // empty passphrase: no password goes into the file
+    std::function<void(const std::string& passphrase)> card_import;   // reads the file and shows what it would change
+    std::function<void()> card_apply;    // what the preview showed
+    std::function<void()> card_cancel;   // drops the preview and what was said
 };
 
 // kLanguage to kAbout are the tabs of Settings; kMenu is the page of large tiles that reaches every other one.

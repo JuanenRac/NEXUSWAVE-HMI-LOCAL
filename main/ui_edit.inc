@@ -396,6 +396,8 @@ void rds_edit_body(lv_obj_t* panel) {
     if (!g_open_list.empty()) return entry_form(panel);
     if (g_open_slot >= 0) return slot_form(panel, true);
     const edit::Doc& doc = g_state.edit.doc;
+    // basic: the switch and the texts; intermediate: also the parts and the frequency; advanced and up: also sources, messages and the timetable
+    const int profile = g_state.settings.rds_profile;
     send_bar(panel);
     lv_obj_t* master = card(panel, theme().border);
     switch_button(master, text(T::kLiveTexts), g_work.bool_or("enabled", false), [] {
@@ -407,6 +409,7 @@ void rds_edit_body(lv_obj_t* panel) {
         {"ps", T::kPartNames},          {"radiotext", T::kPartRadiotext}, {"sources", T::kPartSources}, {"interrupts", T::kPartMessages},
         {"slots", T::kPartSlots},       {"replace", T::kPartReplace},     {"clock", T::kPartClock},     {"frequency", T::kPartFrequency}};
     for (const auto& part : kParts) {
+        if (profile == 0) break;
         const std::string word = part.word;
         switch_button(parts, text(part.name), !edit::has_word(g_work, "off", word), [word] {
             edit::toggle_word(g_work, "off", word);
@@ -424,7 +427,7 @@ void rds_edit_body(lv_obj_t* panel) {
     const char* const switched[] = {"sources", "interrupts"};
     for (const char* name : switched) {
         json::Value& entries = edit::list(g_work, name);
-        if (entries.items.empty()) continue;
+        if (entries.items.empty() || profile < 2) continue;
         const bool sources = std::string(name) == "sources";
         lv_obj_t* o = card(panel, theme().border);
         card_line(o, text(sources ? T::kPartSources : T::kPartMessages), theme().text, kMedium);
@@ -441,9 +444,9 @@ void rds_edit_body(lv_obj_t* panel) {
             });
         }
     }
-    slot_list(panel, true);
+    if (profile >= 2) slot_list(panel, true);
     json::Value& slots = edit::list(g_work, "slots");
-    if (!slots.items.empty()) {
+    if (profile >= 2 && !slots.items.empty()) {
         lv_obj_t* o = card(panel, theme().border);
         card_line(o, std::string(text(T::kRulingSlot)) + ": " + (doc.slot.empty() ? std::string(text(T::kDefaultContent)) : doc.slot), theme().text);
         const json::Value* held = g_work.get("override");
@@ -464,6 +467,7 @@ void rds_edit_body(lv_obj_t* panel) {
         }
         if (holding) release_button(o);
     }
+    if (profile == 0) return;
     lv_obj_t* other = card(panel, theme().border);
     text_field(other, T::kFrequencyField, number_of(g_work, "frequency_mhz"), 500, 6, [](const std::string& v) {
         edit::set(g_work, "frequency_mhz", number_or_nothing(v));
@@ -510,6 +514,7 @@ void edit_page(lv_obj_t* panel) {
     const bool rds = g_page == Page::kRdsEdit;
     title(panel, rds ? T::kEditLive : T::kPowerPlan);
     note(panel, rds ? T::kRdsSendNote : T::kPowerSimNote);
+    if (rds) rds_profile_row(panel);
     if (!edit_open(panel) || !edit_nodes(panel)) return;
     const std::string key = std::to_string(static_cast<int>(page_target(g_page))) + " " + g_node;
     if (key != g_work_key) {
@@ -518,6 +523,7 @@ void edit_page(lv_obj_t* panel) {
     }
     if (rds) rds_edit_body(panel);
     else power_edit_body(panel);
+    if (rds) rds2_card(panel);
 }
 
 // What the pages of this file are drawn from.
