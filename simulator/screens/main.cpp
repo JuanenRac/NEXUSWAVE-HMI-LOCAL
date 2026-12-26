@@ -170,6 +170,7 @@ ui::State made_up() {
     s.link = ui::Link::kOk;
     s.server_version = "0.0.0";
     s.clock.ok = s.clock.synced = s.clock.internet = true;
+    s.clock.utc_ms = 1780309800000;
     s.clock.zone = s.clock.zone_chosen = "Europe/Madrid";
     s.clock.machine_zone = "Europe/London";
     s.clock.ntp_server = "pool.ntp.org";
