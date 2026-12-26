@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.9] - Animated splash, visual pages and a shorter side menu
+
 - The screen asks the server for the alarms in its own language (`?lang=`), so the messages the server knows come in it; the Japanese and Chinese fonts hold the glyphs of those sentences.
 - Shared project tool: `ctest` runs with `--no-tests=error`, and the changelog is no longer merged with `merge=union`.
 - The firmware build reads the built program and fails when the stack a task needs comes close to the stack it has.
