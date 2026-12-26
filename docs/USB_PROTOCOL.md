@@ -8,10 +8,15 @@ One frame is one line: `~`, the CRC-32 of the document in 8 lower case hex digit
 
 | From the screen | From the computer | Meaning |
 |---|---|---|
-| `{"t":"hello","v":1}` every second | `{"t":"ready","v":1}` | the link starts |
+| `{"t":"hello","v":1}` every second | `{"t":"ready","v":1,"audio":1}` | the link starts; `audio` says that the program carries sound |
 | `{"t":"ping"}` every 2 s | `{"t":"pong"}` | after 6 s of silence the link is lost |
 | `{"t":"req","id":n,"m":..,"p":..,"a":..,"b":..,"more":..}` | | a request: method (`GET`, `POST`, `PUT`), path, authorization, piece of the body. Later pieces carry `id`, `b` and `more` |
 | | `{"t":"res","id":n,"s":..,"d":..,"b":..,"more":..}` | the answer: status (0: none), time of the server in ms, piece of the body |
+| `{"t":"listen","id":n,"point":..,"a":..}` | | listen to `stream`, `processor` or `coder` with the authorization of the signed in account; an empty point stops |
+| | `{"t":"audio","id":n,"d":..}` | 80 ms of sound in base64: 16 kHz, one channel, 16 bit |
+| | `{"t":"audio_end","id":n,"reason":..}` | the sound ended and why |
+
+The screen holds at most half a second of sound and drops what is older. It gives up after 4 s without any.
 
 ## Limits and times
 
