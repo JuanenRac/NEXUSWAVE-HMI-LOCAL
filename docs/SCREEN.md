@@ -4,7 +4,7 @@ Firmware for the Guition JC1060P470C (ESP32-P4 with ESP32-C6, 7-inch 1024 x 600 
 
 ## What it does
 
-A start screen shows the logo of the brand in motion and, under it, a bar that follows what is being started; it stays at least 3 s. The drawing is `main/splash/logo.svg`; `tools/make_splash.py` cuts it into the layers of `main/splash/`, which the firmware keeps as PNG and unpacks while the screen is shown. Then: a bar on top with the server, the chain, the alarms and the signed in account, a short menu with icons on the left and one page at a time.
+A start screen shows the logo of the brand in motion and, under it, a bar that follows what is being started; it stays at least 3 s. The drawing is `main/splash/logo.svg`; `tools/make_splash.py` cuts it into the layers of `main/splash/`, which the firmware keeps as PNG and unpacks while the screen is shown. Then: a bar on top with the link with the server (a USB or Wi-Fi sign with the colour of its state; a touch opens the server page), the chain, the alarms and the signed in account, a short menu with icons on the left and one page at a time.
 
 The side column holds the menu of large tiles (also reached from the brand), status, alarms, the signal stages and one group for the screen itself (network, system, updates, settings). Of the signal stages only those that the equipment has at work are listed: audio when a node reports its input, MPX when one reports the composite, RDS when one has a station name or a composite, transmitter when there is a node. While the screen does not know, all are listed, and "Show all" lists everything and is kept. The alarms page is always there, also for the alarms of something that is not listed.
 
@@ -26,6 +26,9 @@ The status page shows the signal chain as blocks with live meters that open thei
 | Updates | Updates of the screen (below) | install |
 | Settings | Language (English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese), theme (five; a new screen starts with the white, silver and blue one, and two dark ones and a high contrast one are among the rest) and brightness, server, operator, about |
 
+## Over the USB cable
+
+As shipped the data travel over the USB cable to the computer of the server, with no server address and no token on the screen ([USB_PROTOCOL.md](USB_PROTOCOL.md)). Every page works over it: readings, level meters, alarms, sign in, orders and the changes of the RDS texts and the power timetable, with the same confirmations and permissions, which the server decides. A session ends when the cable or the computer is gone. Settings, Server chooses between the cable and the network; a screen that already had a server set keeps the network. About shows the data source, the server, its version and health, the nodes and the time the screen has been on; what cannot be shown says why.
 ## Audio processor
 
 The page shows the audio processor of the server: whether it is off, bypassed or processing, the preset in use, input and output levels (RMS bar and peak mark), the gain of the automatic gain, what each band and the limiter take away, loudness, composite figures and the spectrum of the output. A stage that does not process says why and shows no figure. The entry is listed while the server has a processor.
@@ -143,6 +146,6 @@ Writing the copy back at address 0 returns the board to what it was.
 
 * Nothing has been tried on the board: screen, touch, cable, Wi-Fi, the server link and both ways of updating.
 * The settings, with the Wi-Fi password and the read token, are kept unencrypted in the flash, and there is no PIN: whoever touches the screen can change them. An update still needs a valid signature, and an order a signed in account.
-* The server is read over plain HTTP.
+* Over the network the server is read over plain HTTP.
 * The firmware of the ESP32-C6 is not updated by this program; it uses the one already on the board.
 * No image is published in a release yet.

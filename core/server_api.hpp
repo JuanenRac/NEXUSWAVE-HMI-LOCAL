@@ -35,13 +35,18 @@ struct Chain {
 };
 
 // "http://host:port" + path, or "" without a valid server.
+// Over the cable the computer knows where the server is: the address is only a mark for the one that sends it.
+inline constexpr std::string_view kUsbScheme = "usb://";
+
 inline std::string server_url(const Settings& s, std::string_view path) {
+    if (s.use_usb) return std::string(kUsbScheme) + std::string(path);
     if (!valid_host(s.server_host) || s.server_port < 1 || s.server_port > 65535) return "";
     return "http://" + s.server_host + ":" + std::to_string(s.server_port) + std::string(path);
 }
 
 // The value of the Authorization header, "" without a token.
-inline std::string authorization(const Settings& s) { return s.read_token.empty() ? "" : "Bearer " + s.read_token; }
+// Over the cable the screen sends no token of its own: the computer adds the one of the server.
+inline std::string authorization(const Settings& s) { return s.use_usb || s.read_token.empty() ? "" : "Bearer " + s.read_token; }
 
 inline bool parse_node(const json::Value& v, Node& out) {
     const json::Value* rtp = v.get("rtp");

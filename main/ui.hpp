@@ -62,6 +62,8 @@ struct State {
     std::string cable_address, wifi_address;   // "" while there is none
     bool has_cable = false;   // the firmware starts the cable network (CONFIG_NW_ETHERNET, off as shipped): only then is the cable offered
     Link link = Link::kNotSet;
+    bool usb_up = false;          // the screen link program answers on the USB cable
+    bool server_healthy = false;  // the server answered its liveness check
     std::string server_version;
     Chain chain;
     StageView node_views[kMaxShownNodes] = {};

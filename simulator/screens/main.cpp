@@ -169,6 +169,7 @@ ui::State made_up() {
     s.cable_address = "192.0.2.20";
     s.link = ui::Link::kOk;
     s.server_version = "0.0.0";
+    s.settings.use_usb = false;
     s.settings.server_host = "nexuswave.local";
     s.chain.ok = true;
     s.chain.simulated = true;
@@ -360,11 +361,15 @@ std::set<int> walk() {
             if (target.first == ui::kShowAllTag) continue;
             const int to = static_cast<int>(target.first) - 1;
             if (seen.count(to) != 0) continue;
+            bool touched = false;
             for (const auto& again : targets_of(from)) {
                 if (again.first != target.first) continue;
                 lv_obj_send_event(again.second, LV_EVENT_CLICKED, nullptr);
+                touched = true;
                 break;
             }
+            // the equipment entry of the menu goes to the page looked at last, so its target may have changed since it was listed
+            if (!touched) continue;
             run();
             expect(static_cast<int>(ui::current_page()) == to, "a button did not go where it says");
             seen.insert(to);

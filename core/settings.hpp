@@ -33,6 +33,7 @@ struct Settings {
     int brightness = 80;
     std::string wifi_ssid, wifi_password;
     Address wifi_address, cable_address;
+    bool use_usb = true;             // the data travels over the USB cable: no address and no token; off: over the network
     std::string server_host;
     int server_port = kDefaultServerPort;
     std::string read_token;
@@ -116,6 +117,7 @@ inline std::string settings_to_json(const Settings& s) {
     w.field("wifi_ssid", s.wifi_ssid).field("wifi_password", s.wifi_password);
     address("wifi_address", s.wifi_address);
     address("cable_address", s.cable_address);
+    w.field("use_usb", s.use_usb);
     w.field("server_host", s.server_host).field("server_port", s.server_port).field("read_token", s.read_token);
     w.field("poll_seconds", s.poll_seconds).field("stale_after_ms", s.stale_after_ms);
     w.field("meter_refresh_ms", s.meter_refresh_ms);
@@ -164,6 +166,8 @@ inline Settings settings_from_json(std::string_view text) {
     s.cable_address = address("cable_address");
     const std::string host = root.string_or("server_host", "");
     if (valid_host(host)) s.server_host = host;
+    // a screen that already had a server keeps reaching it over the network
+    s.use_usb = root.bool_or("use_usb", s.server_host.empty());
     s.server_port = whole("server_port", s.server_port, 1, 65535);
     const std::string token = root.string_or("read_token", "");
     if (valid_token(token)) s.read_token = token;
