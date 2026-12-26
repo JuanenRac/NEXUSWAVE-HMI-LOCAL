@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "redundancy_api.hpp"
 #include "alerts_api.hpp"
 #include "edit_api.hpp"
 #include "lvgl.h"
@@ -66,6 +67,7 @@ struct State {
     Alarms alarms;
     Network network;     // the two network paths of the nodes; a server without it leaves this not ok
     Alerts alerts;       // the emergency warnings and the switches of the server
+    Redundancy redundancy;   // the main and backup chains; a server without them leaves this not ok
     Orders orders;
     SystemFigures system;
     // the operator account: only its name and role reach the screen, never the password or the token

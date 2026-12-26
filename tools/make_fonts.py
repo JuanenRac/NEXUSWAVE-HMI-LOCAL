@@ -3,7 +3,7 @@
 
 Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
-Inter (Latin) at three sizes and, for Japanese and Chinese, only the glyphs that core/screen_text.hpp uses, from Noto Sans JP and SC (all SIL OFL 1.1).
+Inter (Latin) at three sizes and, for Japanese and Chinese, only the glyphs that core/screen_text.hpp and core/alarm_text.hpp use, from Noto Sans JP and SC (all SIL OFL 1.1).
 Run it again after changing a Japanese or Chinese text (tests/test_fonts.py says when). Needs fontTools and, in a folder named by NW_FONT_MODULES:
     npm install lv_font_conv @fontsource/inter @fontsource/noto-sans-jp @fontsource/noto-sans-sc
 """
@@ -22,7 +22,7 @@ STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 def glyphs() -> dict[str, str]:
     """The characters beyond Latin that each of ja and zh needs, and "names": those of the language names."""
-    source = (ROOT / "core" / "screen_text.hpp").read_text(encoding="utf-8")
+    source = "".join((ROOT / "core" / name).read_text(encoding="utf-8") for name in ("screen_text.hpp", "alarm_text.hpp"))
     rows = [STRING.findall(line) for line in source.splitlines() if line.startswith('    {"')]
     rows = [row for row in rows if len(row) == 8]
     names = STRING.findall(re.search(r"kLanguageNames\{([^}]*)\}", source).group(1))

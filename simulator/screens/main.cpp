@@ -148,13 +148,17 @@ ui::State made_up() {
     s.nodes.nodes = {{"audio-dsp-sim", true, 1700000000000.0}, {"ip-mpx-sim", true, 1700000001000.0}, {"tx-control-sim", false, 1699999000000.0}};
     s.nodes.total = 3;
     s.alarms.ok = true;
-    s.alarms.active = {{"ip-mpx-sim", "rtp_loss", "Packets lost on the input (made up)", Severity::kWarning, false},
-                       {"tx-control-sim", "node_offline", "", Severity::kInfo, true}};
+    s.alarms.active = {{"ip-mpx-sim", "rtp_loss_high", "Packets lost on the input (made up) [simulated]", Severity::kWarning, false},
+                       {"tx-control-sim", "telemetry_lost", "", Severity::kInfo, true}};
     s.alarms.active_total = 2;
-    s.alarms.history = {{"ip-mpx-sim", "rtp_loss", Severity::kWarning, Change::kRaised, 1700000000000.0},
-                        {"tx-control-sim", "node_offline", Severity::kInfo, Change::kAcknowledged, 1699999500000.0},
-                        {"audio-dsp-sim", "silence", Severity::kCritical, Change::kCleared, 1699998000000.0}};
+    s.alarms.history = {{"ip-mpx-sim", "rtp_loss_high", Severity::kWarning, Change::kRaised, 1700000000000.0},
+                        {"tx-control-sim", "telemetry_lost", Severity::kInfo, Change::kAcknowledged, 1699999500000.0},
+                        {"audio-dsp-sim", "level_silence", Severity::kCritical, Change::kCleared, 1699998000000.0}};
     s.alarms.history_total = 3;
+    s.redundancy.ok = true;
+    s.redundancy.simulated = true;
+    s.redundancy.chains = {{"fm-1", false, false, {}, {{false, "ok", true, {}}, {true, "degraded", true, {"low_level"}}}}};
+    s.redundancy.total = 1;
     return s;
 }
 

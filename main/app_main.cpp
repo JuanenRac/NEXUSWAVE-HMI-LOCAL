@@ -389,6 +389,7 @@ void server_task(void*) {
         NodeList nodes;
         Alarms alarms;
         Network network;
+        Redundancy redundancy;
         Orders orders;
         SystemFigures figures;
         std::string token, role;
@@ -404,6 +405,10 @@ void server_task(void*) {
             if (alarm_answer.status == 200) alarms = parse_alarms(alarm_answer.body);
             const Answer network_answer = get(server_url(settings, "/api/v1/network"), reader, kMaxListBytes);
             if (network_answer.status == 200) network = parse_network(network_answer.body);
+            if (settings.show_redundancy) {
+                const Answer redundancy_answer = get(server_url(settings, "/api/v1/redundancy"), reader, kMaxListBytes);
+                if (redundancy_answer.status == 200) redundancy = parse_redundancy(redundancy_answer.body);
+            }
             const Answer alert_answer = get(server_url(settings, "/api/v1/rds-alerts"), reader, kMaxListBytes);
             if (alert_answer.status == 200) alerts = parse_alerts(alert_answer.body);
             if (alert_answer.status == 404) alerts = Alerts{};   // a server without these functions
@@ -428,6 +433,7 @@ void server_task(void*) {
             s.nodes = nodes;
             s.alarms = alarms;
             s.network = network;
+            s.redundancy = redundancy;
             s.alerts = link == ui::Link::kOk ? alerts : Alerts{};
             // a session that ended while these were being read gets none of them back
             const bool same = !token.empty() && g_token == token;

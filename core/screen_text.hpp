@@ -38,6 +38,7 @@ enum class T : std::size_t {
     kEditLive, kPowerPlan, kEditRdsSwitch, kEditPowerSwitch, kEditOff, kEditRole, kReading, kSendChanges, kDiscard, kUnsent, kSaved, kNotSaved, kChangedElsewhere, kNoAnswerSave, kLiveTexts, kTimetable, kPartNames, kPartRadiotext, kPartSources, kPartMessages, kPartSlots, kPartReplace, kPartClock, kPartFrequency, kAdd, kRemove, kEditEntry, kDone, kSecondsField, kTextField, kByTime, kByCount, kAmountField, kEveryField, kAlignLeft, kAlignCenter, kAlignRight, kSlotName, kFromClock, kToClock, kPriorityField, kDays, kDayMon, kDayTue, kDayWed, kDayThu, kDayFri, kDaySat, kDaySun, kByHand, kHour1, kHour4, kHour24, kRelease, kMaxWatts, kDefaultWatts, kRampField, kWatts, kDateFrom, kDateTo, kFrequencyField, kPowerSimNote, kRdsSendNote, kPowerNow, kRulingSlot, kDefaultContent, kComposedNow, kNoServerClock, kNotEditable, kBadText, kBadSeconds, kBadAmount, kBadTime, kBadDate, kBadName, kBadPriority, kAboveMax, kBadRamp, kBadFrequency,
     kWarnAlarm, kWarnTest, kWarnSince, kWarnLimit, kWarnNoLimit, kWarnUnconfirmed, kEndWarning, kWarnCard, kEwsSwitch, kTmcSwitch, kOperatorStart, kBannerSwitch, kWarnNote, kWarnAdmin,
     kNetPaths, kPathA, kPathB, kPathUp, kPathSilent, kPathDown, kMissedA, kMissedB, kPathGap, kSyncError, kReportAttention, kReportFailed,
+    kRedundancy, kLegMain, kLegBackup, kLegOnAir, kModeAuto, kModeManual, kAllAlarms,
     kCount
 };
 
@@ -312,6 +313,13 @@ inline constexpr Row kTexts[] = {
     {"Playout time error (µs)", "Error del tiempo de reproducción (µs)", "Abweichung der Wiedergabezeit (µs)", "Erreur de l'instant de restitution (µs)", "Errore del tempo di riproduzione (µs)", "再生時刻の誤差（µs）", "播放时间误差（µs）", "Erro do tempo de reprodução (µs)"},
     {"Report needs attention", "Informe que pide atención", "Bericht braucht Aufmerksamkeit", "Rapport à examiner", "Rapporto da controllare", "レポートに要確認項目", "报告需要关注", "Relatório requer atenção"},
     {"Report not written", "Informe no escrito", "Bericht nicht geschrieben", "Rapport non écrit", "Rapporto non scritto", "レポート作成失敗", "报告生成失败", "Relatório não escrito"},
+    {"Main and backup", "Principal y reserva", "Haupt und Reserve", "Principal et secours", "Principale e riserva", "主系と予備系", "主路与备路", "Principal e reserva"},
+    {"Main", "Principal", "Haupt", "Principal", "Principale", "主系", "主路", "Principal"},
+    {"Backup", "Reserva", "Reserve", "Secours", "Riserva", "予備系", "备路", "Reserva"},
+    {"on air", "en antena", "auf Sendung", "à l'antenne", "in onda", "放送中", "播出中", "no ar"},
+    {"Automatic", "Automático", "Automatisch", "Automatique", "Automatico", "自動", "自动", "Automático"},
+    {"By hand", "Manual", "Von Hand", "Manuel", "Manuale", "手動", "手动", "Manual"},
+    {"All", "Todas", "Alle", "Toutes", "Tutti", "すべて", "全部", "Todos"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == static_cast<std::size_t>(T::kCount), "one row for each key, in the order of the enum");
 
