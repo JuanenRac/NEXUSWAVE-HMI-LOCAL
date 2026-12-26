@@ -26,12 +26,12 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
   <img src="https://img.shields.io/badge/Version-0.0.9-1d4ed8.svg" alt="Version">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
+  <img src="https://img.shields.io/badge/Maturity-functional-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Où en est le projet :** version 0.0.9. Pour l'instant, il y a de premières pièces qui fonctionnent, essayées seulement avec des tests automatiques sur PC ; les autres fonctions décrites ci-dessous sont prévues. Rien n'a été essayé sur du matériel réel.
+**Où en est le projet :** version 0.0.9. Au banc, le micrologiciel écrit sur un écran ESP32-P4 de 7 pouces démarre et affiche ses pages. Aucun émetteur ni nœud n'y est relié, donc aucune valeur à l'écran ne provient d'un équipement radio ; le reste est éprouvé par des tests sur PC et un simulateur d'écran.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter. Ce n'est pas un contrôleur critique. Il a un premier micrologiciel pour une carte ESP32-P4 de 7 pouces : pages d'état de la chaîne audio, audio, MPX, RDS, émetteur, alarmes et historique, et système ; réglages (huit langues, thèmes, Wi-Fi et câble, serveur) ; et mises à jour signées depuis GitHub ou depuis un paquet envoyé à l'écran, les deux désactivées par défaut. Les actions de l'opérateur (se connecter, acquitter une alarme, identifier ou redémarrer un nœud, démarrer ou arrêter une émission, chacune en deux touchers) sont désactivées tant qu'on ne les active pas ; sans elles, l'écran ne fait que lire. Il est essayé avec des tests sur PC, un simulateur d'écran et la compilation ; il n'a tourné ni sur la carte ni contre un émetteur réel. L'écran peut aussi modifier les textes en direct du RDS d'un nœud et l'horaire de puissance d'un émetteur ; chaque éditeur a son propre interrupteur, activé à la livraison, et exige les actions de l'opérateur (désactivées à la livraison) et un compte administrateur ou technicien. L'horaire est une simulation, comme dans NEXUSWAVE-SERVER, et rien n'atteint un nœud ; essayé sur PC avec le simulateur d'écran et des tests, pas sur la carte.
+Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter. Ce n'est pas un contrôleur critique. Il a un premier micrologiciel pour une carte ESP32-P4 de 7 pouces : pages d'état de la chaîne audio, audio, MPX, RDS, émetteur, alarmes et historique, et système ; réglages (huit langues, thèmes, Wi-Fi et câble, serveur) ; et mises à jour signées depuis GitHub ou depuis un paquet envoyé à l'écran, les deux désactivées par défaut. Les actions de l'opérateur (se connecter, acquitter une alarme, identifier ou redémarrer un nœud, démarrer ou arrêter une émission, chacune en deux touchers) sont désactivées tant qu'on ne les active pas ; sans elles, l'écran ne fait que lire. Il est essayé avec des tests sur PC, un simulateur d'écran et la compilation ; il n'a pas été essayé contre un émetteur réel. L'écran peut aussi modifier les textes en direct du RDS d'un nœud et l'horaire de puissance d'un émetteur ; chaque éditeur a son propre interrupteur, activé à la livraison, et exige les actions de l'opérateur (désactivées à la livraison) et un compte administrateur ou technicien. L'horaire est une simulation, comme dans NEXUSWAVE-SERVER, et rien n'atteint un nœud ; essayé sur PC avec le simulateur d'écran et des tests, pas sur la carte.
 
 ## Captures d'écran
 
@@ -167,7 +167,7 @@ Un petit écran tactile près de l'équipement pour voir l'état et l'exploiter.
 |---|---|---|
 | Logiciel | 🟠 | Écrit en partie : les premières pièces existent ; les autres fonctions prévues ne sont pas écrites. |
 | Tests | 🟠 | Tests automatiques sur PC avec des données inventées ; aucun matériel réel. |
-| Matériel | 🔴 | Rien n'a tourné sur du matériel réel. |
+| Matériel | 🟠 | Vu au banc : le micrologiciel démarre sur l'écran et affiche ses pages. Aucun équipement radio n'est relié. |
 | Documentation | 🟠 | Huit README et premières notes ; elle grandira avec le code. |
 
 ## Périmètre prévu
@@ -203,7 +203,7 @@ python tools/nexuswave_project_tool.py build-test .
 
 ## Règles de base
 
-- Rien ici n'est validé sur du matériel réel ; les résultats viennent de documents, de tests ou de simulateurs.
+- Seul ce que l'état ci-dessus indique a été vu sur du matériel réel, au banc ; le reste provient de documents, de tests ou de simulateurs.
 - Les protections critiques sont physiques ou dans un contrôleur indépendant ; aucun rôle ni commande ne les annule, et chaque nœud reste autonome.
 - Au banc, utilisez une charge fictive ou aucun étage RF et respectez la loi de votre pays.
 

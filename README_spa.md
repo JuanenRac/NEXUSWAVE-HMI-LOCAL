@@ -26,12 +26,12 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
   <img src="https://img.shields.io/badge/Version-0.0.9-1d4ed8.svg" alt="Version">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
+  <img src="https://img.shields.io/badge/Maturity-functional-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Dónde está:** versión 0.0.9. Por ahora hay unas primeras piezas que funcionan, probadas solo con pruebas automáticas en un PC; el resto de las funciones de abajo están previstas. Nada se ha probado en hardware real.
+**Dónde está:** versión 0.0.9. En banco, el firmware grabado en una pantalla ESP32-P4 de 7 pulgadas arranca y muestra sus páginas. No tiene conectado ningún transmisor ni nodo, así que ningún valor de la pantalla viene de un equipo de radio; lo demás está probado con pruebas en PC y un simulador de pantalla.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No es un controlador crítico. Tiene un primer firmware para una placa ESP32-P4 de 7 pulgadas: páginas del estado de la cadena de audio, audio, MPX, RDS, transmisor, alarmas e historial, y sistema; ajustes (ocho idiomas, temas, Wi-Fi y cable, servidor); y actualizaciones firmadas desde GitHub o desde un paquete enviado a la pantalla, las dos apagadas por defecto. Las acciones del operador (iniciar sesión, reconocer una alarma, identificar o reiniciar un nodo, arrancar o parar una emisión, cada una con dos toques) están apagadas hasta activarlas; sin ellas la pantalla solo lee. Se prueba con pruebas en PC, un simulador de pantalla y compilación; no se ha ejecutado en la placa ni contra un transmisor real. La pantalla puede además cambiar los textos en directo del RDS de un nodo y el horario de potencia de un transmisor; cada editor tiene su propio interruptor, encendido de fábrica, y necesita las acciones del operador (apagadas de fábrica) y una cuenta de administrador o técnico. El horario es una simulación, como en NEXUSWAVE-SERVER, y nada llega a un nodo; probado en un PC con el simulador de pantalla y pruebas, no en la placa.
+Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No es un controlador crítico. Tiene un primer firmware para una placa ESP32-P4 de 7 pulgadas: páginas del estado de la cadena de audio, audio, MPX, RDS, transmisor, alarmas e historial, y sistema; ajustes (ocho idiomas, temas, Wi-Fi y cable, servidor); y actualizaciones firmadas desde GitHub o desde un paquete enviado a la pantalla, las dos apagadas por defecto. Las acciones del operador (iniciar sesión, reconocer una alarma, identificar o reiniciar un nodo, arrancar o parar una emisión, cada una con dos toques) están apagadas hasta activarlas; sin ellas la pantalla solo lee. Se prueba con pruebas en PC, un simulador de pantalla y compilación; no se ha probado contra un transmisor real. La pantalla puede además cambiar los textos en directo del RDS de un nodo y el horario de potencia de un transmisor; cada editor tiene su propio interruptor, encendido de fábrica, y necesita las acciones del operador (apagadas de fábrica) y una cuenta de administrador o técnico. El horario es una simulación, como en NEXUSWAVE-SERVER, y nada llega a un nodo; probado en un PC con el simulador de pantalla y pruebas, no en la placa.
 
 ## Capturas de pantalla
 
@@ -167,7 +167,7 @@ Una pequeña pantalla táctil junto al equipo para ver el estado y operarlo. No 
 |---|---|---|
 | Software | 🟠 | Escrito en parte: existen las primeras piezas; el resto de las funciones previstas no está escrito. |
 | Pruebas | 🟠 | Pruebas automáticas en un PC con datos inventados; sin equipos reales. |
-| Hardware | 🔴 | Nada ha funcionado en hardware real. |
+| Hardware | 🟠 | Visto en banco: el firmware arranca en la pantalla y muestra sus páginas. No hay equipo de radio conectado. |
 | Documentación | 🟠 | Ocho README y primeras notas; crecerá con el código. |
 
 ## Alcance previsto
@@ -203,7 +203,7 @@ python tools/nexuswave_project_tool.py build-test .
 
 ## Reglas básicas
 
-- Nada de aquí está validado en hardware real; los resultados proceden de documentos, pruebas o simuladores.
+- En hardware real, en banco, solo se ha visto lo que dice el estado de arriba; lo demás viene de documentos, pruebas o simuladores.
 - Las protecciones críticas son físicas o de un controlador independiente; ningún rol ni comando las anula y cada nodo conserva autonomía local.
 - En el banco, usa carga ficticia o ninguna etapa de RF y cumple la ley de tu país.
 

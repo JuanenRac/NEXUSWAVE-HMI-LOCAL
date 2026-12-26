@@ -26,12 +26,12 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
   <img src="https://img.shields.io/badge/Version-0.0.9-1d4ed8.svg" alt="Version">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
+  <img src="https://img.shields.io/badge/Maturity-functional-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Where it stands:** version 0.0.9. So far there are first working pieces, tried only with automated tests on a PC; the rest of the features below are planned. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.9. On a bench, the firmware written to a 7-inch ESP32-P4 screen starts and shows its pages. No transmitter or node is connected to it, so no value on the screen comes from radio equipment; the rest is tried with host tests and a screen simulator.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-A small touch screen next to the equipment to see the state and operate it. It is not a critical controller. It has a first firmware for a 7-inch ESP32-P4 board: pages for the audio chain status, audio, MPX, RDS, transmitter, alarms and history, and system; settings (eight languages, themes, Wi-Fi and cable, server); and signed updates from GitHub or from a package sent to the screen, both off by default. Operator actions (sign in, acknowledge an alarm, identify or restart a node, start or stop a transmission, each with two touches) are off until switched on; without them the screen only reads. It is tried with host tests, a screen simulator and compilation; it has not run on the board nor against a real transmitter. The screen can also change the live texts of the RDS of a node and the power timetable of a transmitter; each editor has its own switch, on as delivered, and needs the operator actions (off as delivered) and an administrator or technician account. The timetable is a simulation, as in NEXUSWAVE-SERVER, and nothing reaches a node; tried on a PC with the screen simulator and tests, not on the board.
+A small touch screen next to the equipment to see the state and operate it. It is not a critical controller. It has a first firmware for a 7-inch ESP32-P4 board: pages for the audio chain status, audio, MPX, RDS, transmitter, alarms and history, and system; settings (eight languages, themes, Wi-Fi and cable, server); and signed updates from GitHub or from a package sent to the screen, both off by default. Operator actions (sign in, acknowledge an alarm, identify or restart a node, start or stop a transmission, each with two touches) are off until switched on; without them the screen only reads. It is tried with host tests, a screen simulator and compilation; it has not been tried against a real transmitter. The screen can also change the live texts of the RDS of a node and the power timetable of a transmitter; each editor has its own switch, on as delivered, and needs the operator actions (off as delivered) and an administrator or technician account. The timetable is a simulation, as in NEXUSWAVE-SERVER, and nothing reaches a node; tried on a PC with the screen simulator and tests, not on the board.
 
 ## Screenshots
 
@@ -167,7 +167,7 @@ A small touch screen next to the equipment to see the state and operate it. It i
 |---|---|---|
 | Software | 🟠 | Partly written: the first pieces exist; the rest of the planned features are not written. |
 | Tests | 🟠 | Automated tests on a PC with made-up data; no real equipment. |
-| Hardware | 🔴 | Nothing has run on real hardware. |
+| Hardware | 🟠 | Seen on a bench: the firmware starts on the screen and shows its pages. No radio equipment is connected. |
 | Documentation | 🟠 | Eight READMEs and first notes; it will grow with the code. |
 
 ## Planned scope
@@ -203,7 +203,7 @@ python tools/nexuswave_project_tool.py build-test .
 
 ## Ground rules
 
-- Nothing here is validated on real hardware; results come from documents, tests or simulators.
+- Only what the state above names has been seen on real hardware, on a bench; everything else comes from documents, tests or simulators.
 - Critical protections are physical or in an independent controller; no role or command overrides them, and every node keeps local autonomy.
 - Use a dummy load or no RF stage on the bench and follow the law of your country.
 
