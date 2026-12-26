@@ -1222,9 +1222,9 @@ void stage_meter(lv_obj_t* block, const std::string& node, Channel channel, int 
 void chain_diagram(lv_obj_t* panel) {
     lv_obj_t* o = card(panel, theme().border);
     card_line(o, text(T::kSignalChain), theme().text, kMedium);
-    lv_obj_t* line = row(o, 0);
+    lv_obj_t* line = row(o, 10);
     lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   // fewer stages stay together
     constexpr int kBlock = 164;
     // the first node that reports each reading stands for its stage
     std::size_t input = kMaxShownNodes, mpx = kMaxShownNodes;
